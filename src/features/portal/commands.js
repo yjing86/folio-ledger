@@ -11,7 +11,7 @@ const folioCommands=(()=>{
     ['检查记录','报告与日期对比','#health/records'],
     ['用药时间线','健康档案','#health/meds'],
     ['病理记录','健康档案','#health/archive'],
-    ['Apple 健康','手机配对与同步','#health/apple'],
+    ['Apple 健康','查看本机历史快照','#health/apple'],
     ['设备资产','购入、转卖和保修','#assets'],
     ['卡包','信用卡和借记卡','#cards'],
     ['开卡计划','准备办与申请进度','#plan'],

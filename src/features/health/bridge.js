@@ -204,9 +204,7 @@ const healthView=(()=>{
     active=false
     adding=false
     if(expanded)expand(false)
-    // End a temporary phone pairing when leaving the page. Keep unsaved
-    // meal edits intact when the user visits another module.
-    frame?.contentDocument?.querySelector('.pairCode')?.closest('dialog')?.close()
+    // Keep a pending meal edit intact when the owner visits another module.
     if(!entry?.ready)disconnect()
   }
   return {show,hide,newMeal}

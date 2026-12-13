@@ -164,7 +164,7 @@ async function attachHealth(appDir, dataDir, demo) {
     const page = regular(join(code,'web/index.html'))
     if (demo) {
       const {fixture} = await module('demo')
-      // Demo data is disposable and cannot be paired with a phone.
+      // Keep sample data isolated from the private journal.
       scratch = mkdtempSync(join(realpathSync(tmpdir()),'folio-demo-'))
       dataDir = scratch
       writeFileSync(join(scratch,'health-data.json'), JSON.stringify(fixture()), {mode:0o600})
@@ -176,7 +176,7 @@ async function attachHealth(appDir, dataDir, demo) {
     }
     const server = app(dataDir,demo)
     // Reuse the original server and its port-aware request handler, including
-    // the journal's own origin validation, meal locks and pairing lifecycle.
+    // the journal's own origin validation and meal locks.
     const listeners = server.listeners('request')
     if (listeners.length !== 1) throw Error('Unexpected journal interface')
     const [handle] = listeners
