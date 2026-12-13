@@ -42,6 +42,8 @@ scripts/transactions.py
 src/features/assets/editor.css
 src/features/assets/editor.js
 src/features/assets/model.js
+src/features/portal/transfer.css
+src/features/portal/transfer.js
 src/features/assets/inventory.js
 src/features/assets/inventory.css
 src/features/assets/charts.js

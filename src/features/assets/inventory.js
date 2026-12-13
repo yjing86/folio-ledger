@@ -304,5 +304,11 @@ function createInventory({rows,categoryGroup,fmt,cents,fx,today,iso,esc,view,rat
   bookStore.watch(e=>{
     if(!e.key||e.key===store.key){store.read();refresh()}
   })
-  return {show,close,refresh,action,notice,overviewStatus}
+  function peek(){
+    const current=store.all().filter(a=>!a.idle&&!a.end&&a.date<=today())
+    current.sort((a,b)=>b.date.localeCompare(a.date))
+    const photos=current.flatMap(a=>a.photo||images[a.id]?.src||[]).slice(0,3)
+    return {active:current.length,retired:store.all().filter(a=>a.end&&a.end<=today()).length,photos}
+  }
+  return {show,close,refresh,action,notice,overviewStatus,preview:store.preview,peek}
 }
