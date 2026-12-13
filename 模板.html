@@ -296,7 +296,7 @@ progress::-webkit-progress-value{background:var(--tint);border-radius:12px}
 
 </div>
 <div id="rewards" hidden>
-<div class="top"><h1>银行奖励</h1><small>美元 · USD</small></div>
+<div class="top"><h1>银行奖励</h1><small>美元到账凭证 · USD</small></div>
 <!--rewards-->
 <div id="bonus-match"></div>
 </div>
@@ -431,7 +431,8 @@ area.querySelector('.overview').hidden=!records.length
 area.querySelector('.charts').hidden=!records.length
 
 if(!records.length)return
-const invested = records.filter(row => Object.keys(row.投资||{}).length)
+const firstInvestment = records.findIndex(row => Object.keys(row.投资||{}).length)
+const invested = firstInvestment < 0 ? [] : records.slice(firstInvestment)
 area.querySelector('.overview').hidden=!invested.length
 const maxProfit = Math.max(...invested.map(row => Math.abs(row.投资年度)))
 const money = new Intl.NumberFormat('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2,signDisplay:'exceptZero'})
@@ -448,6 +449,7 @@ function selectYear(row) {
   profit.className = tone(row.投资年度)
   const breakdown = document.querySelector('#breakdown')
   breakdown.replaceChildren()
+  if (!Object.keys(row.投资).length) breakdown.textContent = '本年暂无投资收益或亏损记录。'
   for (const [name, value] of Object.entries(row.投资)) {
     const line = document.createElement('div')
     const amount = document.createElement('span')
@@ -563,7 +565,7 @@ function drawChart(id, rows, series, step, columns) {
     group.onpointerenter = group.onfocus = () => highlightYear(row)
     group.onclick = () => {
       highlightYear(row)
-      if (Object.keys(row.投资||{}).length) selectYear(row)
+      if (invested.includes(row)) selectYear(row)
     }
     group.onkeydown = event => {
       if (event.key === 'Enter' || event.key === ' ') {

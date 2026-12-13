@@ -20,6 +20,22 @@ def data(name):
     return json.loads((DATA/name).read_text(), parse_float=Decimal)
 
 
+def test_corrections():
+    base = dict(日期='2020-01-01', 类型='收入', 分类='理财', 备注='', 金额='1.00', 状态='已入账')
+    rows = [dict(base, id=k) for k in ('bonus', 'other', 'investment')]
+    edits = {'bonus': {'分类': '银行奖励', '商户': '示例银行'}, 'other': {'分类': '其他收入'}}
+    with tempfile.TemporaryDirectory() as folder, patch.object(book, 'BOOK', Path(folder)), \
+            patch.dict(book.CORRECTIONS, edits, clear=True):
+        original = Path(folder) / '历史流水.json'
+        original.write_text(json.dumps(rows))
+        fixed = list(book.history_rows())
+        assert json.loads(original.read_text()) == rows
+    assert [r['分类'] for r in fixed] == ['银行奖励', '其他收入', '理财']
+    assert fixed[0]['商户'] == '示例银行' and fixed[1]['原分类'] == '理财'
+    totals, _ = summarize(fixed)
+    assert totals['收入年度'] == 2 and totals['投资年度'] == 1
+
+
 def test_fx():
     service = book.汇率
     start = service.START
@@ -142,6 +158,7 @@ def test_data():
 
 
 if __name__ == '__main__':
+    test_corrections()
     test_fx()
     test_reconciliation()
     test_scan()

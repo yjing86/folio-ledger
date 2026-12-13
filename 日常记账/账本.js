@@ -243,14 +243,25 @@ const finance = (() => {
   }
   function matches(){
     const box=el('bonus-match')
-    box.innerHTML='<h2>奖励与流水核对</h2><p>美元到账额仅作原币凭证。收支只取明细，下面按银行列出可能对应的人民币流水，不另加美元、不推算汇率。期次和金额可能不同。</p>'
+    box.innerHTML='<h2>人民币奖励流水</h2><p>收入只统计已入账的明细。美元凭证仅供核对，按银行匹配的人民币流水可能涉及不同期次。</p>'
+    const filters={currency:'CNY',base:'CNY',type:'收入',category:'银行奖励'}
+    const rewards=rows.filter(r=>r.币种==='CNY'&&r.类型==='收入'&&r.分类==='银行奖励')
+    const linked=new Set()
     for(const item of pack.rewards){
       const bank=item.银行==='Bank of America'?'BOA':item.银行==='U.S. Bank'?'usbank':item.银行
-      const list=rows.filter(r=>r.币种==='CNY'&&r.类型==='收入'&&r.分类==='银行奖励'&&r.备注.toLowerCase().includes(bank.toLowerCase()))
+      const list=rewards.filter(r=>(r.商户+' '+r.备注).toLowerCase().includes(bank.toLowerCase()))
+      list.forEach(r=>linked.add(r.id))
       const booked=list.filter(r=>r.状态==='已入账')
       const b=document.createElement('button')
       b.innerHTML='<b>'+esc(item.银行)+'</b><span>'+booked.length+' 笔已记 · '+fmt(sum(booked))+'　'+(list.length>booked.length?'另 '+(list.length-booked.length)+' 笔未计入':'')+' ↗</span>'
-      b.onclick=()=>view({q:bank,currency:'CNY',type:'收入',category:'银行奖励'})
+      b.onclick=()=>view({...filters,q:bank})
+      box.append(b)
+    }
+    for(const r of rewards){
+      if(linked.has(r.id)||r.状态!=='已入账')continue
+      const b=document.createElement('button')
+      b.innerHTML='<b>'+esc(r.商户||r.备注||r.分类)+'</b><span>'+esc(r.日期)+' · '+fmt(cents(r))+' ↗</span>'
+      b.onclick=()=>view({...filters,status:'已入账',q:r.日期+' '+(r.商户||r.备注)})
       box.append(b)
     }
   }

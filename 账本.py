@@ -6,7 +6,7 @@ from pathlib import Path
 import json
 
 from 数据路径 import DATA, SETTINGS, ZONE
-from 日常记账.分类 import classify
+from 日常记账.分类 import CORRECTIONS, classify
 from 日常记账.对账 import INVESTMENTS, ZERO, amount, periods, reconcile, summarize
 from 日常记账 import 汇率
 
@@ -23,6 +23,9 @@ def history_rows():
         suggestion = classify(r)
         if suggestion != r['分类']:
             r.update(原分类=r['分类'], 分类=suggestion)
+        merchant = CORRECTIONS.get(r['id'], {}).get('商户')
+        if merchant:
+            r['商户'] = merchant
         if cutoff and r['日期'] > cutoff and r['状态'] == '已入账':
             r['状态'] = '预记'
         yield r

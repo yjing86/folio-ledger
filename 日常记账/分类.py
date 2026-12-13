@@ -11,10 +11,14 @@ from 数据路径 import DATA, SETTINGS
 
 BASE = DATA / '日常记账'
 OVERRIDES = SETTINGS.get('分类修正', {})
+CORRECTIONS = SETTINGS.get('单笔修正', {})
 
 
 def classify(r):
     """仅返回分类。保留原始收支方向、金额、日期、备注以及来源。"""
+    explicit = CORRECTIONS.get(r.get('id'), {}).get('分类')
+    if explicit:
+        return explicit
     old = r['分类']
     note = re.sub(r'\s+', '', r.get('备注', '')).casefold()
     if not note or old == '投资亏损':
