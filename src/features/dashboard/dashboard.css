@@ -83,7 +83,23 @@ dialog.fn-backup{margin:auto}
 .fn-bars i{width:29%;max-width:14px;background:var(--fn-teal);border-radius:5px 5px 0 0;transform-origin:bottom;animation:fnrise .6s var(--ease)}
 @keyframes fnrise{from{transform:scaleY(0)}}
 .fn-bars i+i{background:var(--fn-blue)}
-.fn-bars small{display:block;margin-top:6px}
+.fn-bars small{display:block;margin-top:6px;min-height:1.6em;white-space:nowrap}
+.fn-bottom>.box{min-width:0}
+.fn-months header,.fn-spending header{min-height:32px;margin-bottom:12px}
+#fn-period{height:32px;padding:0 8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:10px;font:inherit;font-size:13px;font-weight:550;cursor:pointer}
+#fn-period:hover{border-color:var(--accent)}
+.fn-cost-caption{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px}
+.fn-cost-row{display:grid;grid-template-columns:5em minmax(0,1fr) minmax(7.5em,max-content);align-items:center;gap:12px;width:100%;min-height:43px;text-align:left;border-radius:8px}
+.fn-cost-row:hover,.fn-cost-row:focus-visible{color:var(--accent)}
+.fn-cost-row b{font-weight:580;text-align:right}
+.fn-cost-row i{display:block;background:var(--soft);height:7px;border-radius:8px}
+.fn-cost-row i i{background:var(--fn-blue)}
+.fn-cost-row:has(.gain) i i{background:var(--fn-teal)}
+#fn-period-costs .fn-empty{min-height:174px}
+@media(max-width:600px){
+ .fn-cost-row{font-size:13px;gap:8px;min-height:44px}
+ #fn-period{height:36px}
+}
 .fn-incomes{max-height:235px;overflow:auto}
 .fn-incomes>button>i{width:49%;height:7px;border-radius:6px;background:var(--soft)}
 .fn-incomes b{width:112px;text-align:right}

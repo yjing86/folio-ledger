@@ -35,7 +35,6 @@
 .fn-summary b{font-size:clamp(19px,1.8vw,24px);letter-spacing:-.028em;font-weight:630;overflow-wrap:anywhere}
 #home .fn-summary small,#home .fn-advice small{font-size:12px}
 #home .fn-bottom{margin-block:var(--gap)}
-#home .fn-bottom .fn-months{grid-column:1/-1}
 .fn-advice h2,.ai-mark{display:flex;align-items:center}
 .ai-mark{width:27px;height:27px;color:var(--accent);margin-right:8px;background:var(--selection);justify-content:center;border-radius:9px}
 .ai-mark svg{height:19px;width:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}

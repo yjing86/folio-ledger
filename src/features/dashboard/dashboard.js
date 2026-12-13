@@ -16,7 +16,9 @@
       const inside=list.filter(r=>r.日期.startsWith(part))
       const f=flow(inside)
       total+=f.net
-      periods.push({...f,part,total,n:inside.length,label:month?i+'日':i+'月'})
+      const costs=inside.filter(r=>bucket(r)==='expense')
+      const categories=group(costs,categoryGroup,r=>-signed(r))
+      periods.push({...f,part,total,n:inside.length,label:month?i+'日':i+'月',categories,costCount:costs.length})
     }
     return periods
   }
@@ -61,11 +63,29 @@
       '<div class="fn-caption">选择大类可查看细项。按支出原额统计，不含投资、退款和年度补充。</div><div id="fn-all" hidden>'+groups.map(([k,v])=>'<button data-filter="'+esc(k)+'"><span>'+esc(k)+'</span><b>'+cash(v)+'　'+(v/total*100).toFixed(1)+'%</b></button>').join('')+'</div>','fn-compo')
   }
   function chart(series){
+    const title=month?'每日收支':'逐月收支'
+    if(!series.length)return section(title,'',empty('这段时间暂无已入账流水'),'fn-months')
     const high=Math.max(1,...series.map(o=>Math.max(o.income,Math.abs(o.expense))))
-    return section(month?'每日收支':'逐月收支','<span class="fn-key">收入　<i></i> 净支出</span>',
+    return section(title,'<span class="fn-key">收入　<i></i> 净支出</span>',
       '<div id="fn-dual-read"></div><div class="fn-bars">'+series.map((o,i)=>'<button data-pt="'+i+'" aria-label="'+o.label+' 收入 '+cash(o.income)+' 净支出 '+cash(o.expense)+'"><span>'+
         [o.income,o.expense].map(n=>'<i style="height:'+Math.abs(n)/high*100+'%;'+(n<0?'background:var(--green)':'')+'"></i>').join('')+
         '</span><small>'+(month?(i%Math.ceil(series.length/9)===0?i+1:''):o.label)+'</small></button>').join('')+'</div>','fn-months')
+  }
+  function periodSpending(series){
+    if(!series.length)return section('支出去向','',empty('暂无支出'))
+    const picker='<select id="fn-period" aria-label="查看'+(month?'指定日期':'指定月份')+'的支出去向">'+
+      series.map((o,i)=>opt(i,(month?Number(month)+' 月 ':'')+o.label+(today().startsWith(o.part)?'至今':''))).join('')+'</select>'
+    return section('支出去向',picker,'<div id="fn-period-costs"></div>','fn-spending')
+  }
+  function spendingRows(row){
+    const items=row.categories
+    if(!items.length)return empty(row.label+'暂无支出或退款')
+    const peak=Math.max(1,...items.map(([,amount])=>Math.abs(amount)))
+    return '<div class="fn-cost-caption"><small>'+(items.length>4?'净支出前 4 类':'按净支出排序')+'</small>'+
+      '<button class="fn-link" data-cost="">全部 '+row.costCount+' 笔 ↗</button></div>'+
+      items.slice(0,4).map(([name,amount])=>'<button class="fn-cost-row" data-cost="'+esc(name)+'">'+
+        '<span>'+esc(name)+'</span><i aria-hidden="true"><i style="width:'+Math.abs(amount)/peak*100+'%"></i></i>'+
+        '<b'+(amount<0?' class="gain"':'')+'>'+cash(amount)+'</b></button>').join('')
   }
   function lists(list){
     const income=list.filter(r=>bucket(r)==='income'),t=sum(income,signed)
@@ -161,7 +181,7 @@
       insights()+(combined?rateBar()+pendingNote(month?year+'-'+month:year):'')+
       (!edits?'<p class="loss">浏览器存储不可用，当前仅显示文件数据。</p>':'')+
       notes+'<div class="fn-layout">'+hero(current,seq)+ring(current)+'</div>'+metrics(current)+
-      '<div class="fn-layout fn-bottom">'+chart(seq)+lists(current)+'</div>'+
+      '<div class="fn-layout fn-bottom">'+chart(seq)+periodSpending(seq)+lists(current)+'</div>'+
       (month?'':breakdown())+'<details class="fn-analysis fn-try"><summary>收支试算 · 近三个月</summary>'+budgeting()+'</details>'
     bindRates(root)
     bindInsights(root)
@@ -180,17 +200,39 @@
       simulate()
     }
     for(const b of root.querySelectorAll('[data-month]'))b.onclick=()=>view({...filters,month:b.dataset.month})
+    const picker=el('fn-period'),details=el('fn-period-costs')
+    const periodFilters=i=>({...filters,month:month||pad(i+1),q:month?seq[i].part:''})
+    let selected=-1
     function read(i){
-      const row=seq[i];if(!row)return
+      const row=seq[i];if(!row||i===selected)return
+      selected=i
+      picker.value=String(i)
+      details.innerHTML=spendingRows(row)
       if(el('fn-readout'))el('fn-readout').textContent=scope+' · '+row.label+(today().startsWith(row.part)?'至今':'')+'累计 '+cash(row.total)
       el('fn-dual-read').textContent=row.label+'　收入 '+cash(row.income)+'　净支出 '+cash(row.expense)
       for(const b of root.querySelectorAll('[data-pt]'))b.classList.toggle('fn-lit',+b.dataset.pt===i)
     }
-    read(seq.length-1)
+    if(picker){
+      picker.onchange=()=>read(+picker.value)
+      details.onclick=e=>{
+        const button=e.target.closest('[data-cost]')
+        if(button)view({...periodFilters(selected),flow:'expense',categoryGroup:button.dataset.cost})
+      }
+      // Avoid opening an empty day before the first transaction has been recorded.
+      const last=seq.findLastIndex(row=>row.n)
+      read(last<0?seq.length-1:last)
+    }
+    // Let the pointer cross intervening bars on the way to the linked list.
+    let hoverTimer
     for(const b of root.querySelectorAll('[data-pt]')){
       const i=+b.dataset.pt
-      b.onfocus=b.onpointerenter=()=>read(i)
-      b.onclick=()=>view({...filters,month:month||pad(i+1),q:month?seq[i].part:''})
+      b.onfocus=()=>read(i)
+      b.onpointermove=e=>{
+        if(e.pointerType==='touch'||hoverTimer||i===selected)return
+        hoverTimer=setTimeout(()=>{hoverTimer=null;read(i)},85)
+      }
+      b.onpointerleave=()=>{clearTimeout(hoverTimer);hoverTimer=null}
+      b.onclick=()=>view(periodFilters(i))
       if(b.tagName==='g')b.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();b.onclick()}}
     }
     const costs=current.filter(spending),parts=group(costs,categoryGroup),total=sum(costs)
