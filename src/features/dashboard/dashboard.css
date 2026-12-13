@@ -178,3 +178,28 @@ dialog.fn-backup{margin:auto}
  .fn-title .fn-tools{grid-template-columns:1fr 1fr}
  .fx-bar{flex-wrap:wrap}.fx-info{min-width:205px}.fx-time{line-height:1.4}
 }
+
+.fn-hub{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:18px 0;background:var(--panel);border-radius:20px;border:1px solid var(--line);overflow:hidden}
+.fn-hub a{display:flex;gap:12px;align-items:center;text-decoration:none;color:inherit;line-height:1.4;font-size:15px;font-weight:590;padding:17px clamp(12px,1.6vw,25px);transition:background .18s}
+.fn-hub small{display:block;margin-top:2px;font-weight:440}
+.fn-hub i{display:grid;place-items:center;width:38px;height:38px;flex:none;border-radius:13px;background:color-mix(in srgb,currentColor 10%,transparent);color:var(--accent)}
+.fn-hub a:nth-child(2) i{color:#b57a21}
+.fn-hub a:nth-child(3) i{color:#8973d9}
+.fn-hub a:nth-child(4) i{color:#1b9f91}
+.fn-hub svg{stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;width:21px;height:21px;transition:transform .22s}
+.fn-hub rect[fill]{fill:var(--panel)}
+.fn-hub a:focus-visible{outline-offset:-4px}
+@media(hover:hover){
+  .fn-hub a:hover{background:var(--soft)}
+  .fn-hub a:hover svg{transform:translateY(-2px)}
+}
+@media(max-width:930px){
+  .fn-hub{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fn-hub a{padding:13px;gap:9px;font-size:14px}
+}
+@media(max-width:510px){
+  .fn-hub i{width:30px;height:30px;border-radius:10px}
+  .fn-hub svg{width:18px;height:18px}
+  .fn-hub a{padding:12px 6px 12px 10px;gap:7px}
+  #home .fn-hub small{font-size:11px}
+}

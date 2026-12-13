@@ -509,5 +509,9 @@ const planView = (() => {
   }
   window.addEventListener('focus',updateMonth)
   setInterval(updateMonth,60000)
-  return {close,show}
+  function counts(){
+    const count=status=>products.filter(p=>state.cards[p.id]?.status===status).length
+    return {wish:count('wish'),applied:count('applied')}
+  }
+  return {close,show,counts}
 })()

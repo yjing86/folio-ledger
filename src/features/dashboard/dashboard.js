@@ -143,6 +143,21 @@
     out.innerHTML='每月可省 <b>'+cash(saving)+'</b>　'+(!revenue.value?'收支平衡需月收入 ':gap>0?'每月还需增收 ':'预计每月结余 ')+'<b>'+cash(Math.abs(gap))+'</b>'+
       (+out.dataset.dining?'<br>按同一比例，餐饮可控制在每月 '+cash(Math.round(+out.dataset.dining*(1-pct/100)))+' 左右。':'')
   }
+  function shortcuts(){
+    const {active,expiring,unlinked}=devices.overviewStatus()
+    const {wish,applied}=planView.counts()
+    const {due,points}=el('badge').dataset
+    const links=[
+      ['assets','设备资产',active+' 件在用'+(expiring.length?' · '+expiring.length+' 件临期':unlinked?' · '+unlinked+' 件待关联':'')],
+      ['checks','账户检查',Number(due)?due+' 项待核对':'当前无待办'],
+      ['plan','开卡计划',wish+' 张准备办'+(applied?' · '+applied+' 张已提交':'')],
+      ['points','积分到期',Number(points)?points+' 批待处理':'当前无到期提醒']
+    ]
+    return '<nav class="fn-hub" aria-label="当前动态">'+links.map(([hash,title,hint])=>{
+      const icon=document.querySelector('.pages a[href="#'+hash+'"] svg').outerHTML
+      return `<a href="#${hash}"><i>${icon}</i><span>${title}<small>${hint}</small></span></a>`
+    }).join('')+'</nav>'
+  }
   function overview(){
     const root=el('home')
     if(!yearsList().includes(year))year=today().slice(0,4)
@@ -157,12 +172,12 @@
     const caption=(combined?'交易日折算':'仅原币')+' · '+currency+'　'+zoneName(config.book)+' '+today().replaceAll('-','.')
     const settlement=current.find(r=>r.来源==='年度结算')
     const notes=settlement?'<button class="adj-callout" data-flow="investment">已年结 · 年度差额 '+cash(signed(settlement))+'，不分摊到月度图 ↗</button>':adj.length?'<button class="adj-callout" data-go="adjustments">含 '+adj.length+' 项年度补充，结余影响 '+cash(sum(adj,signed))+' · 月度图不含补充 ↗</button>':''
-    root.innerHTML='<div class="fn-title"><div><h1>财务总览</h1><div class="fn-top-note"><small>'+caption+'</small>'+status+'</div></div><div class="fn-tools">'+
+    root.innerHTML='<div class="fn-title"><div><h1>个人总览</h1><div class="fn-top-note"><small>'+caption+'</small>'+status+'</div></div><div class="fn-tools">'+
       '<select aria-label="总览年份" id="fn-year">'+yearsList().map(y=>opt(y,y===early?'2018 年以前':y+' 年',year)).join('')+'</select>'+
       '<select aria-label="总览月份" id="fn-month">'+opt('','全年',month)+Array.from({length:12},(_,i)=>opt(pad(i+1),(i+1)+' 月',month)).join('')+'</select>'+unit()+'<button class="fn-main" data-go="new">＋ 记一笔</button></div></div>'+
       insights()+(combined?rateBar()+pendingNote(month?year+'-'+month:year):'')+
       (!edits?'<p class="loss">浏览器存储不可用，当前仅显示文件数据。</p>':'')+
-      notes+'<div class="fn-layout">'+hero(current,seq)+ring(current)+'</div>'+metrics(current)+
+      notes+'<div class="fn-layout">'+hero(current,seq)+ring(current)+'</div>'+metrics(current)+shortcuts()+
       '<div class="fn-layout fn-bottom">'+chart(seq)+periodSpending(seq)+lists(current)+'</div>'+
       '<details class="fn-analysis fn-try"><summary>收支试算 · 近三个月</summary>'+budgeting()+'</details>'
     bindRates(root)
