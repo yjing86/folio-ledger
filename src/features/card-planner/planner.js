@@ -37,7 +37,7 @@ const planView = (() => {
   }
   const ym = ()=>today(config.us).slice(0,7)
   const catalogDate=config.demo?'虚构样例':config.planDate||'日期待核对'
-  if($('planCheckDate'))$('planCheckDate').textContent=config.demo?'虚构样例，仅供体验。':'费用与权益核对于 '+catalogDate+'。'
+  if($('planCheckDate'))$('planCheckDate').textContent=config.demo?'个人记录为虚构样例。':'产品核对日期见各卡详情。'
   const valid = v=>/^\d{4}-(0[1-9]|1[0-2])$/.test(v) && v>='1900-01' && v<=ym()
   function agesOut(v){
     // Use the month after the second anniversary to keep the estimate conservative.
@@ -72,7 +72,7 @@ const planView = (() => {
       return `<img class="product-art" alt="" src="${esc(p.art)}" ${lazy?'loading="lazy"':''} decoding="async">`
     }
     const tone=({'chase-premier-plus-checking':215,'chase-private-client-checking':224,'schwab-investor':199,'sofi-checking':179,'capital-one-360':219,'citi-access':204,'citi-regular':227,'bofa-advantage-plus':350,'pnc-virtual-wallet':24})[p.id]||212
-    return `<span class="product-art illustration" aria-hidden="true" style="--h:${tone}"><b>${esc(p.issuer)}</b><i></i><small>${p.kind==='debit'?'DEBIT':'CREDIT'}</small></span>`
+    return `<span class="product-art illustration art-${p.id}" aria-hidden="true" style="--h:${tone}"><b>${esc(p.issuer)}</b><i></i><small>${p.kind==='debit'?'DEBIT':'CREDIT'}</small></span>`
   }
   function gauge(a){
     const ring = Array.from({length:5},(_,i)=>`<circle class="${i<a.n?'used':a.unknown?'pending':''}" cx="55" cy="55" r="47" pathLength="100" stroke-dasharray="16.8 83.2" transform="rotate(${i*72-84} 55 55)"/>`).join('')
@@ -264,7 +264,7 @@ const planView = (() => {
       <h3>申请前核对</h3><p>${esc(p.watch)}</p><p>${guide(p)}</p>
       <h3>适合谁</h3><p>${esc(p.fit)}</p>
       <div class="plan-links">${sources(p)}</div>
-      <small>${config.demo?'演示数据仅供体验':'核对于 '+esc(catalogDate)+' · 以申请页显示的个性化条款为准'}${p.art?'':' · 配图为账户示意'}</small></div>`
+      <small>${config.demo&&!p.checked?'演示数据仅供体验':'核对于 '+esc(p.checked||catalogDate)+' · 以申请页显示的个性化条款为准'}${p.art?'':' · 配图为账户示意'}</small></div>`
     openModal('detail',body)
     const form=$('planForm')
     const fields=form.elements

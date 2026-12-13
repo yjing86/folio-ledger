@@ -18,6 +18,7 @@ ALLOWED = set('''
 .gitignore
 README.md
 package.json
+catalog/us-debit.json
 scripts/build.py
 scripts/check_release.py
 scripts/folio/__init__.py

@@ -182,6 +182,7 @@ The build expands `@include` directives under `src/`, then injects data. Edit th
 | Location | Responsibility |
 | --- | --- |
 | `src/index.html`, `src/main.js` | Page structure, navigation, and initialization |
+| `catalog/us-debit.json` | Public US debit products with review dates and official sources. A local definition with the same ID takes precedence. |
 | `src/features/` | Dashboard, transaction editor, reports, rewards, wallet, card planner, loyalty accounts, and reminders |
 | `src/lib/`, `src/styles/` | Time zones, exchange rates, preferences, motion, themes, and layout |
 | `scripts/build.py`, `scripts/folio/` | Static build, data selection, classification, reconciliation, and report calculations |

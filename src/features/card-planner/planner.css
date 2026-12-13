@@ -63,6 +63,10 @@ body:has(#plan:not([hidden])){--wash:#299cde}
 .product-art[src$="chase-secure-banking.jpg"]{border-radius:6% / 9%}
 .product-open:hover .product-art{transform:translateY(-3px) rotateY(-9deg) rotateX(5deg) rotate(-2deg)}
 .illustration{position:relative;isolation:isolate;border-radius:6% / 9%;background:linear-gradient(145deg,hsl(var(--h) 50% 49%),hsl(var(--h) 63% 21%));overflow:hidden;color:#fff;container-type:inline-size}
+.art-paypal-debit{background:linear-gradient(120deg,#07247d 30%,#0863e9 100%)}
+.art-venmo-debit{background:linear-gradient(135deg,#3ebdfd,#0070ce)}
+.art-x-money{background:linear-gradient(135deg,#393a3f,#060606 72%)}
+.art-cash-app-card{background:linear-gradient(130deg,#152522,#071912);color:#5ef676}
 .illustration:before{content:"";position:absolute;inset:-15%;background:repeating-radial-gradient(ellipse at 94% 154%,transparent 0 3%,#ffffff2c 3.1% 3.6%);z-index:-1}
 .illustration b{position:absolute;top:9%;left:8%;max-width:87%;line-height:1.08;font-size:9cqw;letter-spacing:-.04em}
 .illustration small{position:absolute;bottom:10%;right:7%;color:#fff;font-weight:650;letter-spacing:1px;font-size:6cqw}

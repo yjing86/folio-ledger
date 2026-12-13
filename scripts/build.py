@@ -148,9 +148,16 @@ def plan_catalog():
     directory = DATA / '待办卡'
     ids = set()
     products = []
-    for file in sorted(directory.glob('[0-9]*.json')):
+    shared = root / 'catalog' / 'us-debit.json'
+    local_ids = set()
+    for file in [*sorted(directory.glob('[0-9]*.json')), shared]:
+        if file == shared:
+            # A local product can override a shared definition without changing saved plans.
+            local_ids = ids.copy()
         for row in json.loads(file.read_text()):
             key = row['id']
+            if key in local_ids:
+                continue
             if key in ids or not re.fullmatch(r'[a-z0-9-]+', key):
                 raise ValueError(f"产品编号重复或无效 {key}")
             ids.add(key)
@@ -172,7 +179,8 @@ def plan_catalog():
     if missing:
         raise ValueError(f"重点卡缺失 {missing}")
     products.sort(key=lambda p: priority.index(p['id']) if p['id'] in priority else
-                  10 + (0 if p['issuer'] == 'Chase' else 1) + {'credit':0, 'debit':2, 'business':4}[p['kind']])
+                  len(priority) + {'credit':0, 'debit':3, 'business':6}[p['kind']] +
+                  (0 if p['id'] not in local_ids else 1 if p['issuer'] == 'Chase' else 2))
     held = [{'id':'held-'+card['last4'], 'label':card['bank']+' · '+card['name']+' '+card['last4']}
             for card in groups['美国信用卡']]
     return json.dumps(dict(products=products, priority=priority, held=held),

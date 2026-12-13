@@ -1,0 +1,91 @@
+[
+  {
+    "id": "paypal-debit",
+    "issuer": "PayPal",
+    "name": "PayPal Debit Mastercard",
+    "kind": "debit",
+    "category": "返现",
+    "alias": "PayPal Balance PP Debit 贝宝 佩宝",
+    "fee": 0,
+    "pitch": "每月五选一，指定类别返 5% 积分，每月最高等值 $50。",
+    "earn": "先在 PayPal 里选好当月类别。该类别每月前 $1,000 合格消费返 5% 积分，按商户分类认定。",
+    "benefits": [
+      "可选超市、餐厅、加油、服饰或网约车与公共交通。每月确认一次选择。",
+      "从 PayPal 余额直接扣款，无最低余额要求。美国境内 MoneyPass 网络取现免 PayPal 手续费。",
+      "在美国境外刷卡或取现收取 2.5% 国际交易费，即使以美元结算也适用。"
+    ],
+    "watch": "需状态正常的美国个人 PayPal 账户。核对美国居住地址、出生日期和社保号，并完成身份验证。",
+    "fit": "适合每月有一类较集中的美国本地消费。",
+    "url": "https://www.paypal.com/us/digital-wallet/manage-money/paypal-debit-card",
+    "sources": {
+      "申请条件": "https://www.paypal.com/us/cshelp/article/what-is-the-paypal-debit-mastercard%C2%AE-and-how-do-i-get-one-help669",
+      "费用表": "https://www.paypal.com/us/legalhub/paypal/pp-balance-tnc?locale.x=en_US"
+    },
+    "checked": "2026-12-14"
+  },
+  {
+    "id": "x-money",
+    "issuer": "X Money",
+    "name": "X Card Visa Debit",
+    "kind": "debit",
+    "category": "返现",
+    "alias": "XMoney 𝕏 Money X Card Twitter 推特 Cross River Bank Premium DD",
+    "fee": 0,
+    "pitch": "合格消费基础返 1%。符合订阅或直存条件，最高返 3%。",
+    "earn": "过去连续 34 天合格入账累计满 $1,000，或持有符合要求的 X 付费订阅，可享最高 3% 返现。直存需符合 ACH PPD 等指定入账类型。",
+    "benefits": [
+      "返现按周发放。超市和药店（MCC 5411、5912）合计每月最多 $4,000 消费参与返现。",
+      "仓储会员店（5300）、房租（6513）、公用事业费（4900）等不参与返现。",
+      "支持虚拟卡。普通用户首次申领金属卡收 $15，符合条件的订阅用户可免。境外刷卡无额外外币交易费。"
+    ],
+    "watch": "需年满 18 岁、居住在美国并有已验证的美国手机号。分批开放，请先查看 X 账户是否已有 Money 入口。付费订阅另计费。",
+    "fit": "适合已有合格订阅或可安排工资直存的用户。",
+    "url": "https://money.x.com/en",
+    "sources": {
+      "资格与直存": "https://money.x.com/en/i/faq",
+      "返现规则": "https://money.x.com/en/i/cashback-rewards-terms",
+      "卡片费用": "https://money.x.com/en/i/cardholder-agreement"
+    },
+    "checked": "2026-12-14"
+  },
+  {
+    "id": "venmo-debit",
+    "issuer": "Venmo",
+    "name": "Venmo Debit Mastercard",
+    "kind": "debit",
+    "category": "返现",
+    "alias": "Venmo Stash",
+    "fee": 0,
+    "pitch": "Stash 合作品牌返 1% 至 5%，每月最高返 $100。",
+    "earn": "加入 Venmo Stash 后，合作品牌合格消费起步返 1%。月合格消费达到 $250 后升至 2%，达到 $1,500 后升至 5%。",
+    "benefits": [
+      "直接使用 Venmo 余额，无最低余额要求，可加入手机钱包。",
+      "可在应用中查看当前参与品牌及商户优惠。"
+    ],
+    "watch": "返现只覆盖符合条件的合作品牌和支付方式。使用 MoneyPass 网络以外的 ATM 可能产生费用。",
+    "fit": "适合常用 Venmo 余额并在合作品牌消费的用户。",
+    "url": "https://venmo.com/about/debitcard",
+    "sources": {"用卡说明": "https://help.venmo.com/cs/articles/venmo-debit-card-faq-vhel146"},
+    "checked": "2026-12-14"
+  },
+  {
+    "id": "cash-app-card",
+    "issuer": "Cash App",
+    "name": "Cash App Card",
+    "kind": "debit",
+    "category": "返现",
+    "alias": "CashApp Visa Debit Green Cash Card",
+    "fee": 0,
+    "pitch": "按商户领取即时优惠。达到 Green 条件可免网络内取现费。",
+    "earn": "从 Cash App 余额扣款。付款前在应用内选择商户优惠，核对最低消费、折扣上限和有效期。",
+    "benefits": [
+      "每月通过 Cash App Card 或 Cash App Pay 合格消费满 $500，或合格直存满 $300，可获得 Green 资格。",
+      "Green 用户可在指定网络内免费使用 ATM。普通用卡无需达到上述门槛。"
+    ],
+    "watch": "优惠因账户和商户而异，没有统一的每笔返现比例。取现和即时转出可能产生费用。",
+    "fit": "适合使用 Cash App 收付款且常用商户有优惠的用户。",
+    "url": "https://cash.app/card",
+    "sources": {"费用与 Green 资格": "https://cash.app/learn/getting-started/what-is-cash-app-and-how-does-it-work"},
+    "checked": "2026-12-14"
+  }
+]

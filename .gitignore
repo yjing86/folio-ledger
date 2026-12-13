@@ -4,6 +4,8 @@
 !/.gitignore
 !/README.md
 !/package.json
+!/catalog/
+!/catalog/us-debit.json
 !/src/
 !/src/**/
 !/src/**/*.html
