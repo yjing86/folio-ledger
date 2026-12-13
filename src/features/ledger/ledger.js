@@ -1,5 +1,7 @@
 const finance = (() => {
   'use strict'
+  /* @include features/ledger/sort.js */
+  /* @include features/ledger/sort-controls.js */
   /* @include features/ledger/editor.js */
   /* @include lib/exchange-rates.js */
   /* @include features/dashboard/insights.js */
@@ -33,6 +35,13 @@ const finance = (() => {
       registerZone(r.时区)
     }
     const src=fixed.get(r.id)
+    // Older browser edits used a gift category instead of a separate purpose tag.
+    if(r.分类==='给对象'&&['支出','退款'].includes(r.类型)){
+      r.分类='礼物'
+      r.用途标记='给对象'
+    }
+    if(src?.用途标记!=null)r.用途标记=src.用途标记
+    if(!['支出','退款'].includes(r.类型)||r.用途标记!=='给对象'||bucket(r)!=='expense')r.用途标记=''
     r.来源=src?.来源||'手动'
     r.定位=src?.定位||''
     r.原分类=src?.原分类||src?.分类||''

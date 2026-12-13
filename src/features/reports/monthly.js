@@ -212,11 +212,7 @@
       '对比 '+range+(partial?'同期':'')+(data.count>1?'均值':''):reason)
     const picker='<select id="mr-baseline" aria-label="对比基准">'+[1,3,6,12].map(n=>
       opt(String(n),n===1?'上月':'前 '+n+' 个月平均',String(comparisonCount))).join('')+'</select>'
-    const gifts=current.rows.filter(r=>bucket(r)==='expense'&&r.分类==='给对象')
-    const shortcuts=[
-      gifts.length?'<button data-partner>给对象 '+cash(-sum(gifts,signed))+' ↗</button>':'',
-      current.investment?'<button data-investment>含投资净收益 '+cash(current.investment)+' ↗</button>':''
-    ].join('')
+    const shortcuts=current.investment?'<button data-investment>含投资净收益 '+cash(current.investment)+' ↗</button>':''
     const show=current.rows.length>0
     root.innerHTML='<div class="mr-scope"><span>'+scope+'</span><div class="mr-compare">'+picker+
       (show?'<button class="fn-link" data-all>'+current.rows.length+' 笔明细 ↗</button>':'')+'</div></div>'+
@@ -265,6 +261,5 @@
       }else if('all' in d||d.metric==='net')view(filters)
       else if(d.metric)view({...filters,flow:d.metric})
       else if('investment' in d)view({...filters,flow:'investment'})
-      else if('partner' in d)view({...filters,partner:true})
     }
   }

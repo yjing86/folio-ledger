@@ -40,6 +40,8 @@ src/features/ledger/categories.js
 src/features/ledger/editor.js
 src/features/ledger/ledger.css
 src/features/ledger/ledger.js
+src/features/ledger/sort.js
+src/features/ledger/sort-controls.js
 src/features/points/index.html
 src/features/points/points.css
 src/features/points/points.js
@@ -78,6 +80,7 @@ src/styles/motion.css
 src/styles/navigation.css
 src/styles/theme.css
 tests/month-data.test.js
+tests/ledger-sort.test.js
 tests/trends.test.js
 tests/rewards.test.js
 tests/settlement.test.js

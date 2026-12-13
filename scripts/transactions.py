@@ -14,7 +14,7 @@ import tempfile
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from folio.config import DATA, DEMO, ZONE
-from folio.ledger import history_rows
+from folio.ledger import apply_purpose, history_rows
 from folio import exchange_rates
 
 base = Path(__file__).resolve().parent
@@ -231,10 +231,11 @@ def _transactions(rows):
     seen.update(map(key, history_rows()))
     result = []
     for item in rows:
-        if not isinstance(item, dict) or set(item) - {'时区', '时间戳'} != FIELDS or not all(
+        if not isinstance(item, dict) or set(item) - {'时区', '时间戳', '用途标记'} != FIELDS or not all(
                 isinstance(v, str) and len(v) <= 80 for v in item.values()):
             raise ValueError('请核对字段')
         r = item.copy()
+        apply_purpose(r)
         if r['状态'] not in ('已入账', '待确认', '忽略'):
             raise ValueError('状态错误')
         if r['状态'] == '已入账':

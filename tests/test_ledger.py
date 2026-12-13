@@ -39,6 +39,37 @@ def test_corrections():
     assert totals['收入年度'] == 2 and totals['投资年度'] == 1
 
 
+def test_purpose_tags():
+    sample = dict(日期='2020-01-01', 商户='示例', 金额='25.00', 币种='CNY', 类型='支出',
+                  分类='礼物', 渠道='', 状态='已入账', 备注='')
+    history = [dict(sample, id='ordinary'), dict(sample, id='explicit', 分类='餐饮'),
+               dict(sample, id='legacy', 分类='给对象')]
+    with tempfile.TemporaryDirectory() as d, patch.object(book, 'BOOK', Path(d)), \
+            patch.dict(book.CORRECTIONS, {'explicit': {'用途标记': '给对象'}}, clear=True), \
+            patch.object(scanner, 'folder', Path(d)/'流水'), patch.object(scanner, 'history_rows', return_value=[]):
+        original = book.BOOK/'历史流水.json'
+        original.write_text(json.dumps(history))
+        rows = list(book.history_rows({}))
+        assert [(r['分类'], r.get('用途标记', '')) for r in rows] == [
+            ('礼物', ''), ('餐饮', '给对象'), ('礼物', '给对象')]
+        assert summarize(rows) == summarize(history) and json.loads(original.read_text()) == history
+        for bad in [dict(sample, 用途标记='未知'), dict(sample, 类型='收入', 用途标记='给对象'),
+                    dict(sample, 分类='住房押金', 用途标记='给对象')]:
+            try:
+                scanner._transactions([bad])
+            except ValueError:
+                continue
+            raise AssertionError('Invalid recipient tag was accepted')
+        receipt = scanner._transactions([sample, dict(sample, 类型='退款', 用途标记='给对象')])
+        scanner.folder.mkdir()
+        path = scanner.folder/'receipt.json'
+        path.write_text(json.dumps(receipt))
+        book.CORRECTIONS.update({'scan-receipt-0': {'用途标记': '给对象'}, 'scan-receipt-1': {'用途标记': ''}})
+        fixed = list(book.scan_rows())
+        assert [r['用途标记'] for r in fixed] == ['给对象', '']
+        assert summarize(fixed) == summarize(receipt) and json.loads(path.read_text()) == receipt
+
+
 def test_rewards():
     original = dict(日期='2026-01-10', 类型='收入', 分类='银行奖励', 备注='sample', 金额='50.00',
                     币种='CNY', 状态='已入账')
@@ -247,7 +278,7 @@ def test_mixed_inbox():
         assert list(scanner.folder.glob('*.json')) == [old]
 
         # Two images and one note describe a single payment. An equal amount on the next day is independent.
-        with patch.object(sys, 'stdin', io.StringIO(json.dumps([dict(sample, 日期='2026-12-02')]))):
+        with patch.object(sys, 'stdin', io.StringIO(json.dumps([dict(sample, 日期='2026-12-02', 用途标记='给对象')]))):
             scanner.main(['add', *hashes[:3]])
         saved = json.loads((scanner.folder/(hashes[0]+'.json')).read_text())
         assert [s['digest'] for s in saved['sources']] == hashes[:3]
@@ -360,6 +391,7 @@ def test_mixed_inbox():
         assert combined['来源'] == '图文' and '1 张图 · 3 条文字' in combined['定位']
         assert combined['备注'] == '工作餐' and combined['状态'] == '已入账'
         merged = projected[exact['transactionId']]
+        assert merged['用途标记'] == '给对象' and merged['分类'] == '餐饮'
         assert new_batch in projected[target['transactionId']]['定位']
         assert merged['来源'] == '图文' and '2 张图 · 2 条文字' in merged['定位']
         assert merged['备注'] == '用于通勤' and 'private note' not in str(merged)
@@ -458,7 +490,7 @@ def test_data():
     doc = PAGE.read_text()
     payload = json.loads(re.search(r'<script id="finance-source" type="application/json">(.*?)</script>',doc,re.S).group(1))
     rows = list(book.ledger_rows())
-    assert payload['rows'] == [[r.get(k,'') for k in payload['fields']] for r in rows]
+    assert payload['rows'] == [[r.get(k) if k == '用途标记' else r.get(k,'') for k in payload['fields']] for r in rows]
     assert payload['adjustments'] == adjustments and payload['audit'] == audit
     assert set(payload['transfers']) == set(TRANSFERS)
     assert set(payload['refundReceipts']) == set(REFUND_RECEIPTS)
@@ -557,6 +589,7 @@ def test_insights():
 
 if __name__ == '__main__':
     test_corrections()
+    test_purpose_tags()
     test_rewards()
     test_fx()
     test_reconciliation()

@@ -64,9 +64,6 @@
 #ledger select:hover,#ledger .ld-search:focus-within,#ld-form input:focus{border-color:var(--ld-border)}
 #ledger select.ld-on,#ld-changed[aria-pressed=true]{color:var(--accent);border-color:var(--ld-border);background-color:var(--ld-wash)}
 #ledger .ld-find{display:flex;align-items:center;gap:8px;flex:0 1 396px;min-width:0}
-#ledger #ld-partner{flex:none}
-#ledger #ld-partner[aria-pressed=true]{background:var(--ld-wash);border-color:var(--ld-border);color:var(--accent)}
-#ld-partner[aria-pressed=true] svg{fill:currentColor}
 #ledger .ld-search{display:flex;align-items:center;gap:8px;flex:1;min-width:0;color:var(--muted);background:var(--soft)}
 #ledger .ld-search input{outline:none;border:none;background:none;width:100%;height:100%;padding:0}
 #ledger .ld-search:focus-within{box-shadow:0 0 0 2px var(--ld-wash)}
@@ -76,7 +73,6 @@
 #ledger #ld-sort,#ledger #ld-size{font-size:13px;border:0;background:none;padding:0;color:var(--muted);height:29px}
 #ledger .ld-columns{display:grid;width:100%;grid-template-columns:1.1fr 2.25fr 1.2fr 1.3fr .83fr 1.5fr 16px;gap:12px;align-items:center;text-align:left;padding:11px var(--ld-pad)}
 #ledger .ld-thead{background:var(--soft);color:var(--muted);font-size:12px}
-#ledger .ld-thead span:nth-last-child(2){text-align:right}
 #ledger .ld-row{outline-offset:-2px;min-height:64px;border-bottom:1px solid var(--line);font-size:14px}
 #ledger .ld-row:hover{background:var(--ld-wash)}
 #ledger .ld-row:active{scale:1}
@@ -138,7 +134,7 @@
   #ledger .ld-tabs{width:100%;justify-content:space-between}
   #ledger .ld-find{flex-basis:100%}
   #ledger .ld-columns{grid-template-columns:1fr 2fr 1fr .8fr 1.3fr 13px}
-  #ledger .ld-thead span:nth-child(4),#ledger .ld-channel{display:none}
+  #ledger .ld-thead [data-sort-key=source],#ledger .ld-channel{display:none}
 }
 @media(max-width:760px){
   #ledger .ld-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px 0}
@@ -197,4 +193,51 @@
   #ledger .ld-tab,#ledger .ld-row,#ledger .ld-btn{transition:background-color .16s ease,color .16s ease,border-color .16s ease}
   #ledger dialog[open]{animation:ld-reveal .2s cubic-bezier(.2,.8,.2,1)}
   @keyframes ld-reveal{from{opacity:0;translate:0 6px}to{opacity:1;translate:0 0}}
+}
+
+/* Quick sorts, active priorities and the keyboard-accessible rule editor. */
+.ld-sort-bar,#ld-sort-open,#ld-sort-sequence,#ledger .ld-sort-chip,#ld-sort-add{display:flex;align-items:center;gap:7px}
+.ld-sort-bar{margin-left:auto;max-width:100%;gap:14px}
+#ledger #ld-sort{width:auto;max-width:165px;cursor:pointer;color:var(--ink)}
+#ld-sort-open{color:var(--accent);font-weight:570;white-space:nowrap;min-height:36px}
+#ld-sort-open:hover,#ld-sort-add:hover,#ld-sort-reset:hover{text-decoration:underline}
+#ld-sort-count,.ld-sort-rank{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 4px;border-radius:8px;font-weight:600;font-size:12px;color:var(--accent);background:var(--ld-wash)}
+#ld-sort-sequence{flex-wrap:wrap;margin:0 var(--ld-pad) 13px;color:var(--muted);font-size:12px}
+#ledger .ld-sort-chip{padding:5px 10px 5px 5px;border:1px solid var(--line);border-radius:11px;font-weight:520;color:var(--ink)}
+#ledger .ld-sort-chip:hover{border-color:var(--ld-border);color:var(--accent)}
+#ledger .ld-thead{padding-block:4px}
+#ledger .ld-thead button{display:flex;align-items:center;text-align:left;gap:5px;min-height:34px}
+#ledger .ld-thead button[data-sort-key=amount]{justify-content:end}
+#ledger .ld-thead button span{opacity:.55;font-size:12px;white-space:nowrap}
+#ledger .ld-thead button:hover,#ledger .ld-thead button.ld-sorted{color:var(--accent)}
+#ledger .ld-thead .ld-sorted span{opacity:1;font-weight:650}
+#ledger #ld-sort-panel{width:min(94%,536px);max-height:90dvh;overscroll-behavior:contain;background:var(--panel);color:var(--ink);padding:clamp(15px,3vw,24px)}
+#ld-sort-title{font-size:21px;margin:0}
+#ld-sort-panel p{margin:6px 0 17px;color:var(--muted);font-size:13px;line-height:1.6}
+#ld-sort-rules{display:grid;gap:10px}
+.ld-sort-rule{display:grid;grid-template-columns:22px minmax(0,1.2fr) minmax(0,1fr) 32px 32px 32px;gap:6px;align-items:center}
+#ledger .ld-sort-rule select{height:41px;width:100%;font-size:14px;padding:0 6px}
+#ledger .ld-sort-rule button,#ledger #ld-sort-close{height:34px;display:grid;place-items:center;border-radius:10px;color:var(--muted)}
+#ledger #ld-sort-close{width:34px;border-radius:50%;background:var(--soft)}
+#ledger .ld-sort-rule button:not(:disabled):hover,#ledger #ld-sort-close:hover{color:var(--accent);background:var(--ld-wash)}
+#ledger .ld-sort-rule button.ld-sort-x:hover{color:var(--red)}
+#ledger .ld-sort-rule button:disabled{opacity:.28}
+#ld-sort-add,#ld-sort-reset{color:var(--accent);font-size:14px;font-weight:550;min-height:40px}
+#ld-sort-add{margin-top:6px}
+#ld-sort-reset{margin-right:auto}
+#ld-sort-panel .ld-actions{border-top:1px solid var(--line);padding-top:14px;justify-content:flex-end}
+@media(max-width:580px){
+  #ledger .ld-results{gap:5px;align-items:center}
+  #ledger .ld-sort-bar{width:100%;justify-content:space-between}
+  #ledger #ld-sort{max-width:52%}
+  #ld-sort-panel p{font-size:12px}
+  #ledger .ld-sort-rule{grid-template-columns:20px minmax(0,1fr) minmax(0,1fr) repeat(3,30px);gap:3px}
+  #ledger .ld-sort-rule select{font-size:13px;padding:0 2px}
+  #ledger .ld-sort-rule button{height:40px}
+  #ledger .ld-sort-rule svg{width:16px}
+}
+@media(max-width:395px){
+  #ledger .ld-sort-rule{grid-template-columns:22px minmax(0,1fr) 34px 34px 34px;row-gap:6px;border-bottom:1px solid var(--line);padding-bottom:9px}
+  #ledger .ld-sort-rule .ld-sort-field{grid-column:2/-1}
+  #ledger .ld-sort-rule .ld-sort-direction{grid-column:2}
 }

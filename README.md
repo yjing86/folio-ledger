@@ -80,7 +80,15 @@ A stored transaction has a direction and a category. **资金往来** (transfers
 
 The build computes historical adjustments in the original statement categories before separating transfers. This keeps original reconciliation entries intact. Add the signed transfer net to personal surplus to recover the net movement of all recorded rows.
 
-A **给对象** (partner gift) is one expense within **礼物** (gifts). Use the matching shortcut in the editor or choose **明细 → 给对象 → 从普通礼物中标记** to review existing gifts individually. Unmarked gifts stay out of the partner subtotal. Use the same category on a partner gift refund.
+Recipient tags are optional metadata. Use `"用途标记":"给对象"` only for an expense or refund explicitly identified by the user. The category stays unchanged. Enter **给对象** as a search term in **明细** to see only tagged records, optionally with other filters. The CSV includes this field. Untagged gifts remain ordinary gifts.
+
+### Sorting transactions
+
+In **明细**, choose a quick sort or open **多维排序**. Add fields in priority order, select the direction of each and use the arrows to reorder them. Apply to update the results, or cancel to discard the draft. For example, use month descending, category ascending and amount descending to see the largest transactions per category within each month. The month includes the year.
+
+Select a column heading to sort by it. Shift-click a heading to add it or reverse its current direction. Select an active priority chip to reverse that field. Use **恢复默认** and **应用排序** for newest first. This browser remembers the field order and directions separately for demo and personal data.
+
+Amount sorts compare absolute amounts after conversion to the reporting currency. Missing values sort last within each group. Matching records are sorted before pagination, with newer dates breaking remaining ties. CSV export uses the same order for all matching records. Sorting leaves the source data and totals unchanged.
 
 ### Category groups
 

@@ -11,7 +11,22 @@ from .reconciliation import (INVESTMENTS, TRANSFERS, REFUND_RECEIPTS, ZERO, amou
 from . import exchange_rates
 
 BOOK = DATA / '日常记账'
-FIELDS = 'id 日期 类型 分类 备注 金额 币种 渠道 商户 状态 来源 定位 原分类 汇率 时区 到期入账 奖励说明'.split()
+FIELDS = 'id 日期 类型 分类 备注 金额 币种 渠道 商户 状态 来源 定位 原分类 汇率 时区 到期入账 奖励说明 用途标记'.split()
+
+
+def apply_purpose(row, correction=None):
+    """Apply explicit metadata to a working copy. Never infer a recipient from a gift or note."""
+    if row['分类'] == '给对象':
+        # Older records used the recipient as a gift subcategory.
+        row['分类'] = '礼物'
+        row.setdefault('用途标记', '给对象')
+    if correction and '用途标记' in correction:
+        row['用途标记'] = correction['用途标记']
+    tag = row.get('用途标记', '')
+    if tag not in ('', '给对象'):
+        raise ValueError('用途标记只接受空字符串或给对象')
+    if tag and (row['类型'] not in ('支出', '退款') or row['分类'] in TRANSFERS or row['分类'] in INVESTMENTS):
+        raise ValueError('用途标记只适用于消费支出或退款')
 
 
 def reward_links():
@@ -63,6 +78,7 @@ def history_rows(rewards=None):
             r.update(到期入账='是', 状态='已入账')
         elif cutoff and r['日期'] > cutoff and r['状态'] == '已入账':
             r['状态'] = '预记'
+        apply_purpose(r, edit)
         yield r
 
 
@@ -95,6 +111,7 @@ def scan_rows():
             notes = list(dict.fromkeys(s['note'] for s in extra if s.get('note')))
             if notes:
                 item['备注'] = ' · '.join(filter(None, [item.get('备注'), *notes]))[:500]
+            apply_purpose(item, CORRECTIONS.get(key))
             yield dict(item, id=key, 来源=label, 定位=provenance)
 
 
@@ -184,7 +201,9 @@ def embed(template, historical):
         tmp.write_text(json.dumps(data, ensure_ascii=False, default=float, indent=2)+'\n')
         tmp.replace(path)
     advice = BOOK / '建议.json'
-    bundle = dict(fields=FIELDS, rows=[[r.get(k,'') for k in FIELDS] for r in rows], investment=INVESTMENTS, fx=quotes,
+    # An absent tag preserves older browser edits. An explicit empty string clears it.
+    packed = [[r.get(k, None if k == '用途标记' else '') for k in FIELDS] for r in rows]
+    bundle = dict(fields=FIELDS, rows=packed, investment=INVESTMENTS, fx=quotes,
                   transfers=TRANSFERS, refundReceipts=REFUND_RECEIPTS,
                   adjustments=adjustments, audit=audit, advice=json.loads(advice.read_text()) if advice.is_file() else {},
                   retired=[k for k,v in CORRECTIONS.items() if v.get('重复于')], rewards=rewards)
