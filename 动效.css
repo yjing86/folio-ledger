@@ -1,0 +1,84 @@
+/* 语义化反馈：选中、焦点、进度与图表高亮。 */
+:root{--ease:cubic-bezier(.18,.8,.24,1);scrollbar-gutter:stable}
+#wallet nav,#mode{position:relative;isolation:isolate}
+.slider{position:absolute;left:0;top:0;z-index:-1;transform-origin:left;pointer-events:none;background:var(--ink);border-radius:var(--control-radius)}
+#mode .slider{background:var(--panel);box-shadow:0 1px 4px #06142e1c;border-radius:8px}
+#wallet nav:has(.slider) button[aria-pressed=true],#mode:has(.slider) button[aria-pressed=true]{background:transparent;box-shadow:none}
+#home button,#ledger button,#checks button,#investments button,
+#wallet button:where(:not(.tile,.slot,.thumb)),.memo,#searchCards,#points .ptButton,#plan .records-btn{
+  transition:background-color .16s,color .16s,border-color .16s,box-shadow .18s,scale .16s var(--ease)
+}
+@media(prefers-reduced-motion:no-preference){
+  :where(#home,#wallet,#checks,#plan,#points,#investments,#ledger,dialog) button:where(:not(.tile,.slot,.ld-row,.ptCard,.product-open,.product-bottom *)):active:not(:disabled){scale:.978}
+}
+#searchCards:focus,.memo:focus{outline:0;box-shadow:0 0 0 3px var(--focus);border-color:var(--accent)}
+.tile{position:relative;isolation:isolate;box-shadow:var(--shadow)}
+.tile .stage{position:relative;isolation:isolate}
+.tile .face:before{content:"";position:absolute;inset:0;border-radius:inherit;opacity:0;transition:opacity .25s;pointer-events:none;background:radial-gradient(ellipse at var(--x,50%) var(--y,50%),#fff7,transparent 58%);mix-blend-mode:overlay}
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+ .tile:hover .stage .face:before{opacity:1}
+ .tile:hover .face{transition:transform .13s ease-out;box-shadow:0 20px 32px -13px #00122b80}
+ .tile:hover .arrow{background:var(--ink);color:var(--panel)}
+}
+.tile .caption{background:var(--panel)}
+dialog{box-shadow:0 24px 90px #0003;overscroll-behavior:contain}
+#details{overflow:clip}
+#wallet .grid{overflow:clip;overflow-clip-margin:24px}
+html:has(dialog[open]){overflow:hidden}
+dialog[open]::backdrop{animation:veil .2s both}
+dialog.leaving::backdrop{animation:unveil .17s both}
+#pointsDialog[open],.fn-backup[open]{animation:sheet-in .25s var(--ease)}
+@keyframes veil{from{opacity:0}}
+@keyframes unveil{to{opacity:0}}
+@keyframes sheet-in{from{opacity:0;transform:translateY(12px) scale(.986)}}
+.stats b,.bonusRow b,#profit{font-variant-numeric:tabular-nums;display:block}
+.stats .box,.charts .box,#rewards .box{position:relative;overflow:hidden}
+.plot .hit,.plot circle,.plot rect:not(.hit){transition:fill .18s,opacity .18s,r .18s}
+.plot .current circle{r:6;fill:var(--accent);stroke:var(--panel)}
+.plot .mark.current text{fill:var(--ink);font-weight:600}
+.plot .mark.current .hit{fill:var(--selection)}
+.plot .mark:focus-visible .hit{stroke:var(--accent)}
+#cash rect:not(.hit){transform-box:fill-box;transform-origin:center bottom}
+#cash .plot:has(.mark:hover) .mark:not(.current) rect:not(.hit){opacity:.6}
+#bars .track i{animation:none}
+#bars button[aria-pressed=true]{box-shadow:inset 3px 0 var(--accent)}
+.trend{display:block;width:100%;height:auto;margin:13px 0 0;color:var(--accent);overflow:visible}
+.stats .box:nth-child(2) .trend{color:var(--violet)}
+.stats .box:nth-child(3) .trend{color:var(--green)}
+.stats .box:nth-child(4) .trend{color:var(--ink)}
+.sparkDot{opacity:0;transition:opacity .15s}
+.sparkDot.selected-year{opacity:1}
+.charts .readout{min-height:27px}
+#rewards .stats b{font-size:clamp(23px,3vw,34px);letter-spacing:-.036em}
+.rewardLayout{display:grid;grid-template-columns:minmax(310px,.84fr) minmax(0,1.6fr);gap:var(--gap)}
+.wheelPanel{display:grid;place-items:center}
+.rewardWheel,.wheelLabel{grid-area:1/1}
+.rewardWheel{display:block;width:min(100%,292px)}
+.rewardWheel circle{transition:opacity .22s,stroke-width .25s var(--ease);cursor:pointer}
+.rewardWheel .dim{opacity:.34}
+.rewardWheel .lit{stroke-width:32}
+.wheelLabel{display:grid;justify-items:center;gap:3px;pointer-events:none;font-variant-numeric:tabular-nums;max-width:70%;text-align:center}
+#rewards .wheelLabel strong{font-size:clamp(22px,2.5vw,31px);letter-spacing:-.04em}
+.bonusRow[role=button]{cursor:pointer}
+.bonusRow strong{display:flex;gap:10px;align-items:center}
+.bonusRow strong:before{content:"";flex:none;width:9px;height:9px;border-radius:50%;background:var(--bank-color,var(--muted))}
+.bonusRow.emphasized strong{color:var(--bank-color)}
+.entry>label input{transition:box-shadow .18s;border-radius:5px}
+.entry>label:hover input{box-shadow:0 0 0 4px color-mix(in srgb,var(--tint) 12%,transparent)}
+.entry b{transition:color .24s}
+@property --filled{syntax:'<percentage>';inherits:false;initial-value:0%}
+.completion{display:grid;place-items:center;width:52px;aspect-ratio:1;float:right;margin:0 0 5px 15px;border-radius:50%;color:var(--tint);font-size:12px;font-weight:650;font-variant-numeric:tabular-nums;background:radial-gradient(circle closest-side,var(--panel) 83%,transparent 85%),conic-gradient(var(--tint) var(--filled),var(--line) 0);transition:--filled .4s var(--ease)}
+.checkHead progress{position:absolute;clip-path:inset(50%);width:1px;height:1px}
+@media(max-width:840px){
+  .rewardLayout{grid-template-columns:1fr}
+  .rewardWheel{width:220px}
+  #rewards .stats b{font-size:clamp(19px,5.4vw,28px)}
+  .wheelPanel{padding:12px}
+  .completion{width:44px;margin-left:8px;font-size:11px}
+  .entry>label{min-height:44px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after,dialog::backdrop{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+  .tile:is(:hover,:focus-visible) .face{transform:none}
+  .tile:hover .arrow,.ptCard:hover,#ptFirst button:hover span{transform:none!important}
+}

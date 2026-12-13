@@ -1,0 +1,172 @@
+body:has(#points:not([hidden])){--wash:#686dda}
+:is(#points,#pointsDialog,#expiryChecks){--ptHair:color-mix(in srgb,var(--ink) 11%,transparent);font-variant-numeric:tabular-nums}
+#points .top{margin-bottom:20px}
+#points h1{letter-spacing:-.04em}
+.ptRow,.ptActions,.ptTools,.ptTitle,#ptSummary,#ptHeading,.ptNotice,.ptKicker{display:flex;align-items:center;gap:10px}
+.ptRow,.ptTools,#ptSummary,.ptActions{justify-content:space-between}
+.ptButton,#ptFilters button,#ptMissing,#ptFirst button{
+ display:inline-flex;gap:6px;align-items:center;justify-content:center;font-weight:560;border-radius:28px;
+ padding:9px 15px;line-height:1.45;background:var(--soft);white-space:nowrap
+}
+.ptButton{color:var(--accent);border:1px solid var(--ptHair)}
+.ptButton:hover,#ptMissing:hover,#ptFilters button:hover{background:color-mix(in srgb,var(--accent) 13%,transparent)}
+.ptPass{display:grid;grid-template-columns:minmax(0,1fr) minmax(328px,33%);background:var(--panel);box-shadow:var(--shadow);border-radius:27px;overflow:hidden}
+.ptSky{position:relative;overflow:hidden;isolation:isolate;background:#112354;color:white;display:flex;align-items:center}
+.ptSky>svg,.ptSky:after{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.ptSky:after{content:'';background:linear-gradient(90deg,#0d1f4cf5,#0d1f4ccb 26%,transparent 74%)}
+#ptFirst{padding:28px clamp(24px,3vw,44px);font-size:15px}
+.ptKicker{font-size:13px;color:#edf2ff;gap:9px;letter-spacing:.06em}
+.ptKicker i{width:7px;height:7px;background:#ffcf94;border-radius:50%;box-shadow:0 0 12px #ffad62b0}
+.ptKicker em{opacity:.5;font-style:normal}
+#ptFirst h2{font-size:clamp(24px,2.5vw,35px);line-height:1.25;margin:16px 0 8px;letter-spacing:-.04em}
+#ptFirst h2 span{display:inline-block;margin-left:6px;font-weight:450}
+#ptFirst button{margin-top:18px;padding:8px 16px;color:white;border:1px solid #ffffff52;box-shadow:inset 0 1px 2px #ffffff12;background:#ffffff19;font-size:13px}
+#ptFirst button:hover{background:#ffffff32}
+#ptFirst button span{transition:transform .3s}
+#ptFirst button:hover span{transform:translate(2px,-2px)}
+.ptBoard{padding:20px 24px 17px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;position:relative;border:1px solid var(--line);border-left:0;border-radius:0 27px 27px 0}
+.ptBoard:before{content:"";position:absolute;left:-1px;top:0;bottom:0;border-left:2px dashed color-mix(in srgb,var(--panel) 55%,transparent)}
+.ptBoard strong{font-size:17px}
+.ptBoard .ptRow button,#ptSummary button,#ptBody .ptLot button,#ptBody button.ptLot b,.ptTip button{color:var(--accent);font-weight:570;font-size:13px}
+.ptBoard button:disabled{opacity:.5;cursor:default}
+.ptNotice{width:100%;text-align:left;padding:8px 0;font-weight:560;font-size:15px}
+.ptNotice+.ptNotice{border-top:1px solid var(--line)}
+.ptDot{height:9px;width:9px;border-radius:50%;background:var(--brand);box-shadow:0 0 0 4px color-mix(in srgb,var(--brand) 11%,transparent)}
+.ptNotice span:last-child{margin-left:auto;text-align:right}
+.ptNotice small,#expiryChecks small,.ptLot small,.ptTitle small,.ptBatch small{display:block;color:var(--muted);font-size:12px;font-weight:420}
+#ptSummary{font-size:12px;color:var(--muted)}
+.ptTools{margin:25px 0 15px}
+#ptFilters{display:flex;gap:3px}
+#ptFilters button,#ptMissing{background:none;color:var(--muted);padding:8px 14px;font-size:14px}
+#ptFilters small{font-size:12px;opacity:.8;color:inherit}
+#ptFilters [aria-pressed=true],#ptMissing[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#ptGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.ptCard{
+ display:flex;flex-direction:column;text-align:left;padding:19px 22px 14px;min-width:0;
+ border-radius:22px;background:radial-gradient(ellipse at 100% -15%,color-mix(in srgb,var(--brand) 13%,transparent),transparent 60%),var(--panel);
+ border:1px solid var(--line);box-shadow:inset 0 1px var(--sheen),var(--shadow);
+ transition:transform .32s var(--ease),box-shadow .3s,border-color .3s
+}
+.ptTitle{width:100%;line-height:1.5}
+.ptTitle b{font-size:16px;letter-spacing:-.01em}
+.ptMark{width:41px;height:41px;display:grid;place-items:center;flex:none;color:white;border-radius:14px;background:linear-gradient(145deg,#ffffff26,transparent 60%),var(--brand);box-shadow:inset 0 1px 1px #fff5,0 4px 10px -4px color-mix(in srgb,var(--brand) 45%,transparent)}
+.ptMark svg{width:24px;height:24px}
+.ptCode{font:600 16px ui-monospace,monospace;letter-spacing:.09em;margin-left:auto;color:color-mix(in srgb,var(--brand) 62%,var(--ink))}
+.ptAmount{display:block;margin:18px 0 14px;font-size:31px;line-height:1.2;letter-spacing:-.03em;font-weight:660}
+.ptAmount small,.ptAmount span{font-size:13px;letter-spacing:normal;font-weight:450;color:var(--muted)}
+.ptAmount span{font-size:18px;vertical-align:middle}
+.ptCard .ptRow{width:100%;border-top:1px solid var(--line);padding-top:11px;color:var(--muted);font-size:13px}
+.ptCard i{font-size:18px;margin-left:3px;font-style:normal;line-height:1}
+.ptRed,#ptError{color:var(--red)!important}
+.ptQuiet,.ptFoot,#ptBody .ptQuiet{font-size:13px;color:var(--muted);line-height:1.75}
+.ptFoot{margin:22px 0 32px}
+#expiryChecks{background:var(--panel);margin-bottom:22px;padding:16px 20px 6px;border-radius:19px;box-shadow:var(--shadow)}
+#expiryChecks a{font-size:13px;text-decoration:none}
+#expiryChecks button,.ptLot{width:100%;text-align:left;padding:11px 0;border-top:1px solid var(--ptHair);margin-top:8px}
+#expiryChecks strong,.ptLot b,.ptLot button{flex:none}
+#pointsDialog{width:min(94%,630px);--glow:var(--brand);color:var(--ink)}
+#pointsDialog[open]{display:block}
+#pointsDialog #ptClose{position:sticky;top:12px;bottom:auto;margin:0 12px -35px auto;background-color:var(--panel)}
+#ptBody{padding:28px 30px 30px;line-height:1.75}
+#ptHeading{font-size:22px;line-height:1.32;margin:0 20px 22px 0;outline:none}
+#ptBody .ptAmount{margin:5px 0;font-size:25px}
+#ptBody h3{margin:24px 0 9px;font-size:17px}
+#ptBody ul{padding-left:20px;margin:0;color:var(--ink)}
+#ptBody li{margin:8px 0;padding-left:2px;color:var(--ink)}
+#ptBody li::marker{color:var(--accent)}
+#ptBody p{margin:11px 0 14px}
+.ptLot+.ptLot{margin-top:0}
+.ptMemo{overflow-wrap:anywhere}
+.ptTip{display:block;padding:15px 18px;border-radius:17px;background:color-mix(in srgb,var(--accent) 10%,transparent);margin:17px 0}
+.ptGoal{font-weight:600;margin-bottom:5px}
+.ptTip button{margin-top:7px}
+.ptTip b{font-size:19px}
+.ptLinks{display:grid;gap:6px}
+#ptBody .ptActions{margin-top:16px;justify-content:flex-end;gap:22px}
+#ptBody .ptSave{background:var(--accent);color:var(--bg)}
+#ptBody label{font-size:13px;display:block;min-width:0;margin:8px 0}
+#ptBody input:not([type=checkbox]),#ptBody select{
+ display:block;color:var(--ink);width:100%;min-width:0;max-width:100%;border-radius:12px;
+ border:1px solid var(--ptHair);background:var(--panel);font:inherit;font-size:16px;
+ height:44px;padding:6px 9px;margin:5px 0;box-sizing:border-box
+}
+#ptBody input[type=date]{appearance:none;-webkit-appearance:none;text-align:left}
+#ptBody input[type=checkbox]{accent-color:var(--accent);vertical-align:middle}
+#ptBody form>.ptButton{margin:8px 0}
+.ptPair{display:grid;grid-template-columns:1.1fr 1fr;gap:12px}
+.ptBatch{padding:6px 14px 12px;border-radius:17px;background:var(--soft);margin-bottom:10px}
+.ptBatch button{font-size:13px}
+.ptBatch details{padding:4px 0;background:none;box-shadow:none;margin-top:5px;border:0}
+.ptBatch summary{font-size:13px;color:var(--accent)}
+.ptBatch details small{margin-top:6px}
+#ptBody .ptBatch .ptRow label{margin-top:0}
+@media(hover:hover){
+ .ptCard:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--brand) 32%,var(--line));box-shadow:0 14px 26px -12px var(--shade)}
+ .ptNotice:hover,.ptCard:hover .ptRow span:last-child,#expiryChecks button:hover,.ptLot:hover b{color:var(--accent)}
+}
+@media(prefers-reduced-motion:no-preference){
+ .ptCard{animation:ptArrive .42s var(--ease) calc(25ms * var(--order)) backwards}
+ .ptPlane{animation:ptFly .92s var(--ease) backwards}
+ .ptArc{animation:ptRoute 8s linear infinite}
+}
+@keyframes ptArrive{from{opacity:0;transform:translateY(9px)}}
+@keyframes ptFly{from{opacity:0;transform:translate(-100px,15px) rotate(-20deg)}}
+@keyframes ptRoute{to{stroke-dashoffset:-90}}
+@media(max-width:995px){
+ #ptGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ptSky>svg{width:115%}
+ .ptSky:after{background:linear-gradient(90deg,#0d1f4cdd,#0d1f4c91 50%,transparent)}
+}
+@media(max-width:760px){
+ .ptPass{grid-template-columns:1fr;border-radius:23px}
+ #ptFirst{padding:23px}
+ #ptFirst h2{margin:11px 0 6px}
+ .ptSky>svg{width:100%}
+ .ptBoard{border:0;padding:17px 20px 15px}
+ .ptBoard:before{display:none}
+ .ptCard{padding:15px 17px 13px}
+ .ptTools{margin:17px 0 13px}
+ #ptFilters button,#ptMissing{padding:7px 10px;font-size:13px}
+ #ptGrid{gap:12px}
+ #ptBody{padding:22px 18px}
+}
+@media(max-width:615px){
+ #ptGrid{grid-template-columns:minmax(0,1fr)}
+ .ptCard{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:14px 3px}
+ .ptCard .ptRow{grid-column:1/-1}
+ .ptCode{display:none}
+ .ptCard .ptAmount{margin:0;font-size:23px}
+ .ptTitle b{font-size:15px}
+ #ptFilters button,#ptMissing{padding:7px 8px;font-size:12px;gap:3px}
+ .ptTools{gap:3px}
+ #ptMissing{padding-inline:6px}
+ #ptFirst{font-size:14px}
+ .ptSky:after{background:linear-gradient(90deg,#0d1f4ce8,#0d1f4ca3 48%,transparent 90%)}
+ #points .top h1{font-size:25px}
+ #points .top .ptButton{font-size:13px;padding:8px 12px}
+}
+@media(max-width:440px){
+ .ptSky>svg{width:112%}
+ .ptArc{opacity:.24}
+ .ptTitle{gap:7px}
+ .ptMark{width:36px;height:36px;border-radius:12px}
+ .ptCard .ptAmount small{font-size:12px}
+ .ptPair{gap:7px}
+ .ptBatch .ptPair{grid-template-columns:1.4fr 1fr}
+ #ptBody input[type=date]{padding:4px;font-size:14px}
+ #ptBody .ptLot{font-size:13px}
+ #ptHeading{font-size:20px}
+}
+@media(max-width:365px){
+ .ptSky>svg{width:122%}
+ #ptFirst h2{font-size:21px}
+ .ptBoard{padding-inline:14px}
+ #ptFilters small{display:none}
+ .ptCard .ptAmount{font-size:20px}
+ .ptCard .ptRow{font-size:12px}
+ .ptMark{width:31px;height:31px}
+ .ptCard{padding:13px 12px}
+ .ptBatch .ptPair{grid-template-columns:1fr}
+ .ptLot.ptRow{flex-wrap:wrap;gap:6px}
+ #expiryChecks{padding-inline:12px;font-size:12px}
+}

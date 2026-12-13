@@ -1,0 +1,251 @@
+/* 深浅色共享排版和层级。 */
+:root{
+  color-scheme:dark;
+  --bg:#0e1219;--panel:#181e28;--ink:#f4f6fb;--muted:#a9b4c6;
+  --line:#cad8f11b;--soft:#c2d6fa0f;--accent:#90bdff;--action:#2665d6;
+  --green:#67d8b7;--red:#ff928b;--violet:#b5a2ff;--amber:#ffc072;
+  --fn-teal:#40c3aa;--fn-blue:#7ba6ff;
+  --selection:color-mix(in srgb,var(--accent) 11%,transparent);
+  --focus:color-mix(in srgb,var(--accent) 21%,transparent);
+  --shadow:0 1px 2px #03071216,0 4px 16px #0307120d;
+  --raised:0 4px 8px #03071214,0 12px 34px #03071222;
+  --radius:21px;--control-radius:11px;--gap:18px;--pad:clamp(18px,2.05vw,26px);
+  --hero:linear-gradient(117deg,#132e60,#1b4280 68%,#204e8a);
+}
+:root[data-mode=light]{
+  color-scheme:light;
+  --bg:#f4f6fa;--panel:#fff;--ink:#162031;--muted:#5c687d;
+  --line:#2034561a;--soft:#213f730c;--accent:#165ac3;--action:#185ed2;
+  --green:#08795f;--red:#ba343d;--violet:#7454cc;--amber:#945508;
+  --fn-teal:#159f88;--fn-blue:#497bf0;
+  --shadow:0 1px 2px #1e365206,0 4px 14px #1e365204;
+  --raised:0 2px 4px #1e365208,0 10px 25px #1e365210;
+  --hero:linear-gradient(117deg,#142f63,#1a438a 68%,#20559e)
+}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;font-optical-sizing:auto;
+  background:var(--bg);color:var(--ink);transition:background-color .2s,color .16s
+}
+main{width:min(1230px,92%);padding:22px 0 max(54px,env(safe-area-inset-bottom))}
+main :is(button,input,select,textarea){font-family:inherit}
+:is(#home,#investments,#ledger,#wallet,#plan,#checks,#points,#rewards) h1{
+  margin:0;letter-spacing:-.032em;font-size:clamp(27px,2.4vw,34px);font-weight:680;line-height:1.25
+}
+:is(#home,#investments,#ledger,#wallet,#plan,#checks,#points,#rewards) > :is(.top,.planner-title,.fn-title,.ld-title){
+  margin:0 0 20px;gap:12px
+}
+.fn-title h1+small{display:block;margin-top:5px}
+:is(.box,.checkHead,.fn-box,#bonus-match) h2{font-size:18px;letter-spacing:-.018em;font-weight:640;line-height:1.45}
+:is(.box,.checkHead,.ld-metric,.fn-value,.product,.ptPass,.ptCard,.scroll,.rewardLayout,.months,dialog){font-variant-numeric:tabular-nums}
+:is(.box,.scroll,.checkPanel,.fn-analysis,.fn-quick,.tile,.product,.ptCard,.ptPass,dialog),#home .fn-layout>.box,
+#ledger :is(.ld-board,.ld-summary),#planHighlights button,#bonus-match,#expiryChecks,#ledger #ld-editor{border-radius:var(--radius)}
+:is(.stats,.overview,.charts,#wallet .grid,#home .fn-layout,#checklist,#planHighlights,#planList,#ptGrid){gap:var(--gap)}
+.stats,.overview,.charts,.fx-bar{margin-bottom:var(--gap)}
+.fn-quick{margin-block:var(--gap)}
+#home .fn-layout>.box,#bonus-match,.box{padding:var(--pad)}
+#ledger{--ld-pad:var(--pad)}
+:where(.box,.tile,.product,.ptCard,.ld-board,.ld-summary,.checkPanel,.scroll,dialog){transition:background-color .2s,border-color .2s,box-shadow .22s}
+:where(#wallet,#ledger,#home,#checks,#investments,#points,#plan,#rewards,dialog) :is(button,a,summary,input,select,textarea,[tabindex]):focus-visible{
+  outline:2px solid var(--accent);outline-offset:3px
+}
+:is(#ledger .ld-row,#wallet nav button,#plan .product-open,#planTabs button,#ptFilters button):focus-visible{outline-offset:-3px}
+:is(.fn-tools button,.fn-tools select,.records-btn,.ptButton,#ptFirst button,#ld-changed,.views,
+    .months input,.months button,.memo,#wallet nav button,#ledger .ld-btn,#ledger .ld-tab,#ledger .ld-search,#ledger select,
+    #plan #planSearch,#searchCards,#planTabs button,#ptFilters button,#ptMissing,#plan .primary,#planDialog .primary){
+  border-radius:var(--control-radius)
+}
+:is(.fn-tools button,.fn-tools select,.months button,.months input,#ledger .ld-btn,#ledger .ld-search,#ledger .ld-tab,
+    #ledger .ld-scopes select,#ld-changed,.ptButton,.records-btn,#ptFilters button,#ptMissing,#wallet nav button,#planTabs button){min-height:40px}
+:is(.records-btn,.ptButton,#searchCards,#plan #planSearch){background:var(--panel);border:1px solid var(--line);color:var(--ink)}
+.records-btn,.ptButton{font-size:14px;padding:9px 14px}
+.records-btn svg,.ptButton svg{color:var(--accent)}
+#ptBody .ptSave,#plan .primary,#planDialog .primary,.fn-tools .fn-main,#ledger .ld-btn.ld-primary,#ledger .ld-btn.ld-primary:hover{
+  background:var(--action);border-color:transparent;color:white;box-shadow:0 2px 4px #174eb817;font-weight:590
+}
+#ptBody .ptSave:hover,#plan .primary:hover,#planDialog .primary:hover,.fn-tools .fn-main:hover,#ledger .ld-btn.ld-primary:hover{
+  background:color-mix(in srgb,var(--action) 90%,#001a46);filter:none
+}
+#ptFilters [aria-pressed=true],#ptMissing[aria-pressed=true],#planTabs [aria-pressed=true],
+#wallet nav [aria-pressed=true],#ledger .ld-tab[aria-pressed=true],#jump button[aria-pressed=true]{
+  font-weight:600;color:var(--bg);background:var(--ink)
+}
+#ledger .ld-tab[aria-pressed=true]:hover{color:var(--bg)}
+:is(#planTabs,#ptFilters,#wallet nav) button:where([aria-pressed=false]):hover{color:var(--ink);background:var(--soft)}
+
+/* 总览、报表与流水共用可读的数字尺寸和颜色。 */
+#home .fn-layout>.fn-hero,.plan-meter,.report-summary{background:var(--hero);color:white}
+#home .fn-layout>.fn-hero{border:1px solid #ffffff12;padding-bottom:16px;box-shadow:0 5px 16px #0d316611}
+.fn-hero .fn-link,#ptFirst button{border-radius:var(--control-radius);background:#ffffff12;border:1px solid #ffffff26}
+.fn-hero .fn-link:hover,.fn-hero .fn-link:focus-visible{background:#ffffff24;text-decoration:none}
+#home .fn-hero :is(button,g):focus-visible,#ptFirst button:focus-visible{outline-color:#adfff3}
+.fn-hero .fn-duo button:hover b{color:#bdfff3}
+.fn-value{font-size:clamp(33px,3.7vw,50px);font-weight:640;line-height:1.23;letter-spacing:-.04em;margin-top:10px}
+#fn-readout{color:#d8e6ff}
+.fn-curve g rect,.fn-curve g circle{transition:fill .15s,stroke-width .15s}
+.fn-curve g.fn-lit rect{fill:#ffffff12}
+.fn-curve g.fn-lit circle{stroke-width:3;stroke:#a6ffe8}
+.fn-stroke{animation-duration:.52s}
+.fn-bars i{animation-duration:.37s}
+.fn-ring circle{transition:stroke-width .23s var(--ease),opacity .2s}
+.fn-ring circle.fn-lit{stroke-width:34}
+.fn-ring svg:has(.fn-lit) circle:not(.fn-lit){opacity:.77}
+.fn-legend button.fn-lit{background:color-mix(in srgb,var(--cat) 10%,transparent)}
+.fn-quick i,.ptDot,.ptKicker i,.fx-fresh .fx-quote:before{box-shadow:none}
+.fn-quick button{min-height:34px}
+.fn-quick button>span,.ptCard .ptRow i{transition:translate .19s var(--ease)}
+.fx-bar{background:var(--panel);border-radius:15px;padding:9px 15px}
+.fx-info .fx-time:after{content:'';display:inline-block;width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;margin:0 2px 3px 8px;rotate:45deg;transition:rotate .21s var(--ease)}
+.fx-info[open] .fx-time:after{rotate:-135deg;margin-bottom:0}
+.fx-info .fx-time{font-weight:450}
+.fx-reload{min-height:32px}
+.fx-info summary{min-height:32px}
+.fn-caption,.ld-note,#annual-note{line-height:1.7}
+.fn-analysis,.stats .box{padding:17px var(--pad)}
+.stats b,#ledger .ld-metric b{letter-spacing:-.028em;font-weight:620;overflow-wrap:anywhere}
+#investments .stats b{font-size:clamp(18px,2vw,28px)}
+#ledger .ld-summary{margin:0 0 var(--gap);background:var(--panel)}
+#ledger .ld-info strong{font-size:15px;font-weight:570;line-height:1.35}
+#ledger .ld-info small{margin-top:3px}
+#ledger .ld-row:hover{background:var(--soft)}
+#ledger .ld-amount b{font-weight:610}
+#ledger .ld-direction{border-radius:10px}
+#ledger .ld-state:before{height:5px;width:5px}
+#ledger .ld-page[aria-current=page]{font-weight:620}
+thead th{font-size:13px;background:var(--soft)}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:not(.selected):hover td{background-color:color-mix(in srgb,var(--panel),var(--ink) 3%)}
+tr.selected td{background:color-mix(in srgb,var(--accent) 7%,var(--panel))}
+#investments .mark:focus-visible{outline:none}
+#bonus-match h2{margin-bottom:8px}
+#bonus-match button:last-child,.fn-events button:last-child,.fn-incomes button:last-child{border-bottom:none}
+#bonus-match button b{font-weight:580}
+#rewards .wheelPanel{padding:14px}
+#rewards .bonusRow{gap:10px;overflow-wrap:anywhere}
+#rewards .bonusRow strong{font-size:16px;line-height:1.4}
+#rewards .bonusRow b{font-size:clamp(17px,2vw,22px);letter-spacing:-.02em}
+
+/* 卡包和规划共用边框、卡片层级与悬停状态。 */
+#wallet .tile,.ptCard,.plan-pair{background:var(--panel)}
+#wallet .tile{height:100%;display:flex;flex-direction:column;align-items:stretch}
+#wallet .tile .stage{background:linear-gradient(150deg,var(--soft),color-mix(in srgb,var(--glow) 9%,transparent));flex:none}
+#wallet .tile .caption{padding:16px 54px 17px 20px;gap:4px}
+#wallet .tile .arrow{top:auto;bottom:19px;right:16px}
+#wallet .tile strong{font-weight:610;font-size:17px;letter-spacing:-.015em;text-wrap:balance}
+#wallet .tile .face,#details .face{box-shadow:0 12px 20px -8px #0510273d,0 3px 5px #05102718}
+#wallet .tile .face:after,#details .face:after{opacity:.4;animation-duration:.6s}
+#wallet .tile:is(:hover,:focus-visible) .face{--zoom:1.025}
+.product,#plan .plan-pair,#plan .plan-meter,.ptCard{border:1px solid var(--line);box-shadow:var(--shadow)}
+.product-top{align-items:center}
+#plan .product-text strong{line-height:1.36;font-weight:620}
+#plan .product-bottom button{border-radius:9px}
+#plan .plan-meter:after{content:none}
+#plan .plan-pair .pair-go{margin-top:6px}
+#plan .plan-pair:hover .fan .product-art:first-child{transform:translateY(-5%) rotate(3deg)}
+#plan .plan-pair:hover .fan .product-art:last-child{transform:translateY(5%) rotate(-3deg)}
+#plan .product-open:hover .product-art{transform:translateY(-2px) rotateY(-4deg) rotateX(3deg)}
+#plan .plan-filters select{min-height:35px;background-color:var(--panel);border-color:var(--line)}
+#ptFirst .ptKicker{letter-spacing:.01em}
+.ptArc{animation:none}
+.ptPlane{animation-duration:.6s}
+.ptBoard{border-radius:0 var(--radius) var(--radius) 0}
+.ptTitle b,.ptBoard strong{font-weight:620}
+.ptCard{animation-duration:.28s;animation-delay:calc(min(var(--order,0),5)*16ms)}
+.ptCard .ptAmount{font-weight:640}
+.ptCard .ptMark{border-radius:12px;box-shadow:none}
+#expiryChecks{border:1px solid var(--line);margin-bottom:var(--gap)}
+#checks .checkHead{padding:var(--pad);background:var(--panel);border-bottom:1px solid var(--line)}
+.checkHead output{font-size:14px;font-weight:600}
+#checks .checkGroup{padding-inline:var(--pad)}
+.checkGroup h3{font-size:14px;font-weight:610;color:var(--ink)}
+.checkGroup h3 span{font-weight:500;font-size:12px}
+#checks .entry label>span{min-width:0;overflow-wrap:anywhere}
+#checks .entry details{border-radius:var(--control-radius)}
+#checks .checkHead{display:flow-root}
+#checks .checkTools{margin-bottom:14px}
+#checks .entry>label{min-height:42px}
+#checks .entry p{line-height:1.55}
+#checks .entry>label input,#checks .checkTools input{width:19px;height:19px}
+#undoBox,#compareBar{border-radius:16px;box-shadow:var(--raised)}
+#undoBox{z-index:8}
+dialog,dialog#pointsDialog,dialog#planDialog,dialog.fn-backup{border-radius:var(--radius);border:1px solid var(--line);background:var(--panel)}
+dialog::backdrop{background:#04112566;backdrop-filter:blur(4px)}
+dialog .close,#ld-close,#pointsDialog #ptClose{background:var(--panel);color:var(--muted);border:1px solid var(--line);box-shadow:var(--shadow)}
+dialog .close:hover,#ld-close:hover,#pointsDialog #ptClose:hover{color:var(--ink);border-color:var(--focus)}
+dialog #details .stage{background:linear-gradient(125deg,var(--soft),color-mix(in srgb,var(--glow) 11%,transparent))}
+dialog #details ul{color:var(--ink);font-size:14px}
+dialog li::marker{color:var(--accent)}
+dialog #details li+li{margin-top:4px}
+dialog #details section{overflow-wrap:anywhere}
+dialog #details a:not(:last-child){margin-inline-end:12px}
+dialog #details a,.ptLinks a,.plan-links a{font-size:13px;text-underline-offset:3px}
+@media(hover:hover) and (pointer:fine){
+  .product:hover,.ptCard:hover,#planHighlights button:hover,#wallet .tile:hover{
+    border-color:color-mix(in srgb,var(--accent) 34%,var(--line));box-shadow:var(--raised)
+  }
+  .ptCard:hover{transform:none}
+  .fn-quick button:hover>span,.ptCard:hover .ptRow i{translate:2px -1px}
+  .fn-tools button:not(.fn-main):hover,#searchCards:hover,#plan #planSearch:hover{border-color:var(--focus)}
+}
+@media(prefers-reduced-motion:reduce){
+ .fn-quick button:hover>span,.ptCard:hover .ptRow i,#ledger .ld-row:hover .ld-next{translate:none}
+}
+@media(max-width:1040px){
+ :root{--pad:19px;--gap:15px;--radius:19px}
+ .stats .box{padding:16px}
+ #investments .stats b{font-size:clamp(16px,1.96vw,23px)}
+}
+@media(max-width:760px){
+ :root{--gap:13px;--pad:17px;--radius:18px}
+ main{padding-top:14px;width:min(100% - 30px,1230px)}
+ :is(#home,#investments,#ledger,#wallet,#plan,#checks,#points,#rewards) > :is(.top,.planner-title,.fn-title,.ld-title){margin-bottom:15px}
+ :is(.box,.checkHead,.fn-box,#bonus-match) h2{font-size:17px}
+ #checks .checkHead h2{font-size:17px}
+ #points .top h1{font-size:26px}
+ #ledger .ld-title .ld-actions{gap:6px}
+ #ledger .ld-title .ld-actions button{padding-inline:10px}
+ #ptFirst h2{line-height:1.32}
+ .ptTools{flex-wrap:wrap;gap:6px}
+ .ptBoard{border-radius:0}
+ .fn-title .fn-tools{gap:6px}
+ .fn-hero .fn-value{font-size:clamp(29px,8.8vw,40px);letter-spacing:-.036em}
+ .fn-hero .fn-duo b{font-size:clamp(15px,4.05vw,20px)}
+ .fn-quick{padding:10px 0}
+ #home .fn-quick button{min-height:40px}
+ .fn-legend button{min-height:38px}
+ .fx-bar{padding:9px 11px}
+ .fx-info .fx-time{font-size:11px}
+ #checks .entry>label input,#checks .checkTools input{width:21px;height:21px}
+ #checks .months input,#checks .months button,#ptFilters button,#ptMissing,#planTabs button{min-height:42px}
+ :is(.fn-tools button,.fn-tools select,.months button,.records-btn,.ptButton,#ledger .ld-btn){min-height:40px}
+ #ledger .ld-search input,#plan input:not([type=checkbox]),#pointsDialog #ptBody input:not([type=checkbox]),#checks input:not([type=checkbox]){font-size:16px}
+ #rewards .wheelPanel{padding:10px}
+ #rewards .bonusRow strong{font-size:15px}
+ .bonusRow p{font-size:12px}
+}
+@media(max-width:440px){
+ .fn-title .fn-tools{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .fn-title .fn-tools :is(select,button){padding-inline:10px;font-size:13px}
+ .fn-title .fn-tools .fn-main{width:100%}
+ #ledger .ld-actions{max-width:100%}
+ #ledger .ld-title .ld-actions button{padding-inline:8px}
+ #investments .stats b{font-size:clamp(16px,4.3vw,20px)}
+ .stats .box{padding:14px}
+ #checks .entry>label{gap:8px}
+ .checkGroup .mini{width:38px}
+ .checkGroup .mini .face:not(.crop-tall,.portrait){width:38px}
+ #points .ptTools{gap:3px}
+}
+@media(max-width:355px){
+ :root{--pad:14px}
+ .fn-hero .fn-duo button+button{padding-left:10px}
+ .fn-hero .fn-duo b{font-size:14px}
+ .fn-hero .fn-value{font-size:28px}
+ .fn-composition{grid-template-columns:37% 1fr}
+ #home .fn-legend button{font-size:11px;padding-inline:0}
+ #ledger .ld-title .ld-actions button{font-size:12px;padding-inline:7px;gap:4px}
+ #ledger .ld-title .ld-actions svg{width:15px;height:15px}
+ .checkGroup .mini{display:none}
+ #checks .entry>label{gap:6px}
+ .ptFoot{font-size:12px}
+}

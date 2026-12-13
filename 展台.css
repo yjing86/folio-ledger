@@ -1,0 +1,87 @@
+/* 卡片在轨道上的位移与卡面本身的倾斜分开计算。 */
+[hidden]{display:none!important}
+.wallet-tools,.views,.search-field{display:flex;align-items:center}
+.wallet-tools{gap:12px}
+.search-field{position:relative}
+.search-field:before,.search-field:after{content:"";position:absolute;z-index:1;pointer-events:none}
+.search-field:before{width:11px;height:11px;border-radius:50%;border:1.7px solid var(--muted);left:15px;top:13px}
+.search-field:after{height:1.7px;width:6px;background:var(--muted);rotate:45deg;left:26px;top:26px}
+#searchCards{width:252px;height:44px;padding-left:42px;background:var(--soft);font-size:14px}
+#searchCards::placeholder{color:var(--muted)}
+.views{background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:3px;gap:2px}
+.views button{display:grid;place-items:center;height:36px;width:42px;border-radius:11px;color:var(--muted);position:relative}
+.views button[aria-pressed=true]{background:var(--panel);box-shadow:0 2px 8px #07112414;color:var(--ink)}
+.views i{pointer-events:none}
+.stack-icon{height:14px;width:16px;border:1.6px solid;border-radius:3px;box-shadow:inset 0 0 0 .3px;position:relative}
+.stack-icon:before,.stack-icon:after{content:"";position:absolute;width:1.5px;height:9px;top:1px;background:currentColor;border-radius:2px}
+.stack-icon:before{left:-5px}.stack-icon:after{right:-5px}
+.grid-icon{width:7px;height:7px;border-radius:2px;background:currentColor;box-shadow:10px 0,0 10px,10px 10px;translate:-5px -5px}
+#wallet nav{margin-bottom:18px;background:none;border:0;padding:0;gap:4px}
+#wallet nav button{min-height:38px;padding:8px 14px;font-size:14px}
+#wallet nav button:not([aria-pressed=true]):hover{background:var(--soft)}
+#wallet nav span{opacity:.76}
+#wallet footer{text-align:center;margin:10px 0;font-size:12px}
+#gallery{--aura:var(--accent);--deck-width:clamp(280px,32vw,416px);--deck-height:clamp(342px,43vh,435px);isolation:isolate}
+.exhibit{position:relative;overflow:clip;border-radius:var(--radius);border:1px solid var(--line);background:var(--panel);box-shadow:var(--shadow);isolation:isolate}
+.exhibit:before{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;background:radial-gradient(ellipse 60% 110% at 50% 8%,color-mix(in srgb,var(--aura) 16%,transparent),transparent)}
+.orbit{position:relative;height:var(--deck-height);touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none;outline:none;cursor:grab}
+.orbit.dragging{cursor:grabbing}
+.orbit:focus-visible .is-front .face,.exhibit button:focus-visible{outline:3px solid var(--accent);outline-offset:5px}
+.slot{--offset:0px;--angle:0deg;--tilt:0deg;--lift:0px;--size:1;position:absolute;width:var(--deck-width);aspect-ratio:1.585;top:51%;left:50%;display:grid;place-items:center;transform:translate(-50%,-50%) translate3d(var(--offset),var(--lift),0) perspective(1100px) rotateY(var(--angle)) rotateZ(var(--tilt)) scale(var(--size));transition:transform .46s var(--ease),opacity .27s,filter .26s;transform-origin:center;outline:none;-webkit-tap-highlight-color:transparent}
+.slot .face{width:100%;aspect-ratio:1.585;box-shadow:inset 0 0 0 1px #ffffff39,0 14px 24px -12px #02051266,0 28px 48px -22px #02051470;pointer-events:none;transform:perspective(950px) rotateX(var(--tiltX,0deg)) rotateY(var(--tiltY,0deg));transition:transform .34s var(--ease);background-repeat:no-repeat}
+.slot:has(.portrait),.slot:has(.crop-tall){width:calc(var(--deck-width)*.445);aspect-ratio:1/1.585}
+.slot .portrait,.slot .crop-tall{aspect-ratio:1/1.585}
+.slot .face:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .24s;background:radial-gradient(ellipse 65% 85% at var(--spotX,30%) var(--spotY,15%),#fff7,transparent 65%);mix-blend-mode:overlay}
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){.slot.is-front:hover .face:before{opacity:1}}
+.slot.is-front:hover .face{transition:transform .13s ease-out}
+.slot:not(.is-front){filter:brightness(.77) saturate(.78)}
+:root[data-mode=light] .slot:not(.is-front){filter:brightness(.93) saturate(.76)}
+.slot:not(.is-front):hover{filter:brightness(1.04)}
+.slot.is-front .face:after{animation:glint .68s ease-in-out both;opacity:.42}
+@keyframes glint{0%,8%{transform:translateX(-110%)}100%{transform:translateX(110%)}}
+.slot.is-front:active .face{scale:.98}
+.slot:focus{outline:none}
+.orbit.dragging .slot{transition:none;cursor:grabbing}
+.gallery-info{position:relative;display:flex;justify-content:center;gap:16px;align-items:center;padding:0 20px 30px}
+.focus-card{display:block;width:min(430px,65%);border-radius:16px}
+.focus-card>span{display:grid;place-items:center;gap:6px}
+.focus-card small{font-size:14px;letter-spacing:.04em;font-weight:500;color:var(--ink);opacity:.82}
+.focus-card strong{font-size:clamp(20px,2vw,26px);letter-spacing:-.035em;font-weight:650}
+.focus-card .number{font-size:14px;color:var(--ink);opacity:.8}
+.step{width:45px;height:45px;position:relative;border-radius:50%;background:var(--panel);border:1px solid var(--line);display:grid;place-items:center}
+.step:before{content:"";width:9px;height:9px;border-right:2px solid;border-top:2px solid;rotate:45deg;translate:-2px 0}
+.step.back:before{rotate:225deg;translate:2px 0}
+.step:hover{background:var(--ink);color:var(--bg);scale:1.035}
+.step:disabled{opacity:.25;pointer-events:none}
+.strip{display:flex;align-items:center;justify-content:safe center;overflow:auto hidden;scrollbar-width:none;gap:clamp(3px,.6vw,9px);padding:18px 4px 12px;scroll-padding:10px;-webkit-overflow-scrolling:touch}
+.strip::-webkit-scrollbar{display:none}
+.thumb{position:relative;display:grid;place-items:center;flex:none;width:clamp(44px,5.35vw,69px);height:52px;opacity:.64;border-radius:10px;transition:opacity .22s,background .3s,translate .32s var(--ease)}
+.thumb .face{width:86%;max-height:42px;box-shadow:0 3px 7px #0002;pointer-events:none;font-size:8px;letter-spacing:0}
+.thumb .crop-tall,.thumb .portrait{width:25px}
+.thumb .face:after{display:none}
+.thumb[aria-pressed=true]{opacity:1;background:var(--soft);box-shadow:0 0 0 2px var(--accent)}
+.thumb:hover{opacity:1}
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){.thumb:hover{translate:0 -2px}}
+@media(min-width:950px) and (max-height:850px){#gallery{--deck-height:322px;--deck-width:min(30vw,357px)}.gallery-info{padding-bottom:21px}.strip{padding-top:13px}#wallet footer{margin:5px 0}}
+@media(max-width:960px){#gallery{--deck-height:320px;--deck-width:40vw}#wallet nav button{padding:7px 10px}}
+@media(max-width:760px){
+  #wallet .top{gap:14px;margin-bottom:12px}
+  .wallet-tools{width:100%;gap:9px}
+  .search-field{flex:1;min-width:0}
+  #searchCards{width:100%;font-size:16px}
+  #wallet nav{display:flex;flex-wrap:nowrap;overflow:auto hidden;scrollbar-width:none;width:100%;border-radius:0;padding:2px 0;margin-bottom:12px}
+  #wallet nav button{flex-shrink:0;font-size:13px;padding:7px 11px}
+  #wallet nav::-webkit-scrollbar{display:none}
+  #gallery{--deck-width:min(62vw,327px);--deck-height:clamp(240px,58vw,308px)}
+  .gallery-info{padding:0 10px 22px;gap:6px}
+  .focus-card{flex:1;width:auto;min-width:0}
+  .focus-card small,.focus-card .number{font-size:12px}
+  .focus-card strong{font-size:17px;line-height:1.3}
+  .gallery-info .step{width:42px;height:42px}
+  .strip{gap:7px;padding:14px 4px}
+  .thumb{width:55px;height:44px}
+  .thumb .portrait,.thumb .crop-tall{width:21px}
+  #wallet footer{margin:6px 3px 0;line-height:1.7}
+}
+@media(max-width:380px){.focus-card strong{font-size:15px}}
+@media(prefers-reduced-motion:reduce){.slot,.thumb,.step,.slot .face{transition:none!important;animation:none!important}.slot.is-front:active .face,.step:hover{scale:1}}
