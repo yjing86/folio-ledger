@@ -10,7 +10,8 @@ const planView = (() => {
   const types = {credit:'个人信用卡',debit:'借记账户',business:'商务信用卡'}
   const esc = value=>String(value??'').replace(/[&<>"']/g,s=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]))
   const fmt = n=>'$'+n.toLocaleString('en-US')
-  const price = row=>fmt(row.fee)+(row.kind==='debit'?' / 月':' / 年')
+  const price = p=>p.fee===0?(p.kind==='debit'?'免月费':'免年费'):fmt(p.fee)+(p.kind==='debit'?' / 月':' / 年')
+  /* @include features/card-planner/schedule.js */
   /* @include features/card-planner/catalog.js */
   const catalog=createPlannerCatalog(products,types)
   const compare = new Set()
@@ -27,7 +28,7 @@ const planView = (() => {
   }
   let state = loadPlan()
   let scope=products.some(p=>state.cards[p.id]?.status==='wish')?'mine':'all'
-  function persist(next=state){
+  function persist(next){
     try {
       bookStore.setItem(key,JSON.stringify(next))
       state=next
@@ -53,7 +54,6 @@ const planView = (() => {
   const ym = ()=>today(config.us).slice(0,7)
   const catalogDate=config.demo?'虚构样例':config.planDate||'日期待核对'
   if($('planCheckDate'))$('planCheckDate').textContent=config.demo?'个人记录为虚构样例。':'产品核对日期见各卡详情。'
-  /* @include features/card-planner/schedule.js */
   const valid=v=>isMonth(v)&&v<=ym()
   function included(){
     return held.concat(products.filter(p=>countedAccount(p,state.cards[p.id]))
@@ -63,7 +63,9 @@ const planView = (() => {
     return assessWindow([...included().map(({id})=>state.months[id]),...state.extra.map(row=>row.month)],ym())
   }
   const icon = (name)=>`<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${({
-    arrow:'M4 12h15m-6-6 6 6-6 6',save:'M7 3h10a2 2 0 0 1 2 2v16l-7-4-7 4V5a2 2 0 0 1 2-2Z',
+    arrow:'M4 12h15m-6-6 6 6-6 6',
+    star:'m12 3 2.85 5.8 6.4.93-4.63 4.51 1.09 6.37L12 17.6l-5.71 3.01 1.09-6.37-4.63-4.51 6.4-.93Z',
+    plus:'M5 12h14M12 5v14',edit:'m15 6 3 3M4 20l4-1L20 7l-3-3L5 16Z',
     compare:'M5 7h15l-4-4m3 14H4l4 4',check:'M4 12l5 5L20 6'
   })[name]}"/></svg>`
   function art(p, lazy=true){
@@ -168,23 +170,33 @@ const planView = (() => {
       refresh()
     }
   }
+  function saveCard(id,patch,opened){
+    const cards={...state.cards,[id]:{...state.cards[id],...patch}}
+    const months=opened===undefined?state.months:{...state.months,[id]:opened}
+    return persist({...state,cards,months})
+  }
   function makeCard(p){
-    const saved=state.cards[p.id]||{}
-    const marked=Boolean(saved.status)
+    const saved=state.cards[p.id]||{}, wish=saved.status==='wish'
     const inCompare=compare.has(p.id)
     const alias=({csr:'CSR',csp:'CSP',cff:'CFF',cfu:'CFU',boundless:'BL'})[p.id]
+    const kind=p.kind==='credit'?p.category:p.kind==='debit'?'借记卡':'商务卡'
+    const month=saved.status==='opened'?state.months[p.id]:saved.target
+    const late=wish&&isMonth(month)&&month<lastMonth
+    const editLabel=wish&&scope==='mine'?'编辑计划':labels[saved.status]
     return `<div class="product" data-id="${p.id}">
       <button class="product-open" data-plan="detail" aria-haspopup="dialog">
         <span class="product-top"><span class="product-image">${art(p)}</span>
-          <span class="product-text"><small>${esc(p.issuer)} · ${p.kind==='business'?'商务':esc(p.category)}${alias?' · '+alias:''}</small>
+          <span class="product-text"><small>${esc(p.issuer)} · ${esc(kind)}${alias?' · '+alias:''}</small>
           <strong>${esc(p.name)}</strong><span class="price${p.fee===0?' no-fee':''}">${price(p)}</span></span>
         </span>
         <span class="tagline">${esc(p.pitch)}</span>
+        ${saved.note?`<span class="plan-note">备注 · ${esc(saved.note)}</span>`:''}
       </button>
       <div class="product-bottom">
-        <button class="pick" data-plan="mark" aria-pressed="${marked}" aria-label="${esc(p.name)} · ${marked?'管理申请进度':'加入待办'}">${icon('save')}${marked?labels[saved.status]:'加入待办'}${marked && saved.target && ['wish','later'].includes(saved.status)?' · '+esc(saved.target):''}</button>
-        <button class="versus" data-plan="select" aria-pressed="${inCompare}" ${compare.size>=3&&!inCompare?'disabled':''}>${icon(inCompare?'check':'compare')}${inCompare?'已选':'对比'}</button>
-        <button data-plan="detail" class="learn">详情 ${icon('arrow')}</button>
+        ${saved.status?`<button class="pick${late?' late':''}" data-plan="detail" aria-haspopup="dialog" aria-label="编辑 ${esc(p.name)} 申请进度">${icon('edit')}${isMonth(month)&&wish?esc(month)+(late?' 待调整':''):editLabel}</button>`:
+          `<button class="pick" data-plan="mark" aria-label="加入计划 · ${esc(p.name)}">${icon('plus')}加入计划</button>`}
+        ${wish?`<button class="pin" data-plan="pin" aria-pressed="${Boolean(saved.pinned)}" aria-label="优先办理 ${esc(p.name)}" title="在准备办中优先显示">${icon('star')}${saved.pinned?'已优先':'优先'}</button>`:''}
+        <button class="versus" data-plan="select" aria-label="对比 ${esc(p.name)}" aria-pressed="${inCompare}" ${compare.size>=3&&!inCompare?'disabled':''}>${icon(inCompare?'check':'compare')}${inCompare?'已选':'对比'}</button>
       </div></div>`
   }
   $('planTabs').innerHTML=tabs.map(([id,title])=>`<button data-plan="scope" data-id="${id}">${title} <span></span></button>`).join('')
@@ -256,7 +268,7 @@ const planView = (() => {
   const heading=(p)=>p.kind==='debit'?'开户与月费':'消费回报'
   function detail(id){
     const p=byId.get(id), s=state.cards[id]||{}
-    const selections=Object.entries({'':'不在清单',...labels}).map(([value,text])=>`<option value="${value}" ${(s.status||'wish')===value?'selected':''}>${text}</option>`).join('')
+    const selections=Object.entries({'':s.status?'移出计划':'未加入',...labels}).map(([value,text])=>`<option value="${value}" ${(s.status||'')===value?'selected':''}>${text}</option>`).join('')
     const body=`<div class="detail-title"><div>${art(p,false)}</div>
       <div><small>${esc(p.issuer)} · ${types[p.kind]}</small><h2 id="planHeading">${esc(p.name)}</h2><b>${p.kind==='debit'?'标准月费':'常规年费'} ${fmt(p.fee)}</b></div></div>
       <form id="planForm">
@@ -281,13 +293,19 @@ const planView = (() => {
     const update=()=>{
       const status=fields.status.value
       const isOpened=status==='opened'
-      form.querySelector('.primary').textContent=!s.status&&status==='wish'?'加入待办':'保存'
-      $('targetField').hidden=isOpened
-      fields.target.disabled=isOpened
+      form.querySelector('.primary').textContent=!s.status&&status==='wish'?'加入计划':!status&&s.status?'移出计划':'保存'
+      const showTarget=['wish','later','applied'].includes(status)
+      $('targetField').hidden=!showTarget
+      fields.target.disabled=!showTarget
       $('openedField').hidden=!isOpened
       fields.opened.disabled=!isOpened
       $('reportField').hidden=!isOpened||p.kind!=='business'
-      $('saveHint').textContent=isOpened?'仅记录审批结果和开户月，不会自动添加持卡或还款提醒。':status?'只保存本地记录，不会提交申请。':s.status==='opened'?'移出清单会取消此处的 5/24 计数。已销户仍需计数，请保留获批状态。':'选择进度即可加入清单。'
+      const hint=$('saveHint')
+      hint.textContent=s.status==='opened'&&!isOpened&&countedAccount(p,s)?
+        '更改状态会移除这条 5/24 记录。已销卡也需要计数，请保留已获批。':
+        isOpened?'只更新开卡记录，卡包和还款提醒需另行添加。':
+        !status?(s.status?'将保留备注和原有月份。':'可单独保存备注。选择「准备办」后可安排月份。'):''
+      hint.hidden=!hint.textContent
     }
     fields.status.onchange=update
     update()
@@ -300,9 +318,9 @@ const planView = (() => {
         fields.opened.reportValidity()
         return
       }
-      state.cards[id]={status,note:fields.note.value.trim(),target:fields.target.value,reports:fields.reports.checked}
-      if(status==='opened')state.months[id]=fields.opened.value
-      persist()
+      const patch={status,note:fields.note.value.trim(),target:fields.target.value,reports:fields.reports.checked}
+      if(status!=='wish')patch.pinned=false
+      if(!saveCard(id,patch,status==='opened'?fields.opened.value:undefined))return
       close()
       refresh()
     }
@@ -393,12 +411,18 @@ const planView = (() => {
         reveal(root.querySelectorAll('.product'),30,8)
         break
       case 'mark':
-        if(state.cards[id]?.status){detail(id);break}
-        state.cards[id]={...state.cards[id],status:'wish'}
-        persist()
+      case 'pin':{
+        const pin=button.dataset.plan==='pin'
+        const patch=pin?{pinned:!state.cards[id].pinned}:{status:'wish'}
+        if(!saveCard(id,patch))break
         refresh()
-        root.querySelector('[data-id="'+id+'"] .pick')?.focus({preventScroll:true})
+        const next=root.querySelector('.product[data-id="'+id+'"] '+(pin?'.pin':'.pick'))
+        if(next){
+          next.focus({preventScroll:true})
+          if(pin&&scope==='mine')next.scrollIntoView({block:'nearest'})
+        }
         break
+      }
       case 'select':
         if(compare.has(id))compare.delete(id)
         else if(compare.size<3)compare.add(id)

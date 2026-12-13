@@ -4,7 +4,7 @@ const {readFileSync}=require('node:fs')
 const {resolve}=require('node:path')
 const {runInNewContext}=require('node:vm')
 const read=file=>readFileSync(resolve(__dirname,'..',file),'utf8')
-const createPlannerCatalog=runInNewContext(read('src/features/card-planner/catalog.js')+'\n;createPlannerCatalog')
+const createPlannerCatalog=runInNewContext(read('src/features/card-planner/schedule.js')+'\n'+read('src/features/card-planner/catalog.js')+'\n;createPlannerCatalog')
 const card=(id,fee,kind='credit',extra={})=>({id,kind,issuer:'Example',name:id,benefits:[],fee,...extra})
 const products=[card('csp',95),card('boundless',100),card('premium',695),card('checking',10,'debit'),card('company',0,'business'),
   ...JSON.parse(read('catalog/us-debit.json'))]
@@ -72,4 +72,13 @@ test('schedule accounts for expiring and proposed credit accounts without projec
   assert.equal(incomplete[1].label,'待补开户月')
   assert.equal(incomplete[1].caution,'')
   assert.equal(a.active.length,4)
+})
+
+test('priority applies only in the default queue order and does not rewrite a planned month',()=>{
+  const saved={...cards,csp:{...cards.csp,pinned:true}}
+  const first=order=>query(saved,{scope:'mine',order}).rows[0].id
+  assert.equal(first(''),'csp')
+  assert.equal(first('month'),'x-money')
+  assert.equal(first('fee'),'x-money')
+  assert.equal(saved.csp.target,'2027-11')
 })

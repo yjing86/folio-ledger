@@ -91,9 +91,13 @@ body:has(#plan:not([hidden])){--wash:#299cde}
 .tagline{color:var(--muted);font-size:13px;line-height:1.55}
 .product-bottom{gap:2px;padding:5px 0 7px;border-top:1px solid var(--hair);margin:0 12px}
 .product-bottom button{padding:8px;gap:5px;font-size:13px;border-radius:14px;color:var(--muted)}
-.product-bottom .versus{margin-left:auto}
-.product-bottom button[aria-pressed=true],.product-bottom .learn{color:var(--accent)}
-#plan .pick[aria-pressed=true] svg{fill:currentColor}
+.product-bottom .pick{margin-right:auto;color:var(--accent)}
+.product-bottom .pick.late{color:var(--amber)}
+#plan .pin[aria-pressed=true]{color:var(--amber)}
+#plan .pin[aria-pressed=true] svg{fill:currentColor}
+.plan-note{font-size:13px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--accent);border-left:2px solid var(--focus);padding-inline-start:9px}
+.product:has(.versus[aria-pressed=true]){border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.product-bottom button[aria-pressed=true]{color:var(--accent)}
 #plan .product-bottom button svg{width:15px;height:15px}
 #plan button:disabled{opacity:.44;cursor:default}
 #plan button:focus-visible,#planDialog button:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
@@ -208,7 +212,8 @@ body:has(#plan:not([hidden])){--wash:#299cde}
   .plan-controls{gap:9px}
   #planList{grid-template-columns:minmax(0,1fr)}
   .product-open{gap:12px}
-  .product-bottom{margin-inline:11px}
+  .product-bottom{margin-inline:8px}
+  #plan .product-bottom button{min-height:40px;padding-inline:6px}
 }
 @media(max-width:390px){
   #planTabs button{font-size:12px}

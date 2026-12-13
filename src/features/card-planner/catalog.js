@@ -37,14 +37,14 @@ function createPlannerCatalog(products,types){
       inCatalog++
       if(scopes[scope](saved.status))matches.push({p,saved,score:terms.filter(t=>name.includes(t)).length})
     }
+    const date=item=>isMonth(item.saved.target)?item.saved.target:'z'
     matches.sort((a,b)=>{
       if(order==='fee')return annual(a.p)-annual(b.p)
       if(order==='issuer')return a.p.issuer.localeCompare(b.p.issuer,'en')||a.p.name.localeCompare(b.p.name,'en')
-      const date=item=>item.saved.target||'z'
       if(order==='month')return date(a).localeCompare(date(b))
       if(a.score!==b.score)return b.score-a.score
       if(scope==='progress')return rank[a.saved.status]-rank[b.saved.status]
-      if(scope==='mine')return date(a).localeCompare(date(b))
+      if(scope==='mine')return Number(Boolean(b.saved.pinned))-Number(Boolean(a.saved.pinned))||date(a).localeCompare(date(b))
       return 0
     })
     return {rows:matches.map(m=>m.p),counts,inCatalog}
