@@ -265,6 +265,7 @@ const finance = (() => {
   const devices=createInventory({rows:()=>rows.map(deviceRow),fmt,cents,fx,today,iso,esc,view,rateBar,paintRate,codes})
   function show(hash,refreshing=false){
     page=hash
+    if(page!=='#assets')devices.notice()
     if(page!=='#ledger'){ledger.close();document.querySelector('.fn-backup')?.close()}
     if(page==='#ledger'){
       if(refreshing)ledger.refresh()

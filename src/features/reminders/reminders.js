@@ -76,7 +76,11 @@ function updateProgress() {
   document.querySelector('#dateHint').textContent=followRegions?
     zoneName(config.book)+' '+local+'  ·  '+zoneName(config.us)+' '+us+'  ·  各地每月 6 日检查':
     '查看 '+period.value+' · 按所选月份核对'
-  document.querySelector('#badge').textContent=(due+alerts)||''
+  const warranty=Number(document.getElementById('equipmentChecks')?.dataset.count||0)
+  const badge=document.querySelector('#badge')
+  badge.textContent=(due+alerts+warranty)||''
+  badge.dataset.due=due
+  badge.dataset.points=alerts
   for (const section of sections) {
     const panel = document.getElementById(section.id)
     const boxes = [...panel.querySelectorAll('.entry > label input')]

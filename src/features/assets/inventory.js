@@ -125,6 +125,30 @@ function createInventory({rows,fmt,cents,fx,today,iso,esc,view,rateBar,paintRate
       `<div class="as-empty">${store.all().length?'没有符合条件的设备。':'还没有设备。'} ${store.all().length?pill('reset','清空筛选'):pill('new','添加设备','plus')}</div>`
     if(animate)reveal($('items').querySelectorAll('.as-item'),24,7)
   }
+  function overviewStatus(){
+    const day=today()
+    const owned=store.all().filter(a=>a.date<=day&&(!a.end||a.end>day))
+    const active=owned.filter(a=>!a.idle).length
+    const expiring=owned.filter(a=>a.warranty>=day&&assetSpan(day,a.warranty)<=30)
+      .sort((a,b)=>a.warranty.localeCompare(b.warranty))
+    return {active,expiring,unlinked:store.all().filter(a=>!a.links.length).length}
+  }
+  function notice(){
+    const box=document.getElementById('equipmentChecks')
+    const {expiring}=overviewStatus()
+    const changed=box.dataset.count!==String(expiring.length)
+    box.hidden=!expiring.length
+    box.dataset.count=expiring.length
+    box.innerHTML=expiring.length?'<strong>未来 30 天保修到期</strong>'+expiring.map(a=>{
+      const days=assetSpan(today(),a.warranty)
+      return `<button data-warranty="${a.id}"><span>${esc(a.name)}<small>${a.warranty}</small></span><b>${days?'剩 '+days+' 天':'今天到期'} ›</b></button>`
+    }).join(''):''
+    box.onclick=e=>{
+      const id=e.target.closest('button')?.dataset.warranty
+      if(id)go({id})
+    }
+    if(changed)updateProgress()
+  }
   let pending
   function go(request){
     pending=request
@@ -177,6 +201,7 @@ function createInventory({rows,fmt,cents,fx,today,iso,esc,view,rateBar,paintRate
     }
   }
   function show(){
+    notice()
     read()
     root.innerHTML=`<div class="as-top">
       <h1>设备资产</h1>
@@ -262,6 +287,7 @@ function createInventory({rows,fmt,cents,fx,today,iso,esc,view,rateBar,paintRate
   dialog.addEventListener('click',clicked)
   dialog.oncancel=()=>{selected=''}
   function refresh(){
+    notice()
     read()
     if(!root.hidden&&$('items'))render()
     if(dialog.open&&selected)detail(selected)
@@ -269,5 +295,5 @@ function createInventory({rows,fmt,cents,fx,today,iso,esc,view,rateBar,paintRate
   bookStore.watch(e=>{
     if(!e.key||e.key===store.key){store.read();refresh()}
   })
-  return {show,close,refresh,action}
+  return {show,close,refresh,action,notice,overviewStatus}
 }
