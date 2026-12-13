@@ -34,6 +34,7 @@ scripts/insights.py
 scripts/seed_demo.py
 scripts/transactions.py
 src/features/assets/model.js
+src/features/assets/store.js
 src/features/card-planner/backup.js
 src/features/card-planner/catalog.js
 src/features/card-planner/index.html

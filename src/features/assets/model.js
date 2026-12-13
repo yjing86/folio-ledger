@@ -16,11 +16,11 @@ function validateAsset(a,iso){
     !iso(a.date)||a.date<'1900-01-01'||!money(a.price)||!code(a.currency)||!rate(a.rate)||
     a.end&&(!iso(a.end)||a.end<a.date)||a.warranty&&!iso(a.warranty)||
     !money(a.sale??0)||a.saleCurrency&&!code(a.saleCurrency)||!rate(a.saleRate)||
-    !money(a.target??0)||!text(a.note,5000)||!text(a.reason,2000)||
+    !(Number.isFinite(a.target??0)&&(a.target??0)>=0&&(a.target??0)<1e10)||!text(a.note,5000)||!text(a.reason,2000)||
     !ids(a.links)||!ids(a.saleLinks)||!ids(a.candidates||[])||!ids(a.saleCandidates||[])||
     a.tags&&(!Array.isArray(a.tags)||!a.tags.every(s=>text(s,80)))||
     a.photo&&(!text(a.photo,280000)||!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(a.photo))||
-    !Array.isArray(a.extras)||!a.extras.every(e=>e&&text(e.name,160)&&e.name?.trim()&&
+    !Array.isArray(a.extras)||!a.extras.every(e=>e&&ids(e.candidates||[])&&text(e.name,160)&&e.name?.trim()&&
       money(e.amount)&&(!e.currency||code(e.currency))&&rate(e.rate)&&(!e.date||iso(e.date))&&ids(e.links)))
     throw Error('请核对设备名称、日期、币种、金额和关联记录。')
   const linked=assetLinks(a)

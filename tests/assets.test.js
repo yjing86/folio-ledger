@@ -58,3 +58,20 @@ test('invalid data and duplicate transaction links fail validation',()=>{
     {currency:'bad'},{id:'__proto__'},{links:['one'],extras:[{name:'repair',amount:1,links:['one']}]}])
     assert.throws(()=>valid({...base,...patch}))
 })
+
+const createAssetStore=runInNewContext(code+'\n'+readFileSync(resolve(__dirname,'../src/features/assets/store.js'),'utf8')+'\n;createAssetStore')
+test('later receipt imports survive local favourite edits, attachment edits and failed saves',()=>{
+  let data=null
+  const storage={getItem:()=>data,setItem:(k,v)=>{data=v}}
+  const original={...base,links:['pay'],extras:[{name:'One',amount:1,links:['uno']}]}
+  const edited=createAssetStore([original],()=>true,storage)
+  edited.write({...original,favorite:true,extras:[{...original.extras[0],name:'Changed'}]})
+  const second={name:'Two',amount:3,links:['dos']}
+  const next=createAssetStore([{...original,extras:[...original.extras,second]}],()=>true,storage)
+  assert.deepEqual(Array.from(next.get('test').extras,e=>e.name),['Changed','Two'])
+  assert.equal(next.get('test').favorite,true)
+  assert.throws(()=>next.write({...base,id:'other',links:['dos']}))
+  storage.setItem=()=>{throw Error('quota')}
+  assert.throws(()=>next.write(null,'test'))
+  assert.equal(next.all().length,1)
+})
