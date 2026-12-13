@@ -1,0 +1,246 @@
+// One loopback origin. The finance build, daily briefs and health store remain independent.
+import { createServer } from 'node:http'
+import { createHash } from 'node:crypto'
+import { execFile } from 'node:child_process'
+import { promisify, parseArgs } from 'node:util'
+import { extname, join, resolve } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { tmpdir } from 'node:os'
+import { mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
+
+const project = fileURLToPath(new URL('../', import.meta.url))
+const run = promisify(execFile)
+const local = '127.0.0.1'
+const images = {'.png':'image/png', '.jpg':'image/jpeg', '.jpeg':'image/jpeg',
+  '.webp':'image/webp', '.avif':'image/avif', '.svg':'image/svg+xml'}
+const common = "default-src 'none'; base-uri 'none'; form-action 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; "
+const healthPolicy = common + "script-src 'self'; connect-src 'self'; frame-ancestors 'self'"
+
+// Never project source objects, file paths or health values into the portal.
+const dayOnly = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) &&
+  Number.isFinite(Date.parse(s)) && new Date(s).toISOString().startsWith(s)
+const timestamp = s => typeof s === 'string' && Number.isFinite(Date.parse(s))
+  ? new Date(s).toISOString() : null
+
+function healthSummary(dir, sheetStatus) {
+  const day = new Intl.DateTimeFormat('sv-SE',{timeZone:process.env.FOLIO_BRIEF_ZONE || 'Asia/Shanghai'}).format(new Date())
+  const read = file => {
+    try { return JSON.parse(readFileSync(regular(join(dir,file)),'utf8')) }
+    catch { return null }
+  }
+  const data = read('health-data.json')
+  const checks = Array.isArray(data?.records) ? data.records : null
+  const visits = [...new Set((checks || []).map(r=>r?.date).filter(dayOnly))].sort().slice(-16)
+  const db = read('meals.json')
+  const entries = Array.isArray(db?.entries) ? db.entries : null
+  let cloud
+  try { cloud = sheetStatus && entries ? sheetStatus(dir,db) : null }
+  catch { cloud = undefined }
+  return {
+    records:checks?.length ?? null,
+    medications:Array.isArray(data?.medication_events) ? data.medication_events.length : null,
+    latest:visits.at(-1) ?? null, visits,
+    meals:entries?.filter(e=>e?.date===day).length ?? null,
+    unconfirmed:entries?.filter(e=>e && e.confirmed!==true).length ?? null,
+    drive:!!cloud, checked:timestamp(cloud?.checked),
+    conflicts:cloud === undefined || !entries ? null : cloud ? cloud.issues.length + cloud.conflicts.length : 0,
+    apple:timestamp(read('apple-health.json')?.syncedAt)
+  }
+}
+
+function regular(path) {
+  // A symlink is not an invitation to serve a file from somewhere else.
+  if (realpathSync(path) !== path || !statSync(path).isFile()) throw Object.assign(Error(), {code:'ENOENT'})
+  return path
+}
+
+function dashboard(root, demo) {
+  const path = join(root, demo ? 'demo.html' : 'index.html')
+  let cached
+  return () => {
+    const info = statSync(regular(path), {bigint:true})
+    const key = [info.ino,info.mtimeNs,info.size].join(':')
+    if (key === cached?.key) return cached
+    const html = readFileSync(path,'utf8').replace(/\r\n?/g,'\n')
+    const hashes = Array.from(html.matchAll(/<script>([\s\S]*?)<\/script>/g),
+      m => "'sha256-" + createHash('sha256').update(m[1]).digest('base64') + "'")
+    const policy = common + "frame-ancestors 'none'; frame-src 'self'; " +
+      "connect-src 'self' https://api.frankfurter.dev https://api.coinbase.com; " +
+      "script-src " + (hashes.join(' ') || "'none'")
+    const art = new Set()
+    // Match the wallet CSS, image tags, card catalog and inventory image map.
+    const refs = /(?:src="|url\('|"(?:art|src)"\s*:\s*")((本地数据|演示数据|data\/(?:local|demo))\/(?:卡面|待办卡\/卡面|设备资产\/图片)\/[a-z0-9_-][\w.-]*\.(?:png|jpe?g|webp|avif|svg))['"]/gi
+    for (const [,name,folder] of html.matchAll(refs)) {
+      if (demo === (folder === '演示数据' || folder === 'data/demo')) art.add('/'+name)
+    }
+    cached = {key, html, policy, art}
+    return cached
+  }
+}
+
+async function attachHealth(appDir, dataDir, demo) {
+  let scratch
+  const cleanup = () => { if (scratch) rmSync(scratch,{recursive:true,force:true}) }
+  try {
+    const code = realpathSync(appDir)
+    const module = name => import(pathToFileURL(join(code, 'server', name+'.mjs')).href)
+    const {app} = await module('app')
+    const page = regular(join(code,'web/index.html'))
+    if (demo) {
+      const {fixture} = await module('demo')
+      // Demo data is disposable and cannot be paired with a phone.
+      scratch = mkdtempSync(join(realpathSync(tmpdir()),'folio-demo-'))
+      dataDir = scratch
+      writeFileSync(join(scratch,'health-data.json'), JSON.stringify(fixture()), {mode:0o600})
+    } else {
+      dataDir = realpathSync(dataDir)
+      if (dataDir === code || dataDir.startsWith(code+'/')) throw Error('Invalid data directory')
+      const {records} = JSON.parse(readFileSync(regular(join(dataDir,'health-data.json')),'utf8'))
+      if (!Array.isArray(records) || !records.length) throw Error('Missing health records')
+    }
+    const server = app(dataDir,demo)
+    // Reuse the original server and its port-aware request handler, including
+    // the journal's own origin validation, meal locks and pairing lifecycle.
+    const listeners = server.listeners('request')
+    if (listeners.length !== 1) throw Error('Unexpected journal interface')
+    const [handle] = listeners
+    server.off('request',handle)
+    server.once('close',cleanup)
+    const sheetStatus = demo ? null : (await module('sheets')).sheetStatus
+    return {server,handle,page,summary:()=>healthSummary(dataDir,sheetStatus)}
+  } catch {
+    cleanup()
+    return null
+  }
+}
+
+function authorized(req, port) {
+  const {host,origin,referer} = req.headers
+  const site = req.headers['sec-fetch-site']
+  if (host !== local+':'+port || (origin !== undefined && origin !== 'http://'+host)) return false
+  if (!site || site === 'same-origin' || site === 'none') return true
+  // A user can follow the old file:// launch link. No exceptions for API or iframe requests.
+  return req.method === 'GET' && req.url === '/' && !origin && !referer &&
+    req.headers['sec-fetch-mode'] === 'navigate' && req.headers['sec-fetch-dest'] === 'document' &&
+    req.headers['sec-fetch-user'] === '?1'
+}
+
+export async function createPortal({
+  root = project, demo = false, appDir = process.env.FOLIO_HEALTH_APP || resolve(root,'../Folio/health-app'),
+  dataDir = process.env.FOLIO_HEALTH_DATA || resolve(root,'../../Health/health_dashboard')
+} = {}) {
+  root = realpathSync(root)
+  const health = await attachHealth(appDir,dataDir,demo)
+  const server = health?.server ?? createServer()
+  const page = dashboard(root,demo)
+  const filename = demo ? '/demo.html' : '/index.html'
+  const status = {app:'folio',demo,health:!!health}
+  let brief
+  async function history() {
+    const {stdout} = await run('python3',[regular(join(root,'scripts/briefing.py')),'history'], {
+      cwd:root, env:{...process.env,FOLIO_DEMO:demo?'1':'0',PYTHONUTF8:'1'},
+      timeout:10000, maxBuffer:256*1024
+    })
+    const list = JSON.parse(stdout)
+    if (!Array.isArray(list)) throw Error('Invalid brief history')
+    return list
+  }
+
+  server.on('request',async (req,res) => {
+    res.setHeader('Cache-Control','private, no-store')
+    res.setHeader('Referrer-Policy','no-referrer')
+    res.setHeader('X-Content-Type-Options','nosniff')
+    res.setHeader('Cross-Origin-Resource-Policy','same-origin')
+    res.setHeader('Cross-Origin-Opener-Policy','same-origin')
+    res.setHeader('Content-Security-Policy',"default-src 'none'; frame-ancestors 'none'; base-uri 'none'")
+    function send(data,type='application/json; charset=utf-8',code=200) {
+      res.statusCode = code
+      res.setHeader('Content-Type',type)
+      res.end(data)
+    }
+    function fail(code) {
+      return send(JSON.stringify({error:code===403?'仅允许本机访问':code===404?'没有此资源':'本机服务暂不可用'}),undefined,code)
+    }
+    try {
+      if (!authorized(req,server.address().port)) return fail(403)
+      const [path] = req.url.split('?')
+      if (!/^\/(?!\/)/.test(path) || path.includes('\\') || path.includes('..')) return fail(404)
+      if (/^\/(?:api|styles|src)\//.test(path)) {
+        if (!health) return fail(503)
+        return await health.handle.call(server,req,res)
+      }
+      if (req.method !== 'GET') return fail(405)
+      if (path === '/portal/status') return send(JSON.stringify(status))
+      if (path === '/portal/health-summary') {
+        if (!health) return fail(503)
+        return send(JSON.stringify(health.summary()))
+      }
+      if (path === '/portal/briefings') {
+        brief ??= history().finally(() => { brief = null })
+        return send(JSON.stringify(await brief))
+      }
+      if (path === '/' || path === filename) {
+        const {html,policy} = page()
+        res.setHeader('Content-Security-Policy',policy)
+        return send(html,'text/html; charset=utf-8')
+      }
+      if (path === '/health/' || path === '/health') {
+        if (!health) return fail(503)
+        const embedded = new URL(req.url,'http://'+req.headers.host).searchParams.get('embedded') === '1'
+        const html = readFileSync(regular(health.page),'utf8')
+          .replace('<html',embedded ? '<html data-embedded="true"' : '<html')
+          .replace('</head>','<link rel="stylesheet" href="/health/theme.css"></head>')
+        res.setHeader('Content-Security-Policy',healthPolicy)
+        return send(html,'text/html; charset=utf-8')
+      }
+      if (path === '/health/theme.css') {
+        return send(readFileSync(regular(join(root,'src/features/health/theme.css'))),'text/css; charset=utf-8')
+      }
+      let name
+      try { name = decodeURIComponent(path) } catch { return fail(400) }
+      const type = images[extname(name).toLowerCase()]
+      if (!type || !page().art.has(name)) return fail(404)
+      return send(readFileSync(regular(join(root,name))),type)
+    } catch (error) {
+      if (!res.headersSent) fail(error.code==='ENOENT' ? 404 : 500)
+      else res.destroy()
+    }
+  })
+  return {server,status}
+}
+
+async function start() {
+  const {values} = parseArgs({options:{demo:{type:'boolean'},port:{type:'string'},open:{type:'boolean'}}})
+  const demo = !!values.demo || process.env.FOLIO_DEMO === '1'
+  const port = Number(values.port ?? (demo ? 4821 : 4820))
+  if (!Number.isInteger(port) || port < 0 || port > 65535) throw Error('请检查端口。')
+  try { regular(resolve(project,demo?'demo.html':'index.html')) }
+  catch { throw Error('请先在项目目录运行 python3 scripts/build.py'+(demo?' --demo':'')) }
+  const {server,status} = await createPortal({demo})
+  const launch = url => {
+    console.log('Folio · '+url)
+    if (values.open && process.platform==='darwin') execFile('open',[url])
+  }
+  try {
+    await new Promise((ok,fail)=>{
+      server.once('error',fail)
+      server.listen(port,local,ok)
+    })
+  } catch (error) {
+    server.close()
+    if (error.code==='EADDRINUSE' && values.open) {
+      const url = 'http://'+local+':'+port+'/'
+      const response = await fetch(url+'portal/status',{signal:AbortSignal.timeout(1500),redirect:'error'})
+      const active = await response.json()
+      if (response.ok && active.app==='folio' && active.demo===demo) return launch(url)
+    }
+    throw Error('无法启动本机服务，请检查端口 '+port+' 是否已被占用。')
+  }
+  if (!status.health) console.warn('健康模块未连接。财务和简报仍可使用。')
+  launch('http://'+local+':'+server.address().port+'/')
+  for (const name of ['SIGINT','SIGTERM']) process.once(name,() => server.close())
+}
+
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  start().catch(error => {console.error(error.message); process.exitCode=1})
+}

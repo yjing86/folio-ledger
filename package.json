@@ -1,12 +1,14 @@
 {
-  "name": "folio-ledger",
+  "name": "folio-assistant",
   "version": "1.0.0",
   "private": true,
-  "description": "Local-first personal finance dashboard with multi-currency reporting",
+  "description": "Local-first personal assistant for daily briefs, finances, equipment and a separate health journal",
   "scripts": {
+    "start": "node scripts/portal.mjs",
+    "preview": "npm run demo && node scripts/portal.mjs --demo",
     "demo": "python3 scripts/build.py --demo",
     "build": "python3 scripts/build.py",
-    "test": "python3 scripts/build.py --demo && FOLIO_DEMO=1 python3 tests/test_ledger.py && FOLIO_DEMO=1 python3 tests/test_inbox_notes.py && FOLIO_DEMO=1 python3 tests/test_assets.py && node --test tests/*.test.js",
+    "test": "python3 scripts/build.py --demo && FOLIO_DEMO=1 python3 tests/test_ledger.py && FOLIO_DEMO=1 python3 tests/test_inbox_notes.py && FOLIO_DEMO=1 python3 tests/test_assets.py && FOLIO_DEMO=1 python3 tests/test_briefing.py && node --test tests/*.test.js tests/*.test.mjs",
     "check:release": "python3 scripts/check_release.py"
   }
 }
