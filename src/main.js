@@ -1,5 +1,23 @@
 const sectionsByHash={'#today':'today','#home':'home','#ledger':'ledger','#assets':'assets','#health':'health',
   '#rewards':'rewards','#checks':'checks','#investments':'investments','#cards':'wallet','#plan':'plan','#points':'points'}
+// Measure the real header after font, zoom, reminder count and orientation changes.
+function pinNavigation(){
+  const bar=document.getElementById('appnav'),row=bar.querySelector('.pages')
+  const style=document.documentElement.style
+  const measure=()=>{
+    const fold=Math.max(0,row.offsetTop-9)
+    style.setProperty('--fl-fold',fold+'px')
+    style.setProperty('--fl-bar',bar.offsetHeight-fold+'px')
+  }
+  const observer=new ResizeObserver(measure)
+  observer.observe(bar)
+  observer.observe(row)
+  measure()
+  const pin=()=>bar.classList.toggle('fl-pinned',window.scrollY>20)
+  window.addEventListener('scroll',pin,{passive:true})
+  pin()
+}
+pinNavigation()
 function showPage(){
   dismissUndo()
   if(dialog.open)dialog.close()

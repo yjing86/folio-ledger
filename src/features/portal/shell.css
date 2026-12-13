@@ -71,3 +71,17 @@ main{width:min(1240px,92%);padding-top:20px}
   #appnav .pages a{font-size:13px;padding-inline:1px}
   #demoFlag{font-size:9px}
 }
+
+/* Keep just the navigation row in view on narrow screens, without changing document height. */
+html{scroll-padding-top:calc(var(--fl-bar,64px) + 14px)}
+#appnav{position:sticky;top:calc(0px - var(--fl-fold,0px));padding-block:9px;margin-top:-9px;margin-bottom:30px;z-index:12;background:var(--bg)}
+#appnav::before{content:"";position:absolute;inset:0 -10px -1px;z-index:-1;background:var(--bg);pointer-events:none;border-bottom:1px solid var(--line)}
+#appnav.fl-pinned::before{box-shadow:0 10px 12px -14px #0d214c40}
+#appnav .brand svg{transition:transform .22s}
+#appnav.fl-pinned .brand svg{transform:scale(.91)}
+#appnav:has(#clock[open]){top:0}
+#jump{top:var(--fl-bar,64px)}
+@media(max-width:940px){
+  #appnav{margin-bottom:20px;padding-bottom:7px}
+}
+@media print{#appnav,#jump{position:static}}

@@ -9,12 +9,13 @@ let activePanel = 'fees'
 for (const button of document.querySelectorAll('#jump button')) {
   button.onclick = () => {
     const jump = document.querySelector('#jump')
-    const pinned = jump.getBoundingClientRect().top <= 1
+    const offset=parseFloat(getComputedStyle(jump).top)||0
+    const pinned = jump.offsetHeight>0&&jump.getBoundingClientRect().top <= offset+1
     activePanel = button.dataset.panel
     for (const panel of checklist.children) panel.classList.toggle('active',panel.id === activePanel)
     reveal(document.getElementById(activePanel).querySelectorAll('.checkGroup'),45,12)
     for (const tab of document.querySelectorAll('#jump button')) tab.setAttribute('aria-pressed', tab === button)
-    if (pinned) window.scrollBy(0,checklist.getBoundingClientRect().top - jump.offsetHeight - 10)
+    if (pinned) window.scrollBy(0,checklist.getBoundingClientRect().top - offset - jump.offsetHeight - 10)
   }
 }
 const undoBox = document.querySelector('#undoBox')
