@@ -29,6 +29,10 @@ class BriefingTests(unittest.TestCase):
         self.item = dict(area='health', title='确认一条导入记录', body='昨天有一条记录需要复核来源。', source='演示记录',
                          action='查看餐食', href='#health/meals')
         self.payload = dict(date='2028-03-01', items=[self.item])
+        self.trend = dict(type='trend', area='finance', title='周均变化', body='首周和第三周相差十元。',
+                          source='演示账本', rows=[dict(label='首周', value=0), dict(label='次周', value=-2.5),
+                                               dict(label='第三周', value=10)], unit='元')
+        self.order = ['health', 'assets', 'finance']
         env = patch.dict(os.environ, FOLIO_DEMO='0', FOLIO_BRIEF_DIR=str(self.directory))
         env.start()
         self.addCleanup(env.stop)
@@ -102,12 +106,83 @@ class BriefingTests(unittest.TestCase):
         with redirect_stderr(io.StringIO()):
             self.assertEqual(briefing.history(), [])
 
+    def test_composed_edition_roundtrips_and_preserves_snapshot_order(self):
+        blocks = [self.trend]
+        for index, kind in enumerate(['note', 'checklist', 'compare', 'timeline', 'timeline']):
+            block = dict(type=kind, area='life', title=f'项目 {index}', body=f'待确认事项 {index}。', source='演示清单',
+                         href='#health/records', action='核对日期')
+            if kind != 'note':
+                block['rows'] = [dict(label=f'2028-03-01 {i:02}:30', value='记录待确认') for i in range(12)]
+            blocks.append(block)
+        edition = dict(self.payload, blocks=blocks, order=self.order)
+        report = briefing.save(edition)
+        self.assertEqual(briefing.load_today(), report)
+        self.assertEqual(briefing.history()[0]['blocks'], blocks)
+        self.assertEqual(report['order'], self.order)
+        self.assertEqual(set(report), {'date', 'items', 'blocks', 'order', 'generatedAt'})
+        # Legacy editions and a quiet day with no headline can still be read.
+        briefing.save(dict(self.payload, items=[], blocks=[self.trend]))
+        self.assertEqual(len(briefing.load_today()['blocks']), 1)
+        briefing.save(self.payload)
+        self.assertNotIn('blocks', briefing.load_today())
+        self.assertNotIn('order', briefing.load_today())
+
+    def test_invalid_block_shapes_never_replace_a_valid_edition(self):
+        valid = briefing.save(self.payload)
+        wrong = [
+            dict(type='other'), dict(type=[]), dict(rows=None), dict(rows=[]),
+            dict(rows=[{'label': '本月', 'value': 1}] * 13),
+            dict(rows=[{'label': '一', 'value': 1, 'url': 'x'}]), dict(rows=[{}]),
+            dict(unit='一二三四五六七'), dict(unit='mg'), dict(unit='<a>'),
+            dict(type='compare'), dict(type='note'), dict(title=self.item['title']),
+            dict(body=self.item['body']), dict(body='一' * 201), dict(source='未知'),
+            dict(source='个人资料' * 8), dict(action='仅按钮'), dict(href='#health'),
+            dict(action='查看', href='//example.invalid'), dict(script='a'),
+        ]
+        for value in (True, '5', '12%', {}, float('inf'), float('-inf'), float('nan'), 10**400):
+            wrong.append(dict(rows=[{'label': '本周', 'value': value}]))
+        blocks = [[dict(self.trend, **v)] for v in wrong]
+        blocks.extend([None, {}, [None], [self.trend] * 7, [self.trend, dict(self.trend, title='另一个标题')]])
+        for entries in blocks:
+            with self.subTest(entries=entries), self.assertRaises(ValueError):
+                briefing.save(dict(self.payload, blocks=entries))
+        for order in ('finance', None, [], ['health', 'health', 'assets'], ['health', 'finance', 'unknown'],
+                      ['finance', 'assets', {}], self.order * 2):
+            with self.subTest(order=order), self.assertRaises(ValueError):
+                briefing.save(dict(self.payload, order=order))
+        self.assertEqual(briefing.load_today(), valid)
+
+    def test_rows_and_saved_metadata_are_verified_before_display(self):
+        block = dict(type='compare', area='life', title='通勤方式', source='演示行程', body='两次到达间隔十五分钟。')
+        for label, value in [('首班', 8), ('一' * 27, '值'), ('行程', '备注' * 25), ('跳转', 'https://example.invalid'),
+                             ('写入', '<script>'), ('体重', '65 kg'), ('家庭地址', '１２３４５６７８９')]:
+            with self.subTest(label=label, value=value), self.assertRaises(ValueError):
+                briefing.save(dict(self.payload, blocks=[dict(block, rows=[dict(label=label, value=value)])]))
+        saved = briefing.save(dict(self.payload, blocks=[self.trend]))
+        path = self.directory / '2028-03-01.json'
+        for changed in (dict(saved, generatedAt='2028-03-01X08:59:00+08:00'),
+                        dict(saved, blocks=[dict(self.trend, rows=[dict(label='本周', value='bad')])]),
+                        dict(saved, token='extra'), dict(saved, order=[])):
+            path.write_text(json.dumps(changed))
+            with self.assertRaises(ValueError):
+                briefing.load_today()
+        with self.assertRaises(ValueError):
+            briefing.decode(b'{"rows":[{"value":1,"value":2}]}')
+
+    def test_full_length_editions_remain_readable_after_serialization(self):
+        blocks = [dict(type='checklist', area='life', title=f'注意事项 {i}', body='当' * 199 + str(i),
+                       source='演示清单', rows=[dict(label='月' * 26, value='日' * 48)] * 12) for i in range(6)]
+        saved = briefing.save(dict(self.payload, blocks=blocks))
+        self.assertEqual(saved, briefing.load_today())
+
     def test_demo_never_touches_private_files_even_when_present(self):
         briefing.save(self.payload)
         with patch.dict(os.environ, FOLIO_DEMO='1'), patch.object(briefing, 'private_folder', side_effect=AssertionError):
             records = briefing.history()
             self.assertEqual(len(records), 1)
             self.assertNotIn(self.item, records[0]['items'])
+            self.assertGreaterEqual(len(records[0]['blocks']), 2)
+            briefing.validate({k: v for k, v in records[0].items() if k != 'generatedAt'}, self.now.date())
             self.assertEqual(briefing.load_today(), records[0])
             with self.assertRaises(ValueError):
                 briefing.save(self.payload)

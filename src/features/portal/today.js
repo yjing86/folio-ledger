@@ -33,6 +33,7 @@ const portal=(()=>{
         <div class="fl-tools">
           <button id="fl-archive">${svg('M3 12a9 9 0 1 0 3-6L3 9m0-6v6h6m3-2v5l3 2')}近七日</button>
           <button id="fl-read" hidden></button>
+          <button id="fl-more" hidden>深读 ${svg('m6 9 6 6 6-6')}</button>
           <div id="fl-pager"><button aria-label="上一条">${svg('m15 6-6 6 6 6')}</button><span></span><button aria-label="下一条">${next}</button></div>
         </div>
       </div>
@@ -41,12 +42,20 @@ const portal=(()=>{
         <div id="fl-list"></div>
       </div>
     </div>
-    <div class="fl-row fl-label"><h2>我的近况</h2><button id="fl-refresh" title="重新读取本机数据">${svg('M20 11a8 8 0 1 0-1 5M20 4v7h-7')}刷新</button></div>
+    <div class="fl-row fl-label"><h2>我的近况</h2><div class="fl-utils"><button id="fl-edit">${svg('M4 6h4m5 0h7M4 18h7m5 0h4M8 4h5v4H8zM11 16h5v4h-5z')}我想关注</button><button id="fl-refresh" title="重新读取本机数据">${svg('M20 11a8 8 0 1 0-1 5M20 4v7h-7')}刷新</button></div></div>
     <div class="fl-grid">
       <button class="fl-panel fl-tile" id="fl-finance"></button>
       <button class="fl-panel fl-tile" id="fl-journal"></button>
       <button class="fl-panel fl-tile" id="fl-gear"></button>
     </div>
+    <div id="fl-modules" tabindex="-1" aria-label="今日深读" hidden></div>
+    <dialog id="fl-focus" aria-labelledby="fl-topics">
+      <div class="fl-row"><h2 id="fl-topics">我想关注</h2><button aria-label="关闭">${svg('m6 6 12 12M18 6 6 18')}</button></div>
+      <p>写下想让 AI 持续研究的问题。每天生成简报时，会优先查找有依据的新变化。</p>
+      <textarea rows="5" aria-label="我的关注事项" placeholder="例如，最近餐饮支出增长，是几次大额采购，还是日常花费变多了？"></textarea>
+      <small>限 500 字，仅存本机。清空后保存即可取消关注。</small>
+      <div class="fl-row"><span id="fl-feedback" role="status"></span><button id="fl-save">保存</button></div>
+    </dialog>
     <div class="fl-meta"><span id="fl-status"></span><button id="fl-transfer">迁移旧版浏览器记录 ${next}</button></div>
     <dialog id="fl-history" aria-label="近七日简报"><div class="fl-row"><h2>近七日简报</h2><button aria-label="关闭">${svg('m6 6 12 12M18 6 6 18')}</button></div><div id="fl-issues"></div></dialog>`
   root.querySelector('.fl-brief').prepend(find('scene').content.cloneNode(true))
@@ -60,7 +69,7 @@ const portal=(()=>{
   function welcome(){
     const day=today(),hour=+time(Date.now()).slice(0,2)
     find('hello').textContent=hour<5?'夜深了':hour<11?'早上好':hour<14?'中午好':hour<18?'下午好':'晚上好'
-    find('date').textContent=`${dateLabel(day)}，星期${'日一二三四五六'[new Date(day).getUTCDay()]} · ${zoneName(config.book)}时间`
+    find('date').innerHTML=`${dateLabel(day)}，星期${'日一二三四五六'[new Date(day).getUTCDay()]}<span> · ${esc(zoneName(config.book))}时间</span>`
   }
   const current=()=>editions?.find(e=>e.date===today())
   const readKey=()=>`folio-brief:${current().date}:${current().generatedAt}`
@@ -80,8 +89,10 @@ const portal=(()=>{
     catch{find('read').textContent='无法保存'}
   }
   const link=item=>item.href?`<a href="${esc(item.href)}">${esc(item.action)}${arrow}</a>`:''
+  /* @include features/portal/edition.js */
   function brief(){
     const edition=current(),items=edition?.items||[]
+    compose(edition)
     if(position>=items.length)position=0
     const item=items[position],pager=find('pager')
     pager.hidden=items.length<2
@@ -124,7 +135,7 @@ const portal=(()=>{
   const history=find('history')
   find('archive').onclick=()=>{
     find('issues').innerHTML=editions?.map(e=>`<h3>${dateLabel(e.date)} · ${time(e.generatedAt)}</h3>`+
-      (e.items.map(item=>`<div><small>${area[item.area]} · ${esc(item.source)}</small><b>${esc(item.title)}</b><p>${esc(item.body)}</p>${link(item)}</div>`).join('')||'<p>当日没有重要新事项。</p>')).join('')||
+      (e.items.map(item=>`<div><small>${area[item.area]} · ${esc(item.source)}</small><b>${esc(item.title)}</b><p>${esc(item.body)}</p>${link(item)}</div>`).join('')||(!e.blocks?.length?'<p>当日没有重要新事项。</p>':''))+blocks(e,true)).join('')||
       `<p>${editions?'近七日还没有简报。':'简报暂时无法读取。'}</p>`
     history.showModal()
     history.scrollTop=0
@@ -215,7 +226,7 @@ const portal=(()=>{
     const id=++request
     controller?.abort()
     controller=new AbortController()
-    const signal=controller.signal,timer=setTimeout(()=>controller.abort(),12000)
+    const pending=controller,signal=pending.signal,timer=setTimeout(()=>pending.abort(),12000)
     find('refresh').setAttribute('aria-busy','true')
     lastRead=Date.now()
     await Promise.all([
@@ -249,6 +260,7 @@ const portal=(()=>{
     request++
     controller?.abort()
     history.close()
+    focus.close()
   }
   function tick(){
     if(!visible||document.hidden)return

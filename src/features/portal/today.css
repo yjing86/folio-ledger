@@ -106,14 +106,14 @@
   .fl-actions{gap:6px}
   .fl-actions button{font-size:13px;gap:3px;min-height:39px;padding:7px 10px;border-radius:12px}
   .fl-actions svg{width:16px}
-  #fl-date{font-size:12px;max-width:140px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #fl-date{font-size:12px} #fl-date span{display:none}
   #fl-hello{font-size:27px}
-  #today .fl-scene{inset:auto -4% 0 auto;width:145%;height:auto;aspect-ratio:2.5;max-height:100%}
+  #today .fl-scene{inset:auto -4% 0 auto;width:145%;height:auto;aspect-ratio:2.5;max-height:100%;mask-image:linear-gradient(transparent,#000 27%)}
   .fl-brief{background:linear-gradient(#213974 10%,#284389 60%);padding:20px 19px 15px;min-height:307px}
-  .fl-brief::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,#213974 0%,#213974f2 18%,transparent 57%),linear-gradient(96deg,#183374b0 26%,#1b34678f 54%,transparent 85%)}
+  .fl-brief::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,#213974 0%,#213974f2 18%,transparent 57%),linear-gradient(96deg,#183374b0 26%,#1b34678f 54%,transparent 85%)}
   #today #fl-story h2{font-size:23px}
   #fl-story{width:100%;padding:15px 0 18px}
-  #fl-story p{max-width:73%;font-size:14px}
+  #fl-story p{max-width:69%;font-size:14px}
   #fl-story>div{gap:9px;max-width:76%}
   #fl-story>div span{font-size:11px}
   .fl-tools{gap:10px;font-size:12px}
@@ -125,9 +125,53 @@
 }
 @media(max-width:380px){
   .fl-actions button{padding:8px}
-  #fl-date{max-width:118px}
+  #fl-date{font-size:11px}
   .fl-tools{gap:7px}
+  #today .fl-tools button{gap:3px}
   #fl-pager{gap:2px}
   #today #fl-pager button{width:30px;min-height:30px}
   #fl-read .fl-i{display:none}
+}
+
+.fl-utils,.fl-utils button{display:flex;align-items:center;gap:16px}
+.fl-utils button{font-size:13px;gap:6px;color:var(--accent)}
+#fl-focus{color:var(--ink);padding:var(--space);background:var(--panel);width:min(94vw,500px)}
+#fl-focus p{font-size:14px;margin:15px 0}
+#fl-focus textarea{font:inherit;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--soft);width:100%;resize:vertical;color:var(--ink)}
+#fl-focus .fl-row:last-child{margin-top:22px}
+#fl-save{padding:9px 20px;background:var(--action);border-radius:12px;color:white;font-weight:600;flex:none}
+#fl-save:disabled{opacity:.65}
+#fl-feedback{font-size:13px;color:var(--muted)}
+#fl-modules{display:grid;margin-top:var(--gap);grid-template-columns:1fr 1fr;gap:var(--gap);outline:none}
+#fl-modules .fl-module:last-child:nth-child(odd){grid-column:1/-1}
+#today .fl-module{display:flex;flex-direction:column;overflow-wrap:anywhere;--tone:var(--accent)}
+#today .fl-module.fl-health{--tone:var(--green)}
+#today .fl-module.fl-life{--tone:var(--violet)}
+#today .fl-module h3{margin:9px 0 0;font-size:19px;font-weight:650;color:var(--ink)}
+#today .fl-module p{font-size:14px;line-height:1.78;margin:9px 0 15px}
+#today .fl-module small:first-child{color:var(--tone);font-size:13px;font-weight:560}
+.fl-module a{margin-top:auto;padding-top:18px;font-size:14px;font-weight:580;align-self:flex-start}
+.fl-data{display:grid;gap:10px;padding-top:4px;line-height:1.55}
+.fl-data>div,.fl-checklist label{display:flex;gap:12px;align-items:baseline;justify-content:space-between}
+.fl-data b{font-weight:550}
+.fl-data>div b{min-width:5em}
+.fl-compare>div{padding-top:9px;border-top:1px solid var(--line)}
+.fl-compare span{text-align:right}
+.fl-checklist{margin-bottom:14px}
+.fl-checklist label{cursor:pointer;justify-content:flex-start;align-items:flex-start}
+.fl-checklist input{accent-color:var(--tone);width:17px;height:17px;margin:3px 0 0;flex:none}
+.fl-checklist b{display:block}
+.fl-checklist input:checked+span{opacity:.65;text-decoration:line-through}
+.fl-timeline>div{position:relative;padding-left:19px;justify-content:flex-start}
+.fl-timeline>div:before{position:absolute;content:'';top:7px;left:1px;height:8px;width:8px;background:var(--tone);border-radius:50%}
+.fl-timeline>div:not(:last-child):after{position:absolute;content:'';top:17px;bottom:-15px;left:4px;width:2px;background:var(--line)}
+.fl-trend>div{align-items:center}
+.fl-line{height:8px;flex:1;min-width:10px;background:var(--soft);border-radius:8px;overflow:hidden}
+.fl-line i{display:block;height:100%;background:var(--tone);border-radius:8px}
+.fl-trend>div span:last-child{min-width:6.5em;text-align:right}
+@media(max-width:720px){
+  #fl-modules{grid-template-columns:1fr}
+  .fl-utils{gap:12px}
+  #today #fl-more{display:none}
+  #fl-focus textarea{font-size:16px}
 }

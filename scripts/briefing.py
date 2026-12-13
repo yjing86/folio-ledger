@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DIR = ROOT.parent / 'Folio' / 'briefings'
-MAX_BYTES = 16384
+MAX_BYTES = 65536
 AREAS = {'finance', 'health', 'life'}
 ROUTES = {
     '#home', '#ledger', '#investments', '#assets', '#cards', '#points', '#checks',
@@ -20,12 +20,16 @@ ROUTES = {
     '#health/apple', '#health/records', '#health/meds', '#health/archive',
 }
 LIMITS = dict(title=26, body=110, source=28, action=14)
+BLOCK_TYPES = {'timeline', 'compare', 'trend', 'checklist', 'note'}
+SNAPSHOTS = {'finance', 'health', 'assets'}
 # Defense in depth. The author also reviews for names, identifying context and clinical details.
 UNSAFE = re.compile(
     r'[<>@\\]|(?:https?|file|javascript|data):|//|www\.|(?:/|~)(?:Users|home|private|Volumes)/'
-    r'|(?:\d[ -]?){9}|尾号|卡号|账号|验证码|订单号|身份证|密码|病历号|配对码|密钥'
+    r'|(?<!\d)(?!\d{4}-\d{2}-\d{2} [0-2]\d:[0-5]\d)(?:\d[ -]?){9}|尾号|卡号|账号|验证码|订单号|身份证|密码|病历号|配对码|密钥'
     r'|(?:shark|scan|manual)-[a-f0-9-]{8,}|eGFR|UACR|UPCR|肌酐|尿蛋白|病理诊断'
-    r'|\d\s*(?:mg|mmol|μmol|mmhg|毫克|毫升|片药)|加药|减药|停药|改药|调整剂量',
+    r'|(?<![a-z])(?:mg|mmol|μmol|mmhg|bpm|μg)(?![a-z])|毫克|片药|加药|减药|停药|改药|调整剂量'
+    r'|血压|血糖|心率|体重|病名|药量|尿酸|诊断结果|(?:\d+\s*(?:kg|公斤|千克|毫升))'
+    r'|(?:[a-z0-9-]+\.)+(?:com|org|net|edu|cn|io|co|gov|app)(?:\b|/)',
     re.IGNORECASE,
 )
 
@@ -50,40 +54,96 @@ def clock():
     return datetime.now(ZoneInfo(os.getenv('FOLIO_BRIEF_ZONE', 'Asia/Shanghai')))
 
 
+def check_text(value, limit):
+    if (not isinstance(value, str) or not value.strip() or value.strip() != value or len(value) > limit
+            or any(unicodedata.category(c).startswith('C') for c in value)
+            or UNSAFE.search(unicodedata.normalize('NFKC', value))):
+        raise ValueError('请精简文字并去除链接、个人标识和医疗细节。')
+
+
+def check_block(block, fields):
+    kind = block.get('type')
+    if not isinstance(kind, str) or kind not in BLOCK_TYPES:
+        raise ValueError('简报区块类型无效。')
+    fields.add('type')
+    if kind == 'note':
+        return
+    fields.add('rows')
+    if kind == 'trend' and 'unit' in block:
+        check_text(block['unit'], 6)
+        fields.add('unit')
+    rows = block.get('rows')
+    if not isinstance(rows, list) or not 1 <= len(rows) <= 12:
+        raise ValueError('每个数据区块需要一至十二行。')
+    for row in rows:
+        if not isinstance(row, dict) or set(row) != {'label', 'value'}:
+            raise ValueError('每行仅接受 label 和 value。')
+        check_text(row['label'], 26)
+        value = row['value']
+        if kind == 'trend':
+            # bool is an int subclass. A true/false status must never be plotted as a measurement.
+            if type(value) not in (int, float) or not -sys.float_info.max <= value <= sys.float_info.max:
+                raise ValueError('走势数值必须为有限数字。')
+        else:
+            check_text(value, 48)
+
+
 def validate(data, day):
-    if not isinstance(data, dict) or set(data) != {'date', 'items'} or data['date'] != day.isoformat():
-        raise ValueError('简报仅接受当天的 date 和 items。')
+    if (not isinstance(data, dict) or not {'date', 'items'} <= data.keys() <= {'date', 'items', 'blocks', 'order'}
+            or data['date'] != day.isoformat()):
+        raise ValueError('请提交当天的 date 和 items，可附 blocks 和 order。')
     items = data['items']
     if not isinstance(items, list) or len(items) > 3:
         raise ValueError('只保留最多三件要事。')
-    titles = set()
-    required = {'area', 'title', 'body', 'source'}
-    for item in items:
-        if (not isinstance(item, dict) or set(item) not in (required, required | {'action', 'href'})
-                or not isinstance(item['area'], str) or item['area'] not in AREAS):
-            raise ValueError('请核对简报领域、来源和字段。')
-        if 'href' in item and (not isinstance(item['href'], str) or item['href'] not in ROUTES):
-            raise ValueError('简报按钮只能打开受支持的本地页面。')
+    blocks = data.get('blocks', [])
+    if not isinstance(blocks, list) or len(blocks) > 6:
+        raise ValueError('最多允许六个简报区块。')
+    if 'order' in data:
+        order = data['order']
+        if (not isinstance(order, list) or len(order) != len(SNAPSHOTS)
+                or not all(isinstance(area, str) for area in order) or set(order) != SNAPSHOTS):
+            raise ValueError('快照顺序必须完整包含财务、健康和设备各一次。')
+    titles, bodies = set(), set()
+    for index, entry in enumerate(items + blocks):
+        if not isinstance(entry, dict) or not isinstance(entry.get('area'), str) or entry['area'] not in AREAS:
+            raise ValueError('请核对简报领域。')
+        fields = {'area', 'title', 'body', 'source'}
+        is_block = index >= len(items)
+        if is_block:
+            check_block(entry, fields)
+        if 'href' in entry:
+            if not isinstance(entry['href'], str) or entry['href'] not in ROUTES:
+                raise ValueError('简报按钮只能打开受支持的本地页面。')
+            fields.update({'action', 'href'})
+        if set(entry) != fields:
+            raise ValueError('请核对简报字段、依据来源和跳转按钮。')
         for field, limit in LIMITS.items():
-            if field not in item:
-                continue
-            text = item[field]
-            if (not isinstance(text, str) or not text.strip() or text.strip() != text or len(text) > limit
-                    or any(unicodedata.category(c).startswith('C') for c in text)
-                    or UNSAFE.search(unicodedata.normalize('NFKC', text))):
-                raise ValueError('请精简文字并去除链接、个人标识和医疗细节。')
-        title = ''.join(unicodedata.normalize('NFKC', item['title']).lower().split())
-        if title in titles or not re.search(r'[\u3400-\u9fff]', item['body']):
-            raise ValueError('每件要事需要不同的标题和中文说明。')
-        titles.add(title)
+            if field in entry:
+                check_text(entry[field], 200 if is_block and field == 'body' else limit)
+        if not re.search(r'[\u3400-\u9fff]', entry['body']):
+            raise ValueError('请填写中文说明。')
+        if entry['source'].casefold() in {'未知', '不详', '无', '暂无', '待核实', 'ai', 'codex', '-', '—'}:
+            raise ValueError('请标注可核实的依据来源。')
+        for field, seen in [('title', titles), ('body', bodies)]:
+            key = ''.join(unicodedata.normalize('NFKC', entry[field]).casefold().split()).rstrip('。.!！')
+            if not key or key in seen:
+                raise ValueError('简报要事和区块请勿重复。')
+            seen.add(key)
     return items
+
+
+def unique_keys(pairs):
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError('JSON 字段重复。')
+    return obj
 
 
 def decode(raw):
     if len(raw) > MAX_BYTES:
         raise ValueError('简报过长。')
     try:
-        return json.loads(raw.decode('utf-8'))
+        return json.loads(raw.decode('utf-8'), object_pairs_hook=unique_keys)
     except (UnicodeError, ValueError, RecursionError):
         raise ValueError('请提供有效的 UTF-8 简报 JSON。') from None
 
@@ -92,8 +152,8 @@ def save(data):
     if demo_mode():
         raise ValueError('演示模式不保存私人简报。')
     now = clock()
-    items = validate(data, now.date())
-    report = dict(date=data['date'], generatedAt=now.isoformat(timespec='seconds'), items=items)
+    validate(data, now.date())
+    report = dict(data, generatedAt=now.isoformat(timespec='seconds'))
     folder = private_folder()
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     path = folder / (report['date'] + '.json')
@@ -102,7 +162,7 @@ def save(data):
     with NamedTemporaryFile('w', encoding='utf-8', dir=folder, delete=False) as stream:
         pending = Path(stream.name)
         try:
-            json.dump(report, stream, ensure_ascii=False, indent=2)
+            json.dump(report, stream, ensure_ascii=False, allow_nan=False, indent=2)
             stream.write('\n')
             stream.flush()
             os.fsync(stream.fileno())
@@ -127,7 +187,17 @@ def read_day(day: date, now: datetime):
                  action='核对餐食', href='#health/meals'),
             dict(area='finance', title='检查设备保修', body='有一件设备将在本月结束保修，先检查是否需要送修。', source='演示设备',
                  action='查看设备', href='#assets'),
-        ])
+        ], blocks=[
+            dict(type='trend', area='finance', title='周末通勤开支在回落', source='演示账本 · 最近四个周末',
+                 body='连续三个周末下降。最后一个周末比第一个少花 55 元，先对照出行次数，再判断是否值得调整月票。',
+                 action='查看收支统计', href='#investments', unit='元',
+                 rows=[dict(label=label, value=value) for label, value in
+                       [('四周前', 120), ('三周前', 98), ('两周前', 81), ('上周', 65)]]),
+            dict(type='timeline', area='life', title='给下午留一段专注时间', source='演示日程 · 今日',
+                 body='两场会议之间有 90 分钟，扣掉返程 20 分钟，可以留出 70 分钟整理提纲。',
+                 rows=[dict(label='13:30', value='第一场会议结束'), dict(label='13:50', value='回到工位'),
+                       dict(label='15:00', value='项目讨论')]),
+        ], order=['health', 'finance', 'assets'])
     path = private_folder() / (day.isoformat() + '.json')
     if path.is_symlink():
         raise ValueError('简报文件不能是链接。')
@@ -136,16 +206,16 @@ def read_day(day: date, now: datetime):
             report = decode(stream.read(MAX_BYTES + 1))
     except FileNotFoundError:
         return None
-    if (not isinstance(report, dict) or set(report) != {'date', 'items', 'generatedAt'}
-            or not isinstance(report['generatedAt'], str)):
+    if not isinstance(report, dict) or not isinstance(report.get('generatedAt'), str):
         raise ValueError('简报结构有误。')
     try:
         stamp = datetime.fromisoformat(report['generatedAt'])
     except ValueError:
         raise ValueError('简报时间格式错误。') from None
-    if stamp.tzinfo is None or stamp > now or stamp.astimezone(now.tzinfo).date() != day:
+    if (stamp.tzinfo is None or stamp.isoformat(timespec='seconds') != report['generatedAt']
+            or stamp > now or stamp.astimezone(now.tzinfo).date() != day):
         raise ValueError('简报生成时间与日期不符。')
-    validate(dict(date=report['date'], items=report['items']), day)
+    validate({k: v for k, v in report.items() if k != 'generatedAt'}, day)
     return report
 
 
@@ -184,7 +254,8 @@ def main():
         report = read_day(now.date(), now)
     return dict(date=report['date'] if report else now.date().isoformat(), timeZone=now.tzinfo.key,
                 generatedAt=report['generatedAt'] if report else None, demo=demo_mode(),
-                count=len(report['items']) if report else None)
+                count=len(report['items']) if report else None,
+                blockCount=len(report.get('blocks', [])) if report else None)
 
 
 if __name__ == '__main__':
