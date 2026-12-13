@@ -1,0 +1,8 @@
+.bonusRow{display:flex;width:100%;justify-content:space-between;align-items:center;gap:12px;padding:15px 0;text-align:left;font-variant-numeric:tabular-nums}
+.bonusRow+.bonusRow{border-top:1px solid var(--line)}
+.bonusRow>span:last-child{text-align:right;white-space:nowrap}
+.bonusRow b{display:block;font-size:21px}
+.bonusRow small{display:block;margin-top:4px;color:var(--muted);font-size:13px;line-height:1.5}
+.bonusRow:hover strong,.bonusRow:focus-visible strong{color:var(--accent)}
+#rewards .stats .box:first-child{color:var(--green)}
+@media(max-width:600px){.bonusRow strong,.bonusRow b{font-size:16px}.pages{gap:10px}}

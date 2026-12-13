@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>财务总览 · 个人金融</title>
+<meta name="color-scheme" content="light dark">
+<script>
+/* @include lib/preferences.js */
+</script>
+<style>
+/* @include styles/base.css */
+/* @include features/reminders/reminders.css */
+/* @include features/rewards/rewards.css */
+/* @include styles/motion.css */
+/* @include features/wallet/gallery.css */
+/* @include features/card-planner/planner.css */
+/* @include features/points/points.css */
+/* @include features/dashboard/dashboard.css */
+/* @include features/ledger/ledger.css */
+/* @include styles/theme.css */
+/* @include styles/navigation.css */
+/* @include features/reports/settlement.css */
+</style>
+<main>
+<header id="appnav">
+<div class="brand"><svg aria-hidden="true" viewBox="0 0 32 32"><rect x="1" y="1" width="30" height="30" rx="10" fill="currentColor"/><path d="M8 21V11l9-3m-5 16V14l11-4m-6 13v-6l7-3" fill="none" stroke="white" stroke-width="2.35" stroke-linejoin="round" stroke-linecap="round"/></svg>Folio<small id="demoFlag" hidden>演示</small></div>
+<div class="pages" role="navigation" aria-label="主导航"><a href="#home" data-title="总览"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11V4h7v7zm11-3V4h7v4zM3 20v-5h7v5zm11 0v-8h7v8z"/></svg><span>总览</span></a><a href="#ledger" data-title="明细"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-3.5-2-3.5 2-3.5-2L5 21zM9 8h6M9 12h4"/></svg><span>明细</span></a><a href="#investments" data-title="统计"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10m6 10V4m6 16v-6m5 6H2"/></svg><span>统计</span></a><a href="#cards" data-title="卡包"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 10h18M7 15h3"/></svg><span>卡包</span></a><a href="#plan" data-title="开卡计划"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v17l-7-4-7 4zM12 7v6m-3-3h6"/></svg><span>开卡计划</span></a><a href="#points" data-title="积分"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12 12 3l9 9-9 9zM8 12h8m-4-4v8"/></svg><span>积分</span></a><a href="#rewards" data-title="奖励"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16v11H4zM3 7h18v4H3zM12 21V7C7-3 1 7 9 7h6c8 0 2-10-3 0"/></svg><span>奖励</span></a><a href="#checks" data-title="提醒"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17h16l-2-3V9a6 6 0 0 0-12 0v5zM10 20q2 3 4 0"/></svg><span>提醒</span><span id="badge"></span></a></div>
+<div class="app-actions"><details id="clock"><summary aria-label="查看各地时间"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span id="clockText"></span></summary>
+<div class="clock-pop"><b>各地时间</b><div id="worldTimes"></div><p>交易保留发生地日期，费用和还款按账户所在地检查。时区自动适配夏令时。</p></div></details>
+<div id="mode" role="group" aria-label="外观"><button data-mode="auto" title="跟随系统">自动</button><button data-mode="light" title="浅色">浅色</button><button data-mode="dark" title="深色">深色</button></div></div>
+</header>
+<div id="home" hidden></div>
+<div id="ledger" hidden></div>
+<!-- @include features/wallet/index.html -->
+<!-- @include features/card-planner/index.html -->
+<!-- @include features/points/index.html -->
+<!-- @include features/reports/index.html -->
+<!-- @include features/rewards/index.html -->
+<!-- @include features/reminders/index.html -->
+</main>
+<dialog aria-label="卡片详情"><button class="close" aria-label="关闭">×</button><div id="details"></div></dialog>
+<dialog id="planDialog" aria-labelledby="planHeading">
+  <button id="planClose" class="close" type="button" aria-label="关闭">×</button>
+  <div id="planBody"></div>
+</dialog>
+<dialog id="pointsDialog" aria-labelledby="ptHeading">
+  <button class="close" id="ptClose" type="button" aria-label="关闭">×</button>
+  <div id="ptBody"></div>
+</dialog>
+<script id="finance-source" type="application/json">/*source-rows*/</script>
+<script>
+/* @include features/wallet/init.js */
+/* @include lib/motion.js */
+/* @include features/wallet/gallery.js */
+/* @include features/wallet/wallet.js */
+</script>
+
+<script>
+/* @include features/reports/annual.js */
+/* @include features/reports/settlement-state.js */
+/* @include features/reports/settlement.js */
+const tasks = /*checks*/null
+/* @include lib/time.js */
+/* @include lib/clock.js */
+/* @include features/points/points.js */
+/* @include features/reminders/reminders.js */
+/* @include features/card-planner/planner.js */
+/* @include main.js */
+</script>
+</html>

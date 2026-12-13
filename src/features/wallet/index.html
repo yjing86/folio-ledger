@@ -1,0 +1,23 @@
+<div id="wallet" hidden>
+<div class="top"><h1>我的银行卡</h1><div class="wallet-tools"><label class="search-field"><input type="search" id="searchCards" placeholder="银行、卡名或尾号" aria-label="搜索银行、卡名或尾号"></label>
+<div class="views" role="group" aria-label="卡包视图">
+<button data-view="gallery" aria-label="展台" title="展台"><i class="stack-icon"></i></button>
+<button data-view="grid" aria-label="网格" title="网格"><i class="grid-icon"></i></button>
+</div></div></div>
+<nav aria-label="卡片分类"><!--buttons--></nav>
+<div id="noCards" hidden>当前分类没有匹配的卡片。<button>显示全部</button></div>
+<div id="gallery" hidden role="region" aria-label="卡片展台" aria-roledescription="轮播">
+<div class="exhibit">
+
+<div class="orbit" tabindex="0" aria-label="左右滑动或使用方向键切换卡片，回车查看详情"></div>
+<div class="gallery-info">
+<button class="step back" aria-label="上一张"></button>
+<button class="focus-card" aria-haspopup="dialog"><span aria-live="polite" aria-atomic="true"></span></button>
+<button class="step forward" aria-label="下一张"></button>
+</div>
+</div>
+<div class="strip" role="group" aria-label="快速选卡"></div>
+</div>
+<div class="grid"><!--cards--></div>
+<footer>点击卡片查看减免条件，卡号以卡面下方的尾号为准。<span><span id="feeStamp"></span></span></footer>
+</div>

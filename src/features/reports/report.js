@@ -1,0 +1,56 @@
+  function settlementSnapshot(y){
+    let recorded=0
+    for(const r of rows){
+      if(r.来源==='年度结算'||r.状态!=='已入账'||yearOf(r)!==y||bucket(r)!=='investment')continue
+      const q=fx.quote(r,'CNY')
+      if(q)recorded+=Math.sign(signed(r))*q.value
+    }
+    return {amount:edits?.get('settlement-'+y)?.amount??null,recorded}
+  }
+  function settle(requested){
+    const currentYear=+today().slice(0,4)
+    const years=Array.from({length:Math.max(0,currentYear-2025)},(_,i)=>String(currentYear-i))
+    if(!years.length)return
+    function update(y,value){
+      const id='settlement-'+y
+      if(value===null&&!confirm('撤销 '+y+' 年投资结算？仍会保留原有明细。'))return false
+      if(!commit(value===null?[]:[annualTarget(y,value)],value===null?id:null))return false
+      if(page==='#home'){year=y;month=''}
+      show(page,true)
+      return true
+    }
+    openSettlement({year:years.includes(requested)?requested:years[0],years,
+      current:settlementSnapshot,save:update,clear:y=>update(y,null)})
+  }
+  function awaitingSettlement(y){
+    return y>='2026'&&!edits?.has('settlement-'+y)
+  }
+  function yearReport(){
+    const listed=[]
+    let invest=0,total=0
+    for(const y of yearsList().reverse()){
+      if(combined&&currency==='USD'&&y<'2026')continue
+      const period=report.filter(r=>yearOf(r)===y)
+      if(!period.length)continue
+      const {income,expense,investment:gain,net}=flow(period)
+      const baseline=currency==='CNY'?historicYears.find(r=>r.年度===y||y===early&&r.年度.includes('以前')):null
+      const parts=Object.fromEntries(group(period.filter(r=>bucket(r)==='investment'),'分类',signed).map(([k,v])=>[k,v/100]))
+      const pending=awaitingSettlement(y)&&(combined||currency==='CNY')
+      const details=baseline?.投资&&Math.round(baseline.投资年度*100)===gain?baseline.投资:parts
+      invest+=gain; total+=net
+      listed.push({年度:baseline?.年度||y,年份:y,币种:currency,收入年度:income/100,支出年度:-expense/100,年度结余:net/100,
+        投资年度:gain/100,投资总计:invest/100,资产总计:total/100,投资:details,待结算:pending})
+    }
+    el('annual-switch').innerHTML=unit()+'<button>查看明细 ↗</button><button class="fn-main" id="annual-settle">年度投资结算</button>'
+    el('annual-switch').querySelector('select').onchange=e=>{switchUnit(e.target.value);yearReport()}
+    el('annual-switch').querySelector('button').onclick=()=>yearView(listed.at(-1)?.年份||'')
+    el('annual-settle').onclick=()=>settle()
+    el('annual-note').textContent=listed.length?'结余 = 普通收入 − 净支出 + 投资净收益。点击表格中的年份或金额可查看明细。投资净收益按年结算，待结算年份仅包含已入账明细。':'暂无该币种的已入账明细。'
+    el('annual-fx').innerHTML=combined?rateBar()+pendingNote():''
+    if(combined&&currency==='USD')el('annual-note').textContent+=' 美元折算及累计从 2026 年开始。'
+    bindRates(el('annual-fx'))
+    el('year-rows').closest('.scroll').hidden=!listed.length
+    el('year-rows').closest('.scroll').previousElementSibling.hidden=!listed.length
+    printAnnual(listed)
+    reconciliation(listed)
+  }

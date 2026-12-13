@@ -1,0 +1,13 @@
+<div id="checks" hidden>
+<div id="expiryChecks" hidden></div>
+<div class="top"><h1>提醒与记录</h1><div class="months">
+<button id="prev" aria-label="上个月">‹</button><input type="month" id="period" aria-label="检查月份"><button id="next" aria-label="下个月">›</button><button id="now">本月</button>
+</div></div>
+<div class="checkTools"><span id="dateHint"></span><label><input id="pending" type="checkbox">只看待办</label></div>
+<div id="jump"><button data-panel="fees" aria-pressed="true">账户费用</button><button data-panel="payments" aria-pressed="false">还款</button></div>
+<p id="saveError" class="loss" hidden>浏览器未能保存记录，刷新后可能丢失。</p>
+<div id="checklist"></div>
+<div id="undoBox" role="status" hidden><span></span><button>撤销</button></div>
+<p>勾选和备注保存在当前浏览器。年费记录每半年共用，月费和还款按月记录。还款勾选表示已还清或本期无需还款。</p>
+<template id="entry"><div class="entry"><label><input type="checkbox"><span class="mini" aria-hidden="true"></span><span><b></b><p></p><small></small></span></label><details><summary>备注</summary><input class="memo" placeholder="填写备注"><label class="waiver"><input type="checkbox">本期起默认免年费</label></details></div></template>
+</div>

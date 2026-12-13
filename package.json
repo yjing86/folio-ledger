@@ -1,0 +1,12 @@
+{
+  "name": "folio-ledger",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local-first personal finance dashboard with multi-currency reporting",
+  "scripts": {
+    "demo": "python3 scripts/build.py --demo",
+    "build": "python3 scripts/build.py",
+    "test": "python3 scripts/build.py --demo && FOLIO_DEMO=1 python3 tests/test_ledger.py && node --test tests/*.test.js",
+    "check:release": "python3 scripts/check_release.py"
+  }
+}

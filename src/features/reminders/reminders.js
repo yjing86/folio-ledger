@@ -1,0 +1,278 @@
+const period = document.querySelector('#period')
+const checklist = document.querySelector('#checklist')
+const warning = document.querySelector('#saveError')
+const sections = [
+  {id:'fees', title:'账户费用', cadence:'月费每月更新 · 年费 3 月 6 日、9 月 6 日更新', groups:['美国账户月费','内地信用卡年费','香港年费']},
+  {id:'payments', title:'还款', cadence:'每月核对 · 双币账单分别确认', groups:['内地信用卡','香港信用卡','美国信用卡','信用账户']}
+]
+let activePanel = 'fees'
+for (const button of document.querySelectorAll('#jump button')) {
+  button.onclick = () => {
+    const jump = document.querySelector('#jump')
+    const pinned = jump.getBoundingClientRect().top <= 1
+    activePanel = button.dataset.panel
+    for (const panel of checklist.children) panel.classList.toggle('active',panel.id === activePanel)
+    reveal(document.getElementById(activePanel).querySelectorAll('.checkGroup'),45,12)
+    for (const tab of document.querySelectorAll('#jump button')) tab.setAttribute('aria-pressed', tab === button)
+    if (pinned) window.scrollBy(0,checklist.getBoundingClientRect().top - jump.offsetHeight - 10)
+  }
+}
+const undoBox = document.querySelector('#undoBox')
+let undoTimer
+function dismissUndo() {
+  clearTimeout(undoTimer)
+  undoBox.hidden = true
+  undoBox.querySelector('button').onclick = null
+}
+const cache = new Map()
+let followRegions=true
+function taskMonth(task){
+  return followRegions?today(task[8]).slice(0,7):period.value
+}
+function feePeriod(month,zone='Asia/Shanghai') {
+  const now = today(zone)
+  const date = month === now.slice(0,7) ? now : month + '-06'
+  const year = Number(month.slice(0,4))
+  if (date < year+'-03-06') return (year-1)+'-09'
+  return year + (date < year+'-09-06' ? '-03' : '-09')
+}
+function taskState(task, month) {
+  const [type,id,title,hint,hk,free] = task
+  if (type === '年费') month = feePeriod(month,task[8])
+  const key = ['finance-v1',month,type,id].join(':')
+  let exempt = free
+  try {
+    if (type === '年费') {
+      const changes = JSON.parse(bookStore.getItem('waiver:'+id) || '{}')
+      const effective = Object.keys(changes).filter(date => date <= month).sort().at(-1)
+      if (effective) exempt = changes[effective]
+    }
+  } catch { warning.hidden = false }
+  const deferred = type === '年费' && hk && !free && month < config.hkStart
+  let reason = deferred ? config.hkStart+' 起检查' : ''
+  if (exempt) reason = type === '月费' ? '按设置免月费' : '免年费'
+  const state = {key,reason,exempt,done:Boolean(reason),note:'',date:''}
+  try {
+    if (cache.has(key)) return {...state,...cache.get(key)}
+    const saved = bookStore.getItem(key)
+    if (saved) {
+      const record = JSON.parse(saved)
+      // 旧版在香港还款项只填写备注时也会保存默认勾选，手动确认则有日期。
+      if (hk && type === '还款' && !record.date) record.done = false
+      if (!record.date && record.manual !== true && type === '月费' && free) record.done = true
+      if (type === '年费' && !record.date && record.manual === false) record.done = Boolean(reason)
+      return {...state,...record}
+    }
+  } catch { warning.hidden = false }
+  return {...state,...cache.get(key)}
+}
+function updateProgress() {
+  const local=today(),us=today(config.us)
+  const due=tasks.filter(t=>{
+    const day=today(t[8])
+    return +day.slice(-2)>=6&&!taskState(t,day.slice(0,7)).done
+  }).length
+  const alerts=pointsView.alerts()
+  document.querySelector('#dateHint').textContent=followRegions?
+    zoneName(config.book)+' '+local+'  ·  '+zoneName(config.us)+' '+us+'  ·  各地每月 6 日检查':
+    '查看 '+period.value+' · 按所选月份核对'
+  document.querySelector('#badge').textContent=(due+alerts)||''
+  for (const section of sections) {
+    const panel = document.getElementById(section.id)
+    const boxes = [...panel.querySelectorAll('.entry > label input')]
+    const count = boxes.filter(box => box.checked).length
+    const left = boxes.length - count
+    panel.dataset.complete = String(left === 0)
+    const ring = panel.querySelector('.completion')
+    ring.style.setProperty('--filled',100*count/(boxes.length||1)+'%')
+    ring.textContent = Math.round(100*count/(boxes.length||1))+'%'
+    for (const group of panel.querySelectorAll('.checkGroup')) {
+      const pending = group.querySelectorAll('.entry > label input:not(:checked)').length
+      group.querySelector('h3 span').textContent = pending ? pending+' 待办' : '✓ 已完成'
+    }
+    panel.querySelector('output').textContent = left ? left+' 项待办' : '已全部核对'
+    panel.querySelector('small').textContent = count+' / '+boxes.length
+    panel.querySelector('progress').max = boxes.length||1
+    panel.querySelector('progress').value = count
+    document.querySelector('[data-panel="'+section.id+'"]').textContent = section.title+' · '+left+' 待办'
+  }
+}
+function addTask(group,task) {
+  const state = taskState(task,taskMonth(task))
+  const row = document.querySelector('#entry').content.cloneNode(true)
+  const checkbox = row.querySelector('input')
+  const note = row.querySelector('.memo')
+  const status = row.querySelector('small')
+  row.querySelector('b').textContent = task[2]
+  const face = document.querySelector('#wallet .'+CSS.escape(task[7])+'.face')
+  const mini = row.querySelector('.mini')
+  if (face) {
+    mini.append(face.cloneNode(true))
+  } else {
+    const image = document.createElement('img')
+    image.src = config.art+task[7]+'.png'
+    image.className = 'face'
+    image.alt = ''
+    mini.append(image)
+  }
+  if (task[0] !== '还款' || task[6] === '信用账户') row.querySelector('p').textContent = task[3]
+  const summary = row.querySelector('summary')
+  function noteLabel() {
+    summary.textContent = note.value ? '有备注' : task[0] === '年费' ? '设置' : '备注'
+  }
+  note.value = state.note
+  note.setAttribute('aria-label',task[2]+'备注')
+  checkbox.checked = state.done
+  function showStatus() {
+    status.textContent = state.done ? state.date ? '手动确认 · '+state.date : '默认勾选 · '+state.reason : ''
+  }
+  function save(noteOnly = false) {
+    const current = noteOnly ? taskState(task,taskMonth(task)) : state
+    const manual = current.manual ?? (Boolean(current.date) || current.done !== Boolean(current.reason))
+    const record = {done:current.done,date:current.date,note:note.value,manual}
+    try {
+      bookStore.setItem(state.key,JSON.stringify(record))
+      cache.delete(state.key)
+    } catch {
+      cache.set(state.key,record)
+      warning.hidden = false
+    }
+  }
+  checkbox.onchange = () => {
+    dismissUndo()
+    const before = {done:state.done,date:state.date,manual:state.manual}
+    state.manual = true
+    state.done = checkbox.checked
+    state.date = state.done ? today(task[8]) : ''
+    save()
+    showStatus()
+    updateProgress()
+    if (state.done && checkbox.offsetWidth) confirmPulse(checkbox)
+    motion(checkbox,[{scale:1},{scale:1.1,offset:.4},{scale:1}],200)
+    if (state.done && document.querySelector('#pending').checked) {
+      undoBox.querySelector('span').textContent = '已核对 · '+task[1]
+      undoBox.hidden = false
+      motion(undoBox,[{opacity:0,translate:'0 15px'},{opacity:1,translate:'0 0'}])
+      undoBox.querySelector('button').onclick = () => {
+        Object.assign(state,before)
+        checkbox.checked = before.done
+        save()
+        showStatus()
+        updateProgress()
+        dismissUndo()
+        checkbox.focus()
+      }
+      undoTimer = setTimeout(dismissUndo,7000)
+    }
+  }
+  const waiver = row.querySelector('.waiver')
+  if (task[0] === '年费') {
+    const toggle = waiver.querySelector('input')
+    toggle.checked = state.exempt
+    toggle.onchange = () => {
+      try {
+        const key = 'waiver:'+task[1]
+        const changes = JSON.parse(bookStore.getItem(key) || '{}')
+        changes[feePeriod(taskMonth(task),task[8])] = toggle.checked
+        bookStore.setItem(key,JSON.stringify(changes))
+        if (!state.date) {
+          const next = taskState(task,taskMonth(task))
+          state.manual = false
+          state.done = Boolean(next.reason)
+          save()
+        }
+        renderChecks()
+      } catch { warning.hidden = false }
+    }
+  } else waiver.remove()
+  noteLabel()
+  note.oninput = () => { save(true); noteLabel() }
+  showStatus()
+  group.append(row)
+}
+function renderChecks() {
+  dismissUndo()
+  checklist.replaceChildren()
+  for (const section of sections) {
+    const panel = document.createElement('div')
+    panel.id = section.id
+    panel.className = 'checkPanel'
+    panel.classList.toggle('active',section.id === activePanel)
+    panel.innerHTML = '<div class="checkHead"><span class="completion" aria-hidden="true"></span><h2>'+section.title+'<output></output></h2><div>'+section.cadence+'<small></small></div><progress aria-label="'+section.title+'进度"></progress></div>'
+    for (const title of section.groups) {
+      const items = tasks.filter(task => task[6] === title)
+      if (!items.length) continue
+      const group = document.createElement('div')
+      group.className = 'checkGroup'
+      const heading = document.createElement('h3')
+      heading.append(title,document.createElement('span'))
+      group.append(heading)
+      const zone=items[0][8],month=taskMonth(items[0])
+      if (title.endsWith('年费')) {
+        const cycle=feePeriod(month,zone),year=Number(cycle.slice(0,4))
+        const nextFeeDate=cycle.endsWith('-03')?year+'-09-06':(year+1)+'-03-06'
+        const range = document.createElement('p')
+        range.className = 'range'
+        range.textContent = '本期自 '+cycle+'-06 起 · 下次更新 '+nextFeeDate
+        group.append(range)
+      }
+      if(!title.endsWith('年费')){
+        const range=document.createElement('p')
+        range.className='range'
+        range.textContent=month+'-06 · '+zoneName(zone)+'时间'
+        group.append(range)
+      }
+      for (const task of items) addTask(group,task)
+      panel.append(group)
+    }
+    const complete = document.createElement('p')
+    complete.className = 'complete'
+    complete.textContent = '✓ 本期没有待办'
+    panel.append(complete)
+    checklist.append(panel)
+  }
+  updateProgress()
+  if (checklist.offsetWidth) reveal(checklist.querySelectorAll('.checkGroup'),30,9)
+}
+function changeMonth(offset) {
+  followRegions=false
+  const [year,month] = period.value.split('-').map(Number)
+  period.value = new Date(Date.UTC(year,month-1+offset,1)).toISOString().slice(0,7)
+  renderChecks()
+}
+period.onchange = () => {
+  followRegions=false
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(period.value)) period.value = today().slice(0,7)
+  renderChecks()
+}
+document.querySelector('#prev').onclick = () => changeMonth(-1)
+document.querySelector('#next').onclick = () => changeMonth(1)
+document.querySelector('#now').onclick = () => {
+  followRegions=true
+  period.value = today().slice(0,7)
+  renderChecks()
+}
+period.value = today().slice(0,7)
+renderChecks()
+let lastDay = zoneDayKey()
+function refreshDay() {
+  if (zoneDayKey() === lastDay) return
+  if (followRegions) period.value = today().slice(0,7)
+  lastDay = zoneDayKey()
+  finance.refresh()
+  pointsView.refresh()
+  renderChecks()
+}
+window.addEventListener('focus',refreshDay)
+window.addEventListener('pageshow',refreshDay)
+document.addEventListener('visibilitychange',() => {
+  if (!document.hidden) refreshDay()
+})
+setInterval(refreshDay,60000)
+bookStore.watch(event => {
+  if (!event.key || event.key.startsWith('finance-v1:') || event.key.startsWith('waiver:')) {
+    if (document.activeElement.matches('.memo')) {
+      document.activeElement.addEventListener('blur',renderChecks,{once:true})
+    } else renderChecks()
+  }
+})
