@@ -20,6 +20,14 @@ To explore the reports, open **银行奖励** (Bank rewards), select a bank, and
 
 You can also run `npm run demo`. There are no third-party packages to install. The dashboard works offline with saved data. Refreshing exchange rates requires a connection.
 
+## Card planner
+
+Open **开卡计划**. **准备办** lists planned products, **全部卡** includes the entire catalog, and **申请记录** keeps submitted, approved, declined, and deferred applications separate from the queue. Filter by product type, issuer, category, fee or status, or search for a name, benefit or private note. **优先** pins a card in the default queue order.
+
+**申请排期** edits multiple target months and estimates the effect of planned personal credit cards on the Chase 5/24 window. Use the 5/24 panel to record actual opening months. Missing dates stay unknown. Estimates use the configured US time zone and exclude debit cards. The fee summary covers only the planned queue, before credits and waivers. Compare up to three products across filters. Comparisons annualize monthly fees.
+
+Application data stays in browser storage. Use **备份与恢复** at the bottom of the planner to export a private JSON file. Check the preview before confirming a restore, which replaces only the planner records in that browser. Demo and personal files are isolated. Product definitions and artwork remain separate.
+
 ## Set up a personal ledger
 
 **Keep the generated personal page private.** The build embeds financial records in `index.html` and loads card images from relative paths. Keep the page and data directories together. Do not publish them on a static host or commit them to Git.

@@ -88,3 +88,18 @@ test('mixed card comparisons use twelve monthly charges and round the cost gap t
   const r=costRange([card('a',4.95,'debit'),card('b',95),card('c',70)])
   assert.deepEqual([r.low,r.high,r.spread],[59.4,95,35.6])
 })
+
+const {plannerBackup,readPlannerBackup}=runInNewContext(read('src/features/card-planner/schedule.js')+'\n'+
+  read('src/features/card-planner/backup.js')+'\n;({plannerBackup,readPlannerBackup})')
+
+test('planner backups preserve legacy fields and priorities, and reject foreign or malformed imports',()=>{
+  const labels={wish:1,opened:2}
+  const data={cards:{sample:{status:'wish'},other:{status:'',note:'sample'},priority:{status:'wish',pinned:true}},
+    months:{sample:'2025-05'},extra:[{label:'Example',month:''}]}
+  const blob=plannerBackup(data,true,'2026-01-01')
+  assert.deepEqual(structuredClone(readPlannerBackup(blob,true,labels)),data)
+  assert.throws(()=>readPlannerBackup(blob,false,labels))
+  for(const raw of ['{}','[',blob.replace('wish','bad'),blob.replace('2025-05','2025-13'),blob.replace('sample','constructor')]){
+    assert.throws(()=>readPlannerBackup(raw,true,labels))
+  }
+})

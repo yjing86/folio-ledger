@@ -13,6 +13,7 @@ const planView = (() => {
   const price = p=>p.fee===0?(p.kind==='debit'?'免月费':'免年费'):fmt(p.fee)+(p.kind==='debit'?' / 月':' / 年')
   /* @include features/card-planner/schedule.js */
   /* @include features/card-planner/catalog.js */
+  /* @include features/card-planner/backup.js */
   const catalog=createPlannerCatalog(products,types)
   const compare = new Set()
   let kind='', lastMonth='', lastButton
@@ -344,6 +345,47 @@ const planView = (() => {
       ${section('核对来源',p=>'<div class="plan-links">'+sources(p)+'</div><small>'+checked(p)+'</small>')}
       </div></div>`)
   }
+  function backup(){
+    openModal('backup',`<h2 id="planHeading">备份与恢复</h2>
+      <p>备份包含本机的开卡进度、优先顺序、申请月份、备注与 5/24 记录。文件含私人信息，请妥善保管。</p>
+      <div class="plan-file"><button class="primary" id="planExport">下载备份</button>
+        <button id="planImport">从文件恢复</button><input type="file" id="planFile" hidden accept=".json"></div>
+      <div id="planReview" role="status"></div>`)
+    const input=$('planFile'),review=$('planReview')
+    $('planExport').onclick=()=>{
+      const date=today(config.us)
+      const data=plannerBackup(state,config.demo,date)
+      const link=document.createElement('a')
+      link.href=URL.createObjectURL(new Blob([data],{type:'application/json'}))
+      link.download='folio-plan-'+(config.demo?'demo-':'')+date+'.json'
+      content.append(link)
+      link.click()
+      link.remove()
+      setTimeout(()=>URL.revokeObjectURL(link.href),5000)
+    }
+    $('planImport').onclick=()=>{review.replaceChildren();input.click()}
+    input.onchange=async()=>{
+      const file=input.files[0]
+      if(!file)return
+      input.value=''
+      try{
+        if(file.size>2*1024*1024)throw Error('文件超过 2 MB，请检查是否选择了开卡计划备份。')
+        const draft=readPlannerBackup(await file.text(),config.demo,labels)
+        const {counts}=catalog.query(draft.cards)
+        const missing=Object.keys(draft.cards).filter(id=>!byId.has(id)).length
+        review.innerHTML=`<p>备份中有 ${counts.mine} 项准备办、${counts.progress} 项申请记录。${missing?'另有 '+missing+' 项不在当前卡库中，将保留这些记录。':''}</p>
+          <p>恢复会替换当前浏览器的开卡计划，建议先下载现有备份。账本和卡包不受影响。</p>
+          <button class="primary">确认替换开卡计划</button>`
+        review.querySelector('button').onclick=()=>{
+          if(!persist(draft))return
+          resetFilters()
+          setScope(counts.mine?'mine':'all')
+          close()
+          refresh()
+        }
+      }catch(error){review.textContent=error.message}
+    }
+  }
   function records(){
     const a=assess()
     const months=(v)=>`<input type="month" aria-label="账户开立月" placeholder="YYYY-MM" value="${esc(v)}" min="1900-01" max="${ym()}">`
@@ -400,6 +442,7 @@ const planView = (() => {
     const id=button.closest('[data-id]')?.dataset.id
     switch(button.dataset.plan){
       case 'records':records();break
+      case 'backup':backup();break
       case 'detail':detail(id);break
       case 'scope':
       case 'kind':

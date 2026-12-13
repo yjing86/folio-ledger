@@ -31,6 +31,7 @@ scripts/import_shark.py
 scripts/insights.py
 scripts/seed_demo.py
 scripts/transactions.py
+src/features/card-planner/backup.js
 src/features/card-planner/catalog.js
 src/features/card-planner/index.html
 src/features/card-planner/planner.css
