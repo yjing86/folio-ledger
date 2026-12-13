@@ -33,6 +33,8 @@ scripts/import_shark.py
 scripts/insights.py
 scripts/seed_demo.py
 scripts/transactions.py
+src/features/assets/editor.css
+src/features/assets/editor.js
 src/features/assets/model.js
 src/features/assets/store.js
 src/features/card-planner/backup.js

@@ -1,0 +1,105 @@
+dialog.ae-modal{
+  --ae-pad:clamp(16px,3vw,24px);
+  width:min(614px,95vw);max-height:92dvh;overflow:hidden;padding:0;
+  color:var(--ink);font:inherit;line-height:1.45;box-shadow:var(--raised)
+}
+.ae-modal form,#asset-bills[open]{display:flex;flex-direction:column;max-height:calc(92dvh - 2px)}
+.ae-modal .ae-scroll,#asset-bills .ae-results{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.ae-modal .ae-scroll{padding:0 var(--ae-pad)}
+.ae-modal :is(input,textarea,select){font:inherit;min-width:0;max-width:100%;width:100%;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:var(--control-radius);padding:8px 10px;box-shadow:none}
+.ae-modal :is(input,select){height:40px}
+.ae-modal input[type=date]{appearance:none;text-align:left}
+.ae-modal input::-webkit-date-and-time-value{text-align:left}
+.ae-modal textarea{resize:vertical;min-height:62px}
+.ae-modal input[type=checkbox]{appearance:auto;accent-color:var(--action);width:17px;height:17px;flex:none;padding:0;margin:0}
+.ae-modal :is(input,textarea)::placeholder{color:var(--muted);opacity:.82}
+.ae-modal :is(input,textarea,select):focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 3px var(--focus)}
+.ae-modal svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linejoin:round;stroke-linecap:round;flex-shrink:0}
+.ae-modal button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;color:var(--accent);border-radius:10px;font-weight:550;transition:background .15s}
+.ae-modal button:hover{background:var(--selection)}
+.ae-modal button:disabled{opacity:.45}
+.ae-modal :is(.ae-head,.ae-actions,.ae-association,.ae-extra-head,.ae-check,.ae-filter,summary){display:flex;align-items:center;gap:10px}
+.ae-modal .ae-head,.ae-modal .ae-actions{padding:14px var(--ae-pad);flex:none}
+.ae-modal .ae-head{border-bottom:1px solid var(--line)}
+.ae-modal .ae-head h2{margin:0;font-size:18px;font-weight:650;letter-spacing:-.02em}
+#ae-title{margin-right:auto}
+#asset-editor .ae-head button{width:36px;border-radius:50%;background:var(--soft);color:var(--muted)}
+#asset-editor .ae-head button:hover{background:var(--focus);color:var(--accent)}
+#asset-editor .ae-head svg{width:19px;height:19px}
+#asset-editor #ae-favorite[aria-pressed=true]{color:var(--amber)}
+#ae-favorite[aria-pressed=true] svg{fill:currentColor}
+#asset-editor .ae-actions{border-top:1px solid var(--line);flex-wrap:wrap}
+#asset-editor .ae-actions button{height:40px;padding:0 16px}
+#asset-editor [data-cancel]{margin-left:auto;color:var(--muted)}
+#asset-editor .ae-actions [data-delete]{color:var(--red);padding:0 4px}
+#asset-editor .ae-actions [type=submit]{background:var(--action);color:white;min-width:90px}
+#asset-editor .ae-actions [type=submit]:hover{filter:brightness(1.08)}
+#asset-editor [role=alert]{margin:0;flex:1 0 100%;color:var(--red)}
+#asset-editor .ae-device{display:grid;grid-template-columns:112px 1fr;align-items:center;gap:18px;padding:18px 0}
+#asset-editor .ae-picture{text-align:center;line-height:1;min-width:0}
+#asset-editor [data-photo]{display:grid;position:relative;place-items:center;isolation:isolate;overflow:hidden;width:100%;aspect-ratio:1;border-radius:18px;background:#f1f3f8}
+#asset-editor [data-photo]>span{display:grid;place-items:center;width:100%;height:100%}
+#asset-editor [data-photo] :is(img,svg){max-width:100%;max-height:100%;object-fit:contain}
+#asset-editor [data-photo] i{position:absolute;right:6px;bottom:6px;display:grid;place-items:center;border-radius:50%;width:27px;height:27px;background:#162031cc;color:#fff}
+#asset-editor [data-clear-photo]{margin-top:4px;font-size:12px;min-height:25px}
+#asset-editor :is(.ae-fields,.ae-money){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-width:0}
+#asset-editor .ae-money{grid-template-columns:1.25fr 1fr .7fr}
+#asset-editor :is(.ae-fields,.ae-money)>label{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;min-width:0;color:var(--muted);font-size:13px}
+#asset-editor :is(input,textarea,select){font-size:14px}
+#asset-editor .ae-wide{grid-column:1/-1}
+#asset-editor .ae-block{border-top:1px solid var(--line);padding:16px 0}
+#asset-editor details.ae-block{padding:0;margin:0;border-radius:0;border-width:1px 0 0;box-shadow:none;background:transparent}
+#asset-editor details[open]{padding-bottom:15px}
+#asset-editor summary{min-height:53px;font-size:14px;font-weight:580;list-style:none}
+#asset-editor summary::-webkit-details-marker{display:none}
+#asset-editor summary svg{margin-left:auto;color:var(--muted);transition:rotate .16s}
+#asset-editor details[open]>summary svg{rotate:90deg}
+#asset-editor summary small{font-weight:450}
+#asset-editor .ae-check{margin-top:10px;cursor:pointer;font-size:13px}
+#asset-editor .ae-association{justify-content:space-between;margin:8px 0 -5px}
+#asset-editor :is([data-add],[data-pick]){padding-inline:7px;margin-left:-7px;font-size:13px}
+#asset-editor .ae-refs>div{display:flex;align-items:center;gap:5px;background:var(--soft);border-radius:10px;margin-top:7px;padding-left:10px}
+#asset-editor .ae-refs>div span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+#asset-editor .ae-refs>div b{font-size:13px;flex:none;white-space:nowrap;margin-left:auto;font-weight:570}
+#asset-editor .ae-refs>small{display:block;margin-top:7px;overflow-wrap:anywhere}
+#asset-editor [data-unlink]{flex:none;width:36px;color:var(--muted)}
+#asset-editor .ae-extra{padding:14px;border:1px solid var(--line);border-radius:15px;margin-bottom:10px;background:var(--soft)}
+#asset-editor .ae-extra-head{margin-bottom:12px}
+#asset-editor [data-remove]{flex:none;color:var(--red);font-size:13px;padding-inline:5px}
+#asset-bills .ae-head{justify-content:space-between}
+#asset-bills .ae-head h2{font-size:16px}
+#asset-bills .ae-filter{padding:14px var(--ae-pad) 0}
+#asset-bills .ae-filter label{position:relative;flex:1}
+#asset-bills .ae-filter input{padding-left:34px}
+#asset-bills .ae-filter svg{position:absolute;top:11px;left:10px;color:var(--muted)}
+#asset-bills [data-selected]{padding:0 10px;min-height:40px;font-size:13px;border:1px solid var(--line);white-space:nowrap}
+#asset-bills [data-selected][aria-pressed=true]{background:var(--selection);border-color:var(--focus)}
+#asset-bills p{margin:10px var(--ae-pad) 12px;font-size:12px}
+#asset-bills .ae-results{min-height:120px;max-height:58dvh;border-top:1px solid var(--line);padding-bottom:8px}
+#asset-bills .ae-results label{display:flex;align-items:center;gap:12px;cursor:pointer;padding:11px var(--ae-pad);font-size:14px}
+#asset-bills .ae-results label:has(input:disabled){opacity:.55;cursor:default}
+#asset-bills .ae-results label:hover,#asset-bills .ae-results label:has(input:checked){background:var(--selection)}
+#asset-bills .ae-results span{min-width:0;overflow-wrap:anywhere}
+#asset-bills .ae-results small{display:block;margin-top:2px;font-size:12px}
+#asset-bills .ae-results b{margin-left:auto;white-space:nowrap;font-weight:580}
+#asset-bills .ae-results button{width:100%}
+@media(max-width:560px){
+  .ae-modal :is(input,textarea,select),#asset-editor :is(input,textarea,select){font-size:16px;padding:7px}
+  #asset-editor .ae-device{grid-template-columns:64px minmax(0,1fr);gap:12px}
+  #asset-editor .ae-device .ae-fields{display:contents}
+  #asset-editor .ae-device .ae-wide{grid-column:2}
+  #asset-editor .ae-device label:not(.ae-wide){grid-column:1/-1;grid-row:2;width:calc(50% - 4px)}
+  #asset-editor .ae-device label:last-child{justify-self:end}
+  #asset-editor [data-photo]{border-radius:12px}
+  #asset-editor [data-add],#asset-editor [data-pick]{min-height:40px}
+  #asset-editor .ae-refs>div span{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  #asset-editor [data-photo] i{right:3px;bottom:3px;width:21px;height:21px}
+  #asset-editor [data-photo] i svg{width:14px;height:14px}
+  #asset-editor .ae-money{grid-template-columns:minmax(0,1fr) minmax(0,.7fr);gap:10px}
+  #asset-editor .ae-money label:first-child{grid-column:1/-1}
+  .ae-modal .ae-head,.ae-modal .ae-actions{padding-block:10px}
+  #asset-editor .ae-actions button{padding:0 10px}
+  #asset-editor .ae-actions [type=submit]{min-width:70px}
+  #asset-bills .ae-results label{gap:8px;font-size:13px}
+  #asset-bills .ae-filter{gap:6px}
+}
