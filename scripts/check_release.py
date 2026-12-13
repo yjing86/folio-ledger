@@ -23,6 +23,7 @@ scripts/assets.py
 scripts/build.py
 scripts/check_release.py
 scripts/folio/__init__.py
+scripts/folio/assets.py
 scripts/folio/classification.py
 scripts/folio/config.py
 scripts/folio/exchange_rates.py

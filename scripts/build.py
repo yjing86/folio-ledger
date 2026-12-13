@@ -11,6 +11,7 @@ args.add_argument('--demo', action='store_true', help='Use only the synthetic da
 if args.parse_args().demo:
     os.environ['FOLIO_DEMO'] = '1'
 
+from folio.assets import asset_data
 from folio.config import ROOT as root, SRC, DATA, DEMO, PAGE, SETTINGS, ZONE
 if DEMO and not (DATA / '设置.json').exists():
     from seed_demo import generate
@@ -187,6 +188,7 @@ def plan_catalog():
                       ensure_ascii=False, separators=(',', ':')).replace('<', r'\u003c')
 
 template = template.replace('/*catalog*/null', plan_catalog())
+template = template.replace('/*asset-data*/null', asset_data(root, DATA, DEMO))
 
 accounts = json.loads((DATA / '积分' / '账户.json').read_text())
 for item in accounts:
