@@ -1,80 +1,154 @@
 # Folio Ledger
 
-中文个人财务工作台，支持多币种记账、收支分析、年度投资结算、卡包、奖励和积分到期提醒。前端使用 HTML、CSS 和原生 JavaScript，Python 标准库将页面与本地数据构建成可直接打开的静态网页。
+Folio Ledger is a local-first personal finance dashboard with a Simplified Chinese interface. Track transactions in their original currencies, reconcile annual reports, review bank rewards, and manage cards, applications, points, fees, and payment reminders.
 
-## 快速体验
+A Python build script combines your data with HTML, CSS, and vanilla JavaScript. Open the resulting page directly in a browser. No application server, database, or account is required.
 
-需要 Python 3.10 或更高版本，以及系统 IANA 时区库。在仓库根目录运行以下命令。
+## Quick start
+
+Use Python 3.10 or later with an IANA time zone database. From the repository root, run the following command.
 
 ```sh
 python3 scripts/build.py --demo
 ```
 
-打开 `demo.html` 即可体验。也可运行 `npm run demo`，无需安装第三方依赖。首次构建会在 `data/demo/` 创建虚构的账单、账户和卡面。演示版禁用截图导入，独立保存浏览器更改。离线时仍可浏览，更新汇率需要网络。
+Open `demo.html`. On the first build, Folio creates fictional transactions, cards, and accounts in `data/demo/`. Later builds reuse the same dataset. The demo has separate browser storage and cannot read the private receipt inbox.
 
-## 代码结构
+To explore the reports, open **银行奖励** (Bank rewards), select a bank, and open a payment. Then find the same payment under **统计 → 历年汇总** (Reports → Annual summary). The reward is already part of the year's income.
 
-```text
-src/
-  index.html       页面结构和组件入口
-  main.js          页面切换与初始化
-  features/
-    dashboard/     总览、分类和建议
-    ledger/        交易、筛选、备份与恢复
-    reports/       年报、图表与年度投资结算
-    rewards/       奖励与到账流水
-    wallet/        卡包与卡片展示
-    card-planner/  申请计划和产品对比
-    points/        积分与到期规则
-    reminders/     账户费用和还款核对
-  lib/             时区、汇率、偏好与交互动效
-  styles/          全局布局、主题与导航
-scripts/
-  build.py         组装静态页面
-  folio/           数据源、分类、对账和报表计算
-tests/             账本核对和年度结算测试
+You can also run `npm run demo`. There are no third-party packages to install. The dashboard works offline with saved data. Refreshing exchange rates requires a connection.
+
+## Set up a personal ledger
+
+**Keep the generated personal page private.** The build embeds financial records in `index.html` and loads card images from relative paths. Keep the page and data directories together. Do not publish them on a static host or commit them to Git.
+
+1. Create `data/local/` and use [the demo generator](scripts/seed_demo.py) as a reference for the directory structure and JSON schemas. Populate the files with your own trusted data. Remove all sample records before using the ledger.
+2. Set the ledger time zone (`账本时区`) and US time zone (`美国时区`) in `设置.json` using IANA names.
+3. Run the commands below, then open `index.html`. Rebuild and reload the page after changing source data.
+
+```sh
+python3 scripts/build.py
+python3 tests/test_ledger.py
 ```
 
-构建时，会先按照 `src/` 下的 `@include` 路径组合组件，再注入数据。修改源文件后请重新构建。使用 Node.js 18 或更新版本运行 `npm test` 可验证演示账本和年度结算。
+Without a local data directory, the build defaults to the demo. Existing installations keep using `本地数据/` and `演示数据/` when those directories exist. Use `--demo` to select the demo explicitly.
 
-## 本地数据
+### Data files
 
-代码仓库不包含账本、原始凭证、产品资料、媒体或生成页面。新安装的个人版从 `data/local/` 加载，目录结构可参考 `scripts/seed_demo.py`。旧安装仍会优先使用原有的 `本地数据/` 与 `演示数据/`。若要建立自己的账本，先建立相同结构、清空样例记录并填写自己的源文件。只在可信任的本地环境中加载自行维护的数据。
+All paths below are relative to the selected data directory. The Chinese names are literal file names and JSON keys.
 
-| 路径 | 内容 |
+| Path | Contents |
 | --- | --- |
-| 设置.json | 导出日期、账本时区、美国时区、开卡清单和可选分类修正 |
-| 日常记账/历史流水.json | 原币底稿，金额保存为正数字符串，收支方向另列 |
-| 日常记账/流水/ | 按截图摘要单独保存的导入结果 |
-| 日常记账/汇率缓存.json | 以美元为基准的公开日历牌价 |
-| 投资/年度数据.json | 对账用的历史年报与投资分项 |
-| 积分/、待办卡/、卡面/、薅羊毛/ | 资料、规则、图片与原币奖励凭证 |
-| 各卡种目录/卡片.json | 卡包与费用、还款核对规则 |
+| `设置.json` | Export cutoff, time zones, application priorities, and optional category or transaction overrides |
+| `日常记账/历史流水.json` | Original transaction records with stable IDs, positive decimal amount strings, and a separate transaction type |
+| `日常记账/流水/` | Imported transactions, evidence hashes, and supplemental notes |
+| `日常记账/汇率缓存.json` | Cached daily exchange rates quoted against USD |
+| `投资/年度数据.json` | Historical annual statements and investment breakdowns |
+| `薅羊毛/银行奖励.json` | Bank reward receipts linked to existing transaction IDs |
+| `积分/`, `待办卡/`, `卡面/` | Loyalty accounts and policies, card products, and local artwork |
+| `卡片.json` in each card or credit account directory | Account details, fee rules, and payment checks |
 
-有 `data/local/设置.json` 后，运行 `python3 scripts/build.py`，打开 `index.html`。运行 `python3 tests/test_ledger.py` 核查报表。生成页面内嵌数据，打开同一目录中的相对图片路径。不要将个人页面或数据目录用于公开静态托管。
+### Browser edits and backups
 
-网页编辑保存在当前浏览器和页面路径下。变更浏览器、重命名页面或清除网站数据前，请在明细页下载更改备份。浏览器备份包含账本编辑及汇率，卡包提醒、积分和开卡计划的浏览器状态不在其中。Git 只保留代码，个人数据请单独备份。
+The browser applies edits on top of the built data. Changes to transactions, amounts, exchange rates, and annual investment settlements stay in that browser. Python reports and AI summaries read the files on disk, so their figures can differ from the interactive dashboard.
 
-## 年度投资结算
+Before changing browsers, moving the page, or clearing site data, open **明细 → 备份与恢复** (Transactions → Backup and restore) and download your changes. The backup includes ledger edits, annual settlements, and cached quotes. It excludes the original data files, reminder and insight checkmarks, loyalty updates, and card application progress. Back up the data directory separately. Demo and personal backups cannot be restored into each other.
 
-从 2026 年起，在「统计 → 年度投资结算」中输入当年人民币投资净收益，亏损填负数，持平填 0。结算前显示「待结算」，已明确入账的投资明细仍参与计算。保存后，账本只补齐全年净收益与已记金额的差额。差额不分摊到月份，也不会改变日常支出。调整交易或汇率后，差额会重新计算。可以修改或撤销同一年度的结算。
+## How the totals work
 
-年结结果包含在浏览器更改备份中。文件年报和本地 AI 建议只读取文件数据，不读取浏览器存储。
+The dashboard, ledger, and annual reports use the same calculation.
 
-## 核算方法
+**Net cash flow = ordinary income − net spending + net investment income**
 
-- 首页、明细和统计统一采用普通收入减净支出、再加投资净收益。退款抵减支出。银行奖励只从已入账流水计入一次。累计结余反映有记录的现金流。
-- 在 `薅羊毛/银行奖励.json` 中，每条到账凭证的 `关联流水` 都指向不同的原始流水编号。凭证提供到账日期、币种和税后金额。奖励页与报表读取同一条交易，点击奖励可定位并编辑明细。修改到账金额后按新金额折算，税款仍按原始凭证展示。手填汇率或修改金额只保存在当前浏览器。
-- 通过 `设置.json` 的 `单笔修正` 按流水编号记录例外。`重复于` 指向保留的流水编号，重复项仅从工作账本移除。确认会收到的未来收入可设 `到期入账` 为 `true`，仅到交易日才纳入统计。普通预记到期后仍需确认。
-- 按年核对原始导出与原年报，差额生成只读的年度补充。补充没有月日，不分配到月度、消费结构或支出中位数。手动修改和补记会改变合计，在「统计 → 历史对账」查看影响。原始记录不被覆盖。
-- 交易按发生地的日历日记账。带偏移的时间戳可按照指定 IANA 时区转换。检查日、积分提醒和开卡月份使用对应地区的本地时间。账本时区与美国时区可在设置中修改。
-- 手填实际汇率优先。当日参考价来自 [Coinbase](https://docs.cdp.coinbase.com/coinbase-app/track-apis/exchange-rates)，可手动更新。前台每五分钟刷新。历史补记使用本地缓存或 [Frankfurter 公开日表](https://frankfurter.dev/v1/)，从 2026 年起提供。缺报价最多回溯七天，无法换算时单列。汇率接口只接收固定的公开查询。浏览器与文件快照的获取时间不同，可能产生差异。
-- 运行 `python3 scripts/transactions.py rates` 刷新公共牌价，或用 `python3 scripts/transactions.py sync` 刷新并重建。使用 `python3 scripts/transactions.py list` 查看 iCloud 快捷指令收件目录中的未导入截图，`python3 scripts/transactions.py add SHA256` 通过标准输入接收结构化交易。
+Refunds reduce spending. Cumulative cash flow is the sum of recorded activity. It does not measure the current balance of a bank account.
 
-## AI 建议
+### Category groups
 
-运行 `python3 scripts/insights.py` 查看去标识的文件汇总。启用本地 Codex 任务后，可在数据变化时让模型据此撰写建议，通过 `python3 scripts/insights.py save` 从标准输入传入 JSON，校验后再重建页面。建议包含汇总的 fingerprint、2 至 3 个 items，每项有 title、带依据的 body、可定位到已入账交易的 filter。没有建议文件时不显示该模块。定时任务与账号配置独立于 Git 仓库，浏览器手工编辑不自动送给任务。
+The overview groups spending into ten broad categories and ordinary income into five. In **明细** (Transactions), choose a group to reveal its subcategories. For example, **旅行** includes flights, hotels, travel documents, and other travel costs. Search accepts both levels. CSV exports include the group, current category, and original category.
 
-## 发布检查
+Grouping changes the presentation without altering the imported records. Tuition and housing deposits retain their own treatment in spending estimates. Investment settlements and historical adjustments remain separate. Custom categories keep their original labels under the relevant group.
 
-`python3 scripts/check_release.py` 核查 Git 暂存区文件，并在临时目录中只用已暂存源码生成演示账本、验证对账。建议每次推送前检查暂存差异，禁止强制添加账本和媒体。
+### Bank rewards and cashback
+
+**银行奖励** groups posted payments by bank. Select a year and a reporting currency to see net receipts, each bank's share, and the underlying transactions.
+
+- **Converted totals.** Choose CNY, USD, or HKD to convert each payment from its original currency using the rate for its posting date. Missing quotes are flagged. Those payments remain visible in the original currency and are excluded from converted totals and shares.
+- **Original currency.** Choose a filter such as `仅 USD` (USD only) to restrict the view to payments received in that currency. The `原币到账` breakdown also links to the relevant transactions.
+- **Eligibility.** Posted income categorized as `银行奖励` is included. A `返现奖励` (cashback) entry also qualifies if it has a linked bank receipt or Folio can identify the bank from the merchant. Ordinary merchant cashback stays outside the bank reward subtotal.
+- **Income and withholding.** Net receipts count once as ordinary income. The annual table shows `含银行奖励` (including bank rewards) under `普通收入` (ordinary income). Select the subtotal to inspect the exact transactions. Withholding is shown for reference from the receipt and is never deducted a second time.
+
+Each receipt's `关联流水` must identify a different retained income record in `日常记账/历史流水.json`. At build time, Folio applies the receipt's `到账日期` (posting date), `币种` (currency), and `确认到账` (net amount received) to that record. Editing a payment in the browser updates the reward and income views together. The original gross amount and withholding terms remain on the receipt.
+
+### Historical reconciliation and investment settlements
+
+Open **统计 → 历史对账与补充项** to compare imported transactions with the original annual statements. Folio records differences as read-only, year-level adjustments. These adjustments have no invented transaction day and do not affect monthly totals, spending categories, or median purchase size. Later edits and additional transactions change the working totals without rewriting the original export.
+
+For years from 2026 onward, use **统计 → 年度投资结算** to enter the full year's net investment result in CNY. Use a negative amount for a loss or zero for a flat year. Until settlement, only posted investment transactions count. After settlement, Folio adds the difference between the entered result and the recorded net amount. It recalculates that difference when transactions or rates change. You can revise or undo the settlement without deleting the underlying transactions.
+
+### Transaction dates and exchange rates
+
+Folio preserves the calendar date where the transaction occurred. Imports with an explicit UTC offset can be converted into the specified IANA time zone. A receipt's file timestamp or inbox folder date does not set the transaction date. Account checks, points reminders, and application months follow the relevant regional calendar.
+
+A manually entered settlement rate takes priority. For the current ledger day, the browser requests [Coinbase reference rates](https://docs.cdp.coinbase.com/coinbase-app/track-apis/exchange-rates) on opening and every five minutes while the page is visible. The displayed timestamp records when Folio retrieved the quote. Today's converted totals can change as quotes update.
+
+For earlier dates, Folio uses saved quotes and [Frankfurter daily rates](https://frankfurter.dev/v1/) from January 2026 onward. If a daily quote is unavailable, it looks back up to seven days. Each converted amount is rounded to two decimal places before aggregation. The browser and file cache may have fetched quotes at different times. Rate requests use fixed public URLs and contain no transaction details.
+
+```sh
+python3 scripts/transactions.py rates   # Refresh the file cache
+python3 scripts/transactions.py sync    # Refresh rates and rebuild the page
+```
+
+Use `单笔修正` in `设置.json` for exceptions keyed by transaction ID. Set `重复于` to the ID of the record to keep when excluding a duplicate. For confirmed future income, set `到期入账` to `true` to include it when its transaction date arrives. Other planned entries require confirmation when due.
+
+## Import screenshots and notes from iCloud
+
+The optional macOS workflow uses an iPhone Shortcut to save files and a local task to interpret them. The CLI accepts structured transactions and keeps the original evidence in iCloud.
+
+By default, the inbox is **iCloud Drive → 快捷指令 → 记账待导入**. If the repository is directly under `~/Desktop/Finance/`, Folio checks the sibling `记账待导入/` directory first, then the Shortcuts inbox. With Desktop syncing enabled, the former is accessible from **iCloud Drive → 桌面 → Finance**. Files are deduplicated by content across both locations.
+
+Save files at the inbox root or in `YYYY-MM-DD/` subdirectories. Files from a single share can use the naming pattern `YYYY-MM-DD_HHmmssSSS_123456_01.png` and a matching `.txt` name. The six-digit value identifies the batch and the final number identifies a file within it.
+
+1. Run `python3 scripts/transactions.py inbox` to list pending files and their SHA-256 hashes. The older `list` command is also supported.
+2. Review images and text together. Each transaction group needs at least one image. Keep unmatched notes for a later import. Run `python3 scripts/transactions.py add HASH1 HASH2` with the relevant hashes and pass a JSON array of transactions on standard input.
+3. To add evidence to an existing import, look it up with `python3 scripts/transactions.py lookup YYYY-MM-DD USD 25.00` or `lookup BATCH_ID`. After identifying a single transaction, run `python3 scripts/transactions.py attach TRANSACTION_ID NEW_HASH`. Append `--note` to read a short, de-identified note of up to 80 characters from standard input. Attaching evidence creates no new cash flow.
+4. Run `python3 scripts/build.py` and refresh the page. Search for a batch or filter by source in **明细**. The page contains transaction details and evidence references, without the original images or raw text files.
+
+Each object passed to `add` requires the following string fields. The optional `时区` and `时间戳` fields represent an IANA time zone and an offset-aware timestamp. Use `待确认` for uncertain entries.
+
+```json
+[
+  {
+    "日期": "2026-01-15",
+    "商户": "Example Cafe",
+    "金额": "4.50",
+    "币种": "USD",
+    "类型": "支出",
+    "分类": "餐饮",
+    "渠道": "Card",
+    "状态": "已入账",
+    "备注": ""
+  }
+]
+```
+
+## AI insights
+
+Run `python3 scripts/insights.py` to generate a summary of posted file records with identifying fields removed. The summary still contains financial figures. A separately configured Codex task can use it to write suggestions when the data changes.
+
+Pass the current `fingerprint` and two or three `items` to `python3 scripts/insights.py save` as JSON on standard input. Each item needs a `title`, a `body` with numerical evidence, and a `filter` that resolves to posted transactions. Use a short `metric` to highlight an amount or count and an `action` to label the link to the underlying records. Set `filter.status` to `已入账`, specify `filter.year`, and narrow the evidence with `month`, `months`, or `days`. Specify either `category` or `categories` for a more precise match.
+
+Rebuild the page after validation. Suggestions appear at the top of the dashboard when available. Marking a suggestion as reviewed stores that choice in the current browser and leaves the ledger untouched. Scheduling and account configuration are managed outside the repository.
+
+## Development and release checks
+
+The build expands `@include` directives under `src/`, then injects data. Edit the source files and rebuild to see changes.
+
+| Location | Responsibility |
+| --- | --- |
+| `src/index.html`, `src/main.js` | Page structure, navigation, and initialization |
+| `src/features/` | Dashboard, transaction editor, reports, rewards, wallet, card planner, loyalty accounts, and reminders |
+| `src/lib/`, `src/styles/` | Time zones, exchange rates, preferences, motion, themes, and layout |
+| `scripts/build.py`, `scripts/folio/` | Static build, data selection, classification, reconciliation, and report calculations |
+| `tests/` | Ledger, bank reward, receipt import, insight, and annual settlement tests |
+
+With Node.js 18 or later, run `npm test` to build and verify the demo and run the JavaScript tests. Use `python3 scripts/check_release.py` to check the Git index against the source allowlist and rebuild the demo from staged files in a temporary directory. Review the staged diff before pushing. Never force-add personal data, generated pages, or media.
