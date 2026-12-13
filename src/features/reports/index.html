@@ -1,6 +1,14 @@
 <div id="investments" hidden>
-<div class="top"><h1>收支统计</h1><div id="annual-switch" class="fn-tools"></div></div>
-<div id="annual-fx"></div><p id="annual-note"></p><div class="stats"></div>
+<div class="top">
+<div class="mr-heading"><h1>收支统计</h1>
+<div class="mr-tabs" role="group" aria-label="统计周期">
+  <button data-report="month" aria-controls="monthly-view">月度</button>
+  <button data-report="year" aria-controls="annual-view">年度</button>
+</div></div><div id="annual-switch" class="fn-tools"></div></div>
+<div id="annual-fx"></div>
+<div id="monthly-view"></div>
+<div id="annual-view" hidden>
+<p id="annual-note"></p><div class="stats"></div>
 <div class="charts">
 <div class="box" id="cash"><h2>年度收支</h2><div class="readout"></div><svg class="plot" viewBox="0 0 492 224" aria-label="年度收入与支出规模"></svg></div>
 <div class="box" id="assets"><h2>累计结余走势</h2><div class="readout"></div><svg class="plot" viewBox="0 0 492 224" aria-label="重算后的累计结余"></svg></div>
@@ -13,4 +21,5 @@
 <div class="scroll"><table><thead><tr><th>年度</th><th>普通收入</th><th>净支出</th><th>投资净收益</th><th>年度结余</th><th>累计投资收益</th><th>累计结余</th></tr></thead><tbody id="year-rows"></tbody></table></div>
 <details id="annual-audit"><summary>历史对账与补充项</summary><div id="audit"></div></details>
 
+</div>
 </div>

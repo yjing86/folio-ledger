@@ -1,6 +1,6 @@
 const historicYears = /*history*/null
 function printAnnual(records,cash) {
-const area = document.querySelector('#investments')
+const area = document.querySelector('#annual-view')
 for(const item of area.querySelectorAll('.stats, .plot, .readout, #bars, #breakdown, #audit, #year-rows, #total, #year, #profit'))item.replaceChildren()
 area.querySelector('.overview').hidden=!records.length
 area.querySelector('.charts').hidden=!records.length
@@ -189,6 +189,13 @@ records.forEach(row => {
       btn.setAttribute('aria-label',row.年度+' '+({收入年度:'普通收入',支出年度:'净支出',投资年度:'投资净收益',年度结余:'年度结余'})[key]+' '+btn.textContent+(key==='投资年度'&&row.待结算?' 年度结算':' 查看明细'))
       btn.onclick=()=>row.待结算&&key==='投资年度'?finance.settle(row.年份):finance.yearView(row.年份,({收入年度:'income',支出年度:'expense',投资年度:'investment'})[key])
       cell.append(btn)
+      if(key==='年度结余'&&row.往来笔数){
+        const transfer=document.createElement('button')
+        transfer.className='reward-income'
+        transfer.textContent='另有往来 '+cash(row.往来净额)
+        transfer.onclick=()=>finance.yearView(row.年份,'transfer')
+        cell.append(transfer)
+      }
       if(key==='收入年度'&&row.奖励编号.length){
         const reward=document.createElement('button')
         reward.className='reward-income'

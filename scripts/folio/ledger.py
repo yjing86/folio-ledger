@@ -6,7 +6,8 @@ import json
 
 from .config import DATA, SETTINGS, ZONE
 from .classification import CORRECTIONS, classify
-from .reconciliation import INVESTMENTS, ZERO, amount, periods, reconcile, summarize
+from .reconciliation import (INVESTMENTS, TRANSFERS, REFUND_RECEIPTS, ZERO, amount,
+                             contribution, periods, reconcile, reporting_kind, summarize)
 from . import exchange_rates
 
 BOOK = DATA / '日常记账'
@@ -116,6 +117,7 @@ def annual(rows, historical, today):
     portfolio = defaultdict(Decimal)
     for (currency, year), group in sorted(groups.items()):
         totals, invest = summarize(group)
+        transfers = sum((contribution(r)[1] for r in group if reporting_kind(r) == '资金往来'), ZERO)
         ref = refs.get(year, {}) if currency == 'CNY' else {}
         gain = totals['投资年度']
         net = sum(totals.values(), ZERO)
@@ -126,7 +128,7 @@ def annual(rows, historical, today):
         count = sum(r.get('来源') == '历史补充' for r in group)
         record = dict(年度=ref.get('年度', year), 年份=year, 币种=currency, **totals,
                       投资总计=portfolio[currency], 投资=invest, 资产总计=cumulative[currency],
-                      当年结余=net, 笔数=len(group)-count, 补充项数=count)
+                      当年结余=net, 资金往来净额=transfers, 笔数=len(group)-count, 补充项数=count)
         if ref:
             record['原始资产总计'] = ref.get('原始资产总计', ref.get('资产总计'))
         yield record
@@ -183,6 +185,7 @@ def embed(template, historical):
         tmp.replace(path)
     advice = BOOK / '建议.json'
     bundle = dict(fields=FIELDS, rows=[[r.get(k,'') for k in FIELDS] for r in rows], investment=INVESTMENTS, fx=quotes,
+                  transfers=TRANSFERS, refundReceipts=REFUND_RECEIPTS,
                   adjustments=adjustments, audit=audit, advice=json.loads(advice.read_text()) if advice.is_file() else {},
                   retired=[k for k,v in CORRECTIONS.items() if v.get('重复于')], rewards=rewards)
     compact = json.dumps(bundle,ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c')

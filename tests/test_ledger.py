@@ -14,8 +14,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from folio.config import DATA, PAGE, ZONE
-from folio.reconciliation import KEYS, reconcile, summarize
-from folio import ledger as book
+from folio.reconciliation import KEYS, REFUND_RECEIPTS, TRANSFERS, reconcile, summarize
+from folio import classification, ledger as book
 import transactions as scanner
 
 
@@ -119,6 +119,35 @@ def test_reconciliation():
     extra = dict(row,金额='2.00',来源='截图')
     assert list(book.annual(samples+fixes+[extra], refs, '2003-06-01'))[-1]['资产总计'] == 4
     assert reconcile([], []) == ([], [])
+
+
+def test_transfers():
+    def tx(label, amount, kind='收入'):
+        return dict(日期='2021-05-12', 类型=kind, 分类=label, 金额=str(amount), 币种='CNY', 状态='已入账')
+
+    rows = [tx('工资', 100), tx('家庭支持', '31.50'), tx('公积金提取', 20),
+            tx('住房押金', '2.50', '支出'), tx('押金退回', '2.50'), tx('预付充值', 6, '支出'),
+            tx('餐饮', 30, '支出'), tx('退款回款', 5), tx('报销', 10)]
+    original = [dict(r) for r in rows]
+    # The old statement counted every cash inflow as income. Reclassifying a
+    # row must never create a compensating adjustment to ordinary income.
+    refs = [dict(年度='2021', 收入年度=169, 支出年度='-38.50')]
+    fixes, audit = reconcile(rows, refs)
+    assert not fixes and audit[0]['明细']['收入年度'] == '169.00'
+    annual, = book.annual(rows, refs, '2021-12-31')
+    assert annual['收入年度'] == 100 and annual['支出年度'] == -25
+    assert annual['当年结余'] == 75 and annual['资金往来净额'] == Decimal('55.50')
+    # A genuine statement discrepancy still contributes exactly once.
+    refs[0]['收入年度'] += 1
+    fixes, _ = reconcile(rows, refs)
+    assert len(fixes) == 1 and fixes[0]['金额'] == '1.00'
+    updated, = book.annual(rows + fixes, refs, '2021-12-31')
+    assert updated['收入年度'] == 101 and updated['资金往来净额'] == annual['资金往来净额']
+    assert rows == original
+
+    with patch.dict(classification.OVERRIDES, clear=True):
+        for note, label in [('父母给的生活费', '家庭支持'), ('公积金提现', '公积金提取'), ('退押金', '押金退回')]:
+            assert book.classify(dict(tx('其他', 1), 备注=note)) == label
 
 
 def test_scan():
@@ -431,6 +460,8 @@ def test_data():
     rows = list(book.ledger_rows())
     assert payload['rows'] == [[r.get(k,'') for k in payload['fields']] for r in rows]
     assert payload['adjustments'] == adjustments and payload['audit'] == audit
+    assert set(payload['transfers']) == set(TRANSFERS)
+    assert set(payload['refundReceipts']) == set(REFUND_RECEIPTS)
     assert payload['rewards'] == book.reward_links() and set(payload['retired']) == excluded
     indexed = {r['id']:r for r in rows}
     for key,receipt in payload['rewards'].items():
@@ -445,8 +476,8 @@ def test_data():
     assert data('投资/重算结果.json') == annual
     assert data('投资/分币种年报.json') == list(book.annual(rows+adjustments, refs, today))
     if annual:
-        assert annual[-1]['资产总计'] == sum(Decimal(r['金额']) * (-1 if r['类型'] in ('支出','收入冲减') else 1)
-                                              for r in projected)
+        cash = sum(Decimal(r['金额']) * (-1 if r['类型'] in ('支出','收入冲减') else 1) for r in projected)
+        assert annual[-1]['资产总计'] + sum(r['资金往来净额'] for r in annual) == cash
     print(f'{PAGE.name} 已核对 {len(rows)} 笔流水、{len(audit)} 期历史、{len(adjustments)} 项补充。')
 
 
@@ -464,8 +495,11 @@ def test_insights():
         tx('2027-11-11', '数字订阅', 40), tx('2028-01-11', '数字订阅', 40),
         tx('2027-12-15', '餐饮', 880), tx('2027-12-16', '酒店', 600),
         tx('2028-01-13', '餐饮', 45), tx('2028-01-14', '餐饮', 25),
-        tx('2028-02-01', '预付充值', 60), tx('2028-02-01', '预付充值', 40),
-        tx('2028-02-02', '预付充值', 15, '退款'), tx('2028-02-03', '投资亏损', 55),
+        tx('2028-02-01', '数码', 60), tx('2028-02-01', '数码', 40),
+        tx('2028-02-02', '数码', 10, '退款'), tx('2028-02-03', '投资亏损', 55),
+        tx('2028-02-02', '退款回款', 5, '收入'), tx('2028-02-03', '家庭支持', 250, '收入'),
+        tx('2028-02-03', '公积金', 400, '收入'), tx('2028-02-04', '预付充值', 800),
+        tx('2028-02-04', '住房押金', 2000),
         tx('2028-02-04', 'hidden-label', 20), tx('2028-02-05-hidden', '交通', 1000),
         tx('2028-02-14', '酒店', 800), dict(tx('2028-02-06', '餐饮', 99), 状态='待确认'),
     ]
@@ -474,7 +508,10 @@ def test_insights():
         meta, records = ai.report(now)
         summary = ai.brief(meta, records)
         assert not ai.FILE.exists()
-    assert meta['booked'] == 14 and 'hidden-' not in json.dumps(summary, ensure_ascii=False)
+    assert meta['booked'] == 15 and 'hidden-' not in json.dumps(summary, ensure_ascii=False)
+    assert summary['本月至今']['普通收入'] == '0.00'
+    assert summary['本月分类']['退款']['退款回款'] == ['5.00', 1, '5.00']
+    assert not any(category in TRANSFERS for _, _, category, _ in records)
     assert summary['本月剩余天数'] == 16 and summary['本月至今']['净支出'] == '105.00'
     assert summary['最近三个完整月分类']['2028-01']['支出']['餐饮'] == ['70.00', 2, '45.00']
     assert summary['前三月同期分类']['2028-01']['支出']['餐饮'] == ['45.00', 1, '45.00']
@@ -483,19 +520,19 @@ def test_insights():
     # The 60-day window includes today, and same-day groups expose both sum and largest.
     large = summary['近60日大额支出']
     assert large[0]['日期'] == '2027-12-16'
-    assert large[1] == dict(日期='2028-02-01', 分类='预付充值', 总额='100.00', 笔数=2, 最大一笔='60.00')
+    assert large[1] == dict(日期='2028-02-01', 分类='数码', 总额='100.00', 笔数=2, 最大一笔='60.00')
     assert all(x['分类'] not in ('未列分类', '投资亏损') for x in large)
 
     base = dict(year='2028', type='支出', status='已入账')
     legacy = dict(title='查看通信费用', body='账本有 1 笔。', filter=dict(base, month='01', category='通信'))
     item = dict(title='查看两日开销', body='核对这 2 天。', metric='¥145', action='核对明细',
-                filter=dict(base, days=['2028-01-13','2028-02-01'], categories=['预付充值','餐饮']))
+                filter=dict(base, days=['2028-01-13','2028-02-01'], categories=['数码','餐饮']))
 
     def validate(second):
         return ai.validate(dict(fingerprint=meta['fingerprint'], items=[legacy,second]), meta, records)
 
     assert validate(item) == [legacy, item]
-    assert validate(dict(item, filter=dict(base, months=['01','02'], categories=['餐饮','预付充值'])))
+    assert validate(dict(item, filter=dict(base, months=['01','02'], categories=['餐饮','数码'])))
     invalid = [
         dict(days=['2028-01-13','2028-02-02']), dict(days=['2028-01-13','2028-01-06'], category='餐饮'),
         dict(days=['2028-01-13','2027-12-15']), dict(days=['2028-01-13','2028-02-30']),
@@ -523,6 +560,7 @@ if __name__ == '__main__':
     test_rewards()
     test_fx()
     test_reconciliation()
+    test_transfers()
     test_scan()
     test_mixed_inbox()
     test_inbox_migration()

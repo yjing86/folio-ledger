@@ -33,6 +33,8 @@
 #ledger .ld-code{justify-self:start;background:var(--ld-card);padding:4px 11px;border:1px solid var(--ld-border);color:var(--accent);border-radius:10px;font-size:13px;letter-spacing:.04em}
 #ledger .ld-metric{border-left:1px solid var(--line);padding-left:clamp(8px,1.5vw,23px)}
 #ledger .ld-metric b{display:block;font-weight:620;font-size:clamp(16px,1.9vw,25px);letter-spacing:-.035em;line-height:1.3;margin-top:3px;overflow-wrap:anywhere}
+#ledger .ld-transfers{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:3px 12px;margin:12px 0 0;padding-top:10px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+#ledger .ld-transfers b{font-weight:600;color:var(--ink);overflow-wrap:anywhere}
 #ledger .ld-caption,#ledger .ld-explain,#ledger .ld-note{font-size:13px;color:var(--muted)}
 #ledger .ld-note{font-size:12px;margin:14px 4px}
 #ledger .ld-negative{color:var(--red)}
@@ -61,7 +63,11 @@
 #ledger select{cursor:pointer;text-overflow:ellipsis}
 #ledger select:hover,#ledger .ld-search:focus-within,#ld-form input:focus{border-color:var(--ld-border)}
 #ledger select.ld-on,#ld-changed[aria-pressed=true]{color:var(--accent);border-color:var(--ld-border);background-color:var(--ld-wash)}
-#ledger .ld-search{display:flex;gap:8px;align-items:center;flex:0 1 294px;color:var(--muted);background:var(--soft)}
+#ledger .ld-find{display:flex;align-items:center;gap:8px;flex:0 1 396px;min-width:0}
+#ledger #ld-partner{flex:none}
+#ledger #ld-partner[aria-pressed=true]{background:var(--ld-wash);border-color:var(--ld-border);color:var(--accent)}
+#ld-partner[aria-pressed=true] svg{fill:currentColor}
+#ledger .ld-search{display:flex;align-items:center;gap:8px;flex:1;min-width:0;color:var(--muted);background:var(--soft)}
 #ledger .ld-search input{outline:none;border:none;background:none;width:100%;height:100%;padding:0}
 #ledger .ld-search:focus-within{box-shadow:0 0 0 2px var(--ld-wash)}
 #ledger #ld-reset,#ledger #ld-restore{color:var(--accent);padding:3px 6px;font-size:13px}
@@ -114,6 +120,10 @@
 #ledger #ld-audit .ld-note{font-size:13px;border-top:1px solid var(--line);padding-top:14px;margin:16px 0 0}
 #ld-form{padding:clamp(16px,3vw,27px)}
 #ld-form h2{margin:0;font-size:22px}
+#ld-shortcuts{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 -7px}
+#ld-shortcuts button{min-height:34px;border-radius:10px;padding:0 12px;background:var(--soft);font-size:13px;font-weight:550}
+#ld-shortcuts button:hover,#ld-shortcuts button[aria-pressed=true]{background:var(--ld-wash);color:var(--accent)}
+#ld-shortcuts button[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--ld-border)}
 #ld-close{padding:0;width:34px;min-height:34px;border-radius:50%;background:var(--soft)}
 #ledger .ld-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px 14px;margin:20px 0 10px}
 #ld-form label{min-width:0;color:var(--muted);font-size:12px}
@@ -126,7 +136,7 @@
 @media(max-width:950px){
   #ledger .ld-scopes{grid-template-columns:repeat(4,minmax(0,1fr))}
   #ledger .ld-tabs{width:100%;justify-content:space-between}
-  #ledger .ld-search{flex-basis:100%}
+  #ledger .ld-find{flex-basis:100%}
   #ledger .ld-columns{grid-template-columns:1fr 2fr 1fr .8fr 1.3fr 13px}
   #ledger .ld-thead span:nth-child(4),#ledger .ld-channel{display:none}
 }
@@ -135,6 +145,7 @@
   #ledger .ld-code{padding:1px 6px;font-size:11px;grid-column:1/-1}
   #ledger .ld-metric{border:0;padding:0}
   #ledger .ld-metric b{font-size:clamp(16px,3.2vw,20px);overflow-wrap:anywhere}
+  #ledger .ld-transfers{margin-top:0;font-size:12px}
   #ledger .ld-board,#ledger .ld-summary{border-radius:17px}
   #ledger .ld-tab{flex-direction:column;align-items:center;line-height:1.5;gap:0;padding:5px 7px;font-size:13px}
   #ledger .ld-thead,#ledger .ld-next,#ledger .ld-direction{display:none}
@@ -154,6 +165,8 @@
   #ledger .ld-page{min-width:28px;font-size:12px}
 }
 @media(max-width:520px){
+  #ld-shortcuts{gap:5px}
+  #ld-shortcuts button{padding-inline:8px;font-size:12px;min-height:38px}
   #ledger .ld-title h1{font-size:26px}
   #ledger .ld-foot{justify-content:center}
   #ledger .ld-foot #ld-size{display:none}
@@ -171,7 +184,7 @@
 }
 #ledger .fx-bar{margin:14px 0}
 #ledger .ld-combined .ld-code{background:var(--ld-wash);padding-inline:6px;letter-spacing:0;white-space:nowrap;font-size:12px}
-#ledger .ld-combined .ld-metric:last-child b:not(.ld-negative){color:var(--accent)}
+#ledger .ld-combined .ld-metric:last-of-type b:not(.ld-negative){color:var(--accent)}
 #ledger .ld-amount .ld-quote{display:block;color:var(--accent);font-size:12px}
 #ld-rate-field{background:var(--ld-wash);padding:10px 13px;border-radius:12px}
 #ld-rate-preview{display:block;margin-top:6px;color:var(--accent);line-height:1.6}

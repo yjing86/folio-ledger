@@ -57,10 +57,10 @@
       card.querySelector('[data-insight]').onclick=()=>{
         const f=item.filter
         // Multi-date suggestions target only their supporting receipts, including across months.
-        const evidence=active.filter(r=>r.来源!=='历史补充'&&r.来源!=='年度结算'&&
+        const evidence=active.filter(r=>bucket(r)!=='transfer'&&r.来源!=='历史补充'&&r.来源!=='年度结算'&&
           r.日期.slice(0,4)===f.year&&(!f.month||r.日期.slice(5,7)===f.month)&&
           (!f.days||f.days.includes(r.日期))&&(!f.months||f.months.includes(r.日期.slice(5,7)))&&
-          (!f.type||r.类型===f.type)&&(!f.category||r.分类===f.category)&&
+          (!f.type||reportingKind(r)===f.type)&&(!f.category||r.分类===f.category)&&
           (!f.categories||f.categories.includes(r.分类))&&fx.quote(r,'CNY'))
         view({ids:new Set(evidence.map(r=>r.id)),evidence:true,base:'CNY'})
       }
@@ -73,11 +73,11 @@
     const costs=actual.filter(spending).map(cents).sort((a,b)=>a-b)
     const middle=costs.length>>1
     const median=costs.length?Math.round((costs[middle]+costs[Math.floor((costs.length-1)/2)])/2):0
-    const other=actual.filter(r=>bucket(r)==='expense'&&!['学费','住房押金'].includes(r.分类))
+    const largest=costs.slice(-5).reduce((n,value)=>n+value,0),gross=costs.reduce((n,value)=>n+value,0)
     const rate=f.income>0?((f.income-f.expense)*100/f.income).toFixed(1)+'%':'—'
     const items=[
       ['收支结余率',rate,'普通收入扣除净支出后占比'],
-      ['日常净支出',cash(-sum(other,signed)),'扣除学费和住房押金'],
+      ['最大 '+Math.min(5,costs.length||5)+' 笔支出占比',gross?(100*largest/gross).toFixed(1)+'%':'—',gross?'合计 '+cash(largest)+' · 按消费原额':'暂无支出记录'],
       ['单笔支出中位数',costs.length?cash(median):'—','按实际支出原额统计'],
       ['记账天数',new Set(actual.map(r=>r.日期)).size+' 天',textNum(actual.length)+' 笔流水'+(adjustments?' · '+adjustments+' 项年度补充':'')+(list.some(r=>r.来源==='年度结算')?' · 已年结':'')]
     ]
@@ -100,10 +100,10 @@
       const linkRow=(source,label,flow='')=>'<button class="year-jump" data-year="'+a.年份+'" data-flow="'+flow+'" data-source="'+source+'">'+label+' ↗</button>'
       return '<tr><td>'+linkRow('',esc(a.年度))+'</td><td>'+fmt(start)+'</td>'+
         diff.map((n,i)=>'<td>'+(n?linkRow('历史补充',value(n),['income','expense','investment'][i]):'—')+'</td>').join('')+
-        '<td>'+fmt(target)+'</td><td>'+value(centsOf(chosen?.年度结余)-target)+'</td></tr>'
+        '<td>'+fmt(target)+'</td><td>'+value(-Number(chosen?.往来净额||0))+'</td><td>'+value(centsOf(chosen?.年度结余)+Number(chosen?.往来净额||0)-target)+'</td></tr>'
     }).join('')
-    el('audit').innerHTML='<p>补充项按原年报与导出明细的差额计算，只进入年度合计。收入、支出和投资三列按对结余的影响标正负，后续补录和手动更改另列。</p>'+
-      '<div class="scroll"><table><thead><tr><th>年度</th><th>底稿结余</th><th>收入补充</th><th>支出补充</th><th>投资补充</th><th>原年报结余</th><th>后续变动</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
+    el('audit').innerHTML='<p>补充项按原年报与导出明细的差额计算，只进入年度合计。收入、支出和投资三列按对结余的影响标正负，个人结余另扣除资金往来。</p>'+
+      '<div class="scroll"><table><thead><tr><th>年度</th><th>底稿结余</th><th>收入补充</th><th>支出补充</th><th>投资补充</th><th>原年报结余</th><th>剔除资金往来</th><th>后续变动</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
       notes.map(note=>'<p class="audit-warn">'+esc(note)+'</p>').join('')
     panel.querySelectorAll('button').forEach(b=>b.onclick=()=>view({...yearFilters(b.dataset.year),source:b.dataset.source,flow:b.dataset.flow}))
   }

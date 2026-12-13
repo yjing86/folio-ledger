@@ -191,26 +191,20 @@ const finance = (() => {
   const early=pack.audit.find(a=>a.年度.includes('以前'))?.年份||''
   function yearOf(r){const y=r.日期.slice(0,4);return y&&y<early?early:y}
   function signed(r){return ['支出','收入冲减'].includes(r.类型)?-cents(r):cents(r)}
-  function bucket(r){
-    if(r.类型==='退款')return 'expense'
-    if(r.类型==='收入冲减')return 'income'
-    if(pack.investment.includes(r.分类))return 'investment'
-    return r.类型==='收入'?'income':'expense'
-  }
   function spending(r){return bucket(r)==='expense'&&r.类型==='支出'&&r.来源!=='历史补充'}
   function flow(list){
-    const f={income:0,expense:0,investment:0,net:0}
+    const f={income:0,expense:0,investment:0,transfer:0,net:0}
     for(const r of list){
       const key=bucket(r),n=signed(r)
       f[key]+=key==='expense'?-n:n
-      f.net+=n
+      if(key!=='transfer')f.net+=n
     }
     return f
   }
   /* @include features/rewards/rewards.js */
   /* @include features/ledger/categories.js */
   merge()
-  const ledger=createLedgerUI({categoryGroup,settle,yearOf,bucket,signed,zone:()=>config.book,rows:()=>rows,save,today,fmt,cents,openBackup,fx,rateBar,paintRate})
+  const ledger=createLedgerUI({transferLabels:pack.transfers,categoryGroup,settle,yearOf,bucket,signed,zone:()=>config.book,rows:()=>rows,save,today,fmt,cents,openBackup,fx,rateBar,paintRate})
   function view(f={},create=false){
     inbound={base:combined?currency:'CNY',...f};startNew=create
     if(location.hash==='#ledger')show('#ledger')
@@ -239,14 +233,18 @@ const finance = (() => {
     return [...primaryCodes,...[...extra].filter(code=>quotes.some(q=>Object.hasOwn(q.rates,code))).sort()]
   }
   const opt=(v,l,w)=>'<option value="'+esc(v)+'" '+(v===w?'selected':'')+'>'+esc(l)+'</option>'
-  function unit(){
+  function unit(periodYear=page==='#home'?year:''){
     const selected=combined?'ALL-'+currency:currency
-    const options=page==='#home'&&year<'2026'?['CNY']:convertedCodes()
+    const options=periodYear&&periodYear<'2026'?['CNY']:convertedCodes()
     return '<select class="fn-unit" aria-label="报表币种">'+
       options.map(c=>opt('ALL-'+c,'折合'+unitLabel(c),selected)).join('')+
       codes().map(c=>opt(c,'仅 '+c,selected)).join('')+'</select>'
   }
   const cash=v=>fmt(v,currency)
+  /* @include features/reports/month-data.js */
+  /* @include features/reports/calendar.js */
+  /* @include features/reports/trends.js */
+  /* @include features/reports/monthly.js */
   /* @include features/reports/report.js */
   /* @include features/dashboard/dashboard.js */
   function show(hash,refreshing=false){
@@ -260,7 +258,7 @@ const finance = (() => {
       inbound=null; startNew=false
     }
     if(page==='#home')overview()
-    if(page==='#investments')yearReport()
+    if(page==='#investments')reportPage()
     if(page==='#rewards')rewardView()
   }
   let previousYear=today().slice(0,4)

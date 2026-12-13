@@ -66,7 +66,7 @@
     const title=month?'每日收支':'逐月收支'
     if(!series.length)return section(title,'',empty('这段时间暂无已入账流水'),'fn-months')
     const high=Math.max(1,...series.map(o=>Math.max(o.income,Math.abs(o.expense))))
-    return section(title,'<span class="fn-key">收入　<i></i> 净支出</span>',
+    return section(title,'<div class="fn-chart-tools"><span class="fn-key">收入　<i></i> 净支出</span><button class="fn-link" id="fn-monthly">月报 ↗</button></div>',
       '<div id="fn-dual-read"></div><div class="fn-bars">'+series.map((o,i)=>'<button data-pt="'+i+'" aria-label="'+o.label+' 收入 '+cash(o.income)+' 净支出 '+cash(o.expense)+'"><span>'+
         [o.income,o.expense].map(n=>'<i style="height:'+Math.abs(n)/high*100+'%;'+(n<0?'background:var(--green)':'')+'"></i>').join('')+
         '</span><small>'+(month?(i%Math.ceil(series.length/9)===0?i+1:''):o.label)+'</small></button>').join('')+'</div>','fn-months')
@@ -96,41 +96,23 @@
     return section('收入来源',link('income','查看收入'),'<div class="fn-incomes">'+(byIncome||empty('暂无收入'))+'</div>')+
       section('大额支出 · 前五笔',link('out','全部支出'),'<div class="fn-events">'+(major||empty('暂无支出'))+'</div>')
   }
-  function breakdown(){
-    const thisYear=report.filter(r=>r.日期.startsWith(year+'-'))
-    if(!thisYear.length)return ''
-    const hasMonthlyInvestments=thisYear.some(r=>r.来源!=='年度结算'&&bucket(r)==='investment')
-    const columns=['月份','普通收入','净支出',...(hasMonthlyInvestments?['投资净收益']:[]),'学费及住房押金','扣除两项后结余','实际结余']
-    const table=Array.from({length:12},(_,i)=>pad(i+1)).map(m=>{
-      const start=year+'-'+m
-      const items=thisYear.filter(r=>r.日期.startsWith(start))
-      if(!items.length)return ''
-      const f=flow(items)
-      const special=-sum(items.filter(r=>['学费','住房押金'].includes(r.分类)&&r.类型!=='收入'),signed)
-      return '<tr><td><button class="fn-link" data-month="'+m+'">'+m+' 月'+(start===firstMonth()?' · 至今':'')+' ↗</button></td>'+
-        [f.income,f.expense,...(hasMonthlyInvestments?[f.investment]:[]),special,f.net+special,f.net].map((x,i)=>'<td class="'+(i<3?'':x<0?'loss':'gain')+'">'+cash(x)+'</td>').join('')+'</tr>'
-    }).join('')
-    return '<details class="fn-analysis"><summary>'+year+' 年逐月对账 · '+currency+'</summary><p>扣除两项后结余 = 实际结余 + 当月学费和住房押金净支出。此表只计有具体日期的记录，年度投资结算和历史补充项不分摊到月份。</p><div class="scroll"><table><thead><tr>'+
-      columns.map(k=>'<th>'+k+'</th>').join('')+'</tr></thead><tbody>'+table+'</tbody></table></div></details>'
-  }
   function budgeting(){
     const end=month&&year+'-'+month<firstMonth()?year+'-'+month:year<today().slice(0,4)?(+year+1)+'-01':firstMonth()
     const [y,m]=end.split('-').map(Number)
     const prior=[3,2,1].map(n=>new Date(Date.UTC(y,m-1-n,1)).toISOString().slice(0,7))
     if(missing.some(r=>prior.includes(r.日期.slice(0,7)))||combined&&currency!=='CNY'&&prior[0]<'2026-01')
       return section('收支试算','',empty('前三个完整月的汇率不全，暂不测算。'),'fn-budget')
-    const months=prior.map(p=>report.filter(r=>r.日期.startsWith(p)))
+    const months=prior.map(p=>report.filter(r=>r.日期.startsWith(p)&&['income','expense'].includes(bucket(r))))
     if(months.some(list=>!list.length))return section('收支试算','',empty('上三个完整月的明细不足，暂不测算。'),'fn-budget')
-    const history=months.flat().filter(r=>bucket(r)!=='investment')
-    const oneTime=['学费','住房押金']
+    const history=months.flat()
     const variable=['餐饮','娱乐','服饰','美容','数字订阅']
     const avg=fn=>Math.round(sum(history.filter(fn))/3)
     const out=r=>r.类型==='支出'
-    const spent=avg(r=>out(r)&&!oneTime.includes(r.分类))-avg(r=>r.类型==='退款'&&!oneTime.includes(r.分类))
+    const spent=Math.round(flow(history).expense/3)
     const adjustable=avg(r=>out(r)&&variable.includes(r.分类))
     const dining=avg(r=>out(r)&&r.分类==='餐饮')
-    const earned=avg(r=>r.类型==='收入'&&r.分类==='工资')
-    const total=avg(r=>r.类型==='收入')
+    const earned=avg(r=>bucket(r)==='income'&&['工资','实习工资'].includes(r.分类))
+    const total=Math.round(flow(history).income/3)
     const sub=group(history.filter(r=>out(r)&&variable.includes(r.分类)),'分类')
     const bonus=avg(isBankReward)
     const pct=total?Math.round(earned/total*100):0
@@ -144,7 +126,7 @@
       tips.map(([k,v,...values])=>'<tr><td>'+esc(k)+'</td>'+values.map(n=>'<td>'+cash(n)+'</td>').join('')+'<td data-avg="'+v+'"></td></tr>').join('')+'</tbody></table></div></details>'
     return section('收支试算','<small>'+range+' · '+currency+'</small>',
       '<div class="fn-metrics"><div><small>月均普通收入</small><b>'+cash(total)+'</b></div><div><small>月均支出¹</small><b>'+cash(spent)+'</b></div><div><small>弹性消费月均</small><b>'+cash(adjustable)+'</b></div></div>'+
-      '<p>¹ 支出剔除学费和住房押金。工资占比 '+(total?pct+'%':'—')+'，银行奖励月均 '+cash(bonus)+'。</p>'+
+      '<p>¹ 支出已扣退款，资金往来单列。工资占比 '+(total?pct+'%':'—')+'，银行奖励月均 '+cash(bonus)+'。</p>'+
       '<div class="fn-sim"><label>预计每月固定收入 <input id="fn-earning" type="number" step="0.01" min="0" max="999999999" placeholder="填写预计收入" value="'+(earned?(earned/100).toFixed(2):'')+'"></label><label>弹性消费减少 <b id="fn-rate">10%</b><input type="range" aria-label="弹性消费减少比例" id="fn-limit" value="10" min="0" max="50" step="5"></label></div>'+
       '<div id="fn-impact" data-spent="'+spent+'" data-dining="'+dining+'" data-flex="'+adjustable+'"></div>'+
       '<small>弹性消费按餐饮、娱乐、服饰、美容和数字订阅估算。'+(sub.length?'最大项为'+esc(sub[0][0])+'，月均 '+cash(Math.round(sub[0][1]/3))+'。':'')+'调整仅用于试算。</small>'+detail,'fn-budget')
@@ -182,7 +164,7 @@
       (!edits?'<p class="loss">浏览器存储不可用，当前仅显示文件数据。</p>':'')+
       notes+'<div class="fn-layout">'+hero(current,seq)+ring(current)+'</div>'+metrics(current)+
       '<div class="fn-layout fn-bottom">'+chart(seq)+periodSpending(seq)+lists(current)+'</div>'+
-      (month?'':breakdown())+'<details class="fn-analysis fn-try"><summary>收支试算 · 近三个月</summary>'+budgeting()+'</details>'
+      '<details class="fn-analysis fn-try"><summary>收支试算 · 近三个月</summary>'+budgeting()+'</details>'
     bindRates(root)
     bindInsights(root)
     const choose=(selector,cb)=>{root.querySelector(selector).onchange=e=>{cb(e.target.value);overview()}}
@@ -199,7 +181,6 @@
       }
       simulate()
     }
-    for(const b of root.querySelectorAll('[data-month]'))b.onclick=()=>view({...filters,month:b.dataset.month})
     const picker=el('fn-period'),details=el('fn-period-costs')
     const periodFilters=i=>({...filters,month:month||pad(i+1),q:month?seq[i].part:''})
     let selected=-1
@@ -214,6 +195,7 @@
     }
     if(picker){
       picker.onchange=()=>read(+picker.value)
+      el('fn-monthly').onclick=()=>openMonth(seq[selected].part.slice(0,7))
       details.onclick=e=>{
         const button=e.target.closest('[data-cost]')
         if(button)view({...periodFilters(selected),flow:'expense',categoryGroup:button.dataset.cost})

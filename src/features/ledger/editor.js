@@ -4,6 +4,7 @@ function createLedgerUI(api) {
   const root = document.getElementById('ledger')
   const paths = {
     search:'M20 20l-4.6-4.6M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0',
+    heart:'M12 21 3.7 12.7a5.6 5.6 0 0 1 7.9-7.9l.4.4.4-.4a5.6 5.6 0 0 1 7.9 7.9Z',
     add:'M12 5v14M5 12h14',
     export:'M12 3v11m-5-5 5 5 5-5M4 15v3q0 2 2 2h12q2 0 2-2v-3',
     backup:'M3 8 12 4l9 4v8l-9 4-9-4zM3 8l9 4 9-4M12 12v8M8 6l9 4',
@@ -19,8 +20,12 @@ function createLedgerUI(api) {
   const icon = name => '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+(paths[name]||'')+'"/></svg>'
   const states=['','已入账','计划','待确认','忽略']
   const scopes={year:'年份',month:'月份',currency:'币种',type:'收支',categoryGroup:'大类',source:'来源'}
-  const flows={income:'普通收入',expense:'净支出',investment:'投资净收益'}
-  const summaries=[...Object.values(flows),'结余']
+  const flows={income:'普通收入',expense:'净支出',investment:'投资净收益',transfer:'资金往来'}
+  const summaries=[flows.income,flows.expense,flows.investment,'结余']
+  const incoming=new Set(['家庭支持','公积金提取','押金退回','报销'])
+  const outgoing=new Set(['住房押金','礼品卡充值'])
+  const suggested=['工资','奖金','兼职','奖学金','银行奖励','餐饮','住房','日用','交通','学费',
+                   '礼物','给对象',...incoming,...outgoing]
   const labels={已入账:'已入账',计划:'计划',待确认:'待确认',忽略:'忽略'}
   root.innerHTML=`
   <div class="ld-title">
@@ -36,7 +41,10 @@ function createLedgerUI(api) {
   <div class="ld-board">
     <div class="ld-toolbar">
       <div class="ld-tabs" role="group" aria-label="状态"></div>
-      <label class="ld-search">${icon('search')}<input type="search" id="ld-q" aria-label="搜索交易" placeholder="搜索商户、分类、金额或备注"></label>
+      <div class="ld-find">
+        <button class="ld-btn" id="ld-partner" aria-pressed="false">${icon('heart')}给对象</button>
+        <label class="ld-search">${icon('search')}<input type="search" id="ld-q" aria-label="搜索交易" placeholder="搜索商户、分类、金额或备注"></label>
+      </div>
     </div>
     <div class="ld-scopes">
       ${Object.entries(scopes).map(([key,label])=>'<select id="ld-'+key+'" aria-label="筛选'+label+'"></select>').join('')}
@@ -73,8 +81,13 @@ function createLedgerUI(api) {
   <dialog id="ld-editor" aria-labelledby="ld-edit-title">
     <form id="ld-form">
       <div class="ld-title"><h2 id="ld-edit-title"></h2><button type="button" id="ld-close" aria-label="关闭">${icon('x')}</button></div>
+      <div id="ld-shortcuts" role="group" aria-label="常用分类">
+        <button type="button" data-type="支出">给对象</button>
+        <button type="button" data-type="收入">家庭支持</button>
+        <button type="button" data-type="收入">公积金提取</button>
+      </div>
       <div class="ld-fields">
-        <label>收支类型<select name="类型"><option>支出</option><option>收入</option><option>退款</option></select></label>
+        <label>交易类型<select name="类型"><option value="支出">支出</option><option value="收入">收入</option><option>退款</option></select></label>
         <label>交易状态<select name="状态"><option>已入账</option><option>待确认</option><option>忽略</option></select></label>
         <label>金额<input type="text" name="金额" inputmode="decimal" placeholder="0.00" maxlength="15"></label>
         <label>币种<input type="text" name="币种" list="ld-iso" autocapitalize="characters" maxlength="3" placeholder="CNY / USD"></label>
@@ -122,7 +135,13 @@ function createLedgerUI(api) {
   const yearLabel=y=>y==='2017'?'2018 年以前':y+' 年'
   const dateOf=r=>r.日期||''
   const changed=r=>r.原分类&&r.原分类!==r.分类
-  const mapped={year:r=>api.yearOf(r),month:r=>adjustment(r)?'':dateOf(r).slice(5,7),currency:r=>r.币种,type:r=>r.类型,categoryGroup:r=>api.categoryGroup(r),source:r=>r.来源}
+  // The stored direction is unchanged. Transfers have their own labels in filters, rows and exports.
+  function displayType(r){
+    const flow=api.bucket(r)
+    if(flow==='transfer')return r.类型==='支出'?'转出':'转入'
+    return flow==='expense'&&r.类型==='收入'?'退款':r.类型
+  }
+  const mapped={year:r=>api.yearOf(r),month:r=>adjustment(r)?'':dateOf(r).slice(5,7),currency:r=>r.币种,type:displayType,categoryGroup:r=>api.categoryGroup(r),source:r=>r.来源}
   const categoriesByGroup=new Map()
   // Keep this select mounted while searching or updating unrelated chips.
   function syncCategories(){
@@ -168,7 +187,8 @@ function createLedgerUI(api) {
     }
     get('type').value=filters.type||filters.flow||''
     syncCategories()
-    get('cats').replaceChildren(...uniq(rows.map(r=>r.分类)).filter(v=>v!=='历史补充').map(v=>new Option(v,v)))
+    const categories=rows.map(r=>r.分类).filter(v=>v!=='历史补充'&&!api.transferLabels.includes(v))
+    get('cats').replaceChildren(...uniq([...suggested,...categories]).map(v=>new Option(v,v)))
     get('iso').replaceChildren(...uniq([...options.currency,'HKD','JPY','EUR','GBP','CAD','AUD','KRW','SGD']).map(v=>new Option(v,v)))
     get('zones').replaceChildren(...Object.entries(zones).map(([name,description])=>new Option(description,name)))
   }
@@ -180,12 +200,18 @@ function createLedgerUI(api) {
     root.querySelector('.ld-tabs').append(button)
   }
   const base=()=>filters.base||'CNY'
-  const newTotals=()=>[0,0,0,0]
+  const newTotals=()=>({values:[0,0,0,0],incoming:0,outgoing:0,count:0})
   function accumulate(t,bucket,signed){
-    if(bucket==='income')t[0]+=signed
-    if(bucket==='expense')t[1]-=signed
-    if(bucket==='investment')t[2]+=signed
-    t[3]+=signed
+    if(bucket==='transfer'){
+      if(signed>=0)t.incoming+=signed
+      else t.outgoing-=signed
+      t.count++
+      return
+    }
+    if(bucket==='income')t.values[0]+=signed
+    if(bucket==='expense')t.values[1]-=signed
+    if(bucket==='investment')t.values[2]+=signed
+    t.values[3]+=signed
   }
   function updateTotals() {
     const totals=new Map(), wrap=get('summary')
@@ -221,11 +247,20 @@ function createLedgerUI(api) {
       const projected=t===equivalent
       if(projected)group.classList.add('ld-combined')
       group.append(node('strong','code',projected?'折合 '+currency:currency))
-      t.forEach((value,i)=>{
+      t.values.forEach((value,i)=>{
         const item=node('div','metric')
         item.append(node('span','caption',summaries[i]),node('b',value<0&&i!==1?'negative':i===0||i===2&&value>0?'in':'',format(value,currency)))
         group.append(item)
       })
+      if(t.count){
+        const note=node('p','transfers')
+        const net=t.incoming-t.outgoing
+        note.append(node('span','','资金往来 · '+number(t.count)+' 笔'),
+          node('span','','转入 '+format(t.incoming,currency)),node('span','','转出 '+format(t.outgoing,currency)),
+          node('b','','净额 '+(net>0?'+':'')+format(net,currency)),
+          node('span','','不计入收支和结余'))
+        group.append(note)
+      }
       if(native&&!projected)native.append(group)
       else wrap.append(group)
     }
@@ -256,8 +291,16 @@ function createLedgerUI(api) {
       button.onclick=()=>{clear();apply();get('type').focus({preventScroll:true})}
       box.append(button)
     }
+    if(filters.partner){
+      const browse=node('button','audit-link','从普通礼物中标记 ↗')
+      browse.onclick=()=>{
+        const {year,month,currency,base}=filters
+        show({year,month,currency,base,flow:'expense',categoryGroup:'礼物',category:'礼物'})
+      }
+      box.append(browse)
+    }
     if(filters.category&&!filters.categoryGroup)chip('细分类 · '+filters.category,()=>{delete filters.category})
-    if(filters.ids)chip((filters.evidence?'建议依据':'奖励关联')+' · '+filters.ids.size+' 笔',()=>{delete filters.ids})
+    if(filters.ids)chip((filters.comparison||(filters.evidence?'建议依据':'奖励关联'))+' · '+filters.ids.size+' 笔',()=>{delete filters.ids})
     if(filters.flow&&filters.type)chip(flows[filters.flow],()=>{delete filters.flow})
     if(filters.mode==='priced')chip('可计入 '+base()+' 合计',()=>{delete filters.mode})
     if(filters.missing)chip('缺少 '+filters.missing+' 汇率',()=>{
@@ -276,6 +319,7 @@ function createLedgerUI(api) {
     const counts=new Map()
     matched=rows.filter(r=>{
       if(filters.ids&&!filters.ids.has(r.id))return false
+      if(filters.partner&&(r.分类!=='给对象'||api.bucket(r)!=='expense'))return false
       if(filters.category&&r.分类!==filters.category)return false
       if(filters.changed&&!changed(r)) return false
       if(active.some(k=>mapped[k](r)!==filters[k])) return false
@@ -283,7 +327,7 @@ function createLedgerUI(api) {
       if(filters.mode==='priced'&&(base()!=='CNY'&&api.yearOf(r)<'2026'||!api.fx.quote(r,base())))return false
       if(filters.missing&&(dateOf(r)<filters.from||filters.yearPrefix&&!dateOf(r).startsWith(filters.yearPrefix)||api.fx.quote(r,filters.missing)))return false
       if(terms.length) {
-        const text=[r.日期,r.商户,r.备注,mapped.categoryGroup(r),r.分类,r.原分类,r.金额,r.币种,r.渠道,r.类型,r.来源,r.时区,r.项目,r.定位].join(' ').toLowerCase()
+        const text=[r.日期,r.商户,r.备注,mapped.categoryGroup(r),r.分类,r.原分类,r.金额,r.币种,r.渠道,displayType(r),r.来源,r.时区,r.项目,r.定位].join(' ').toLowerCase()
         if(!terms.every(t=>text.includes(t))) return false
       }
       for(const key of ['',r.状态]) counts.set(key,(counts.get(key)||0)+1)
@@ -294,7 +338,8 @@ function createLedgerUI(api) {
       b.setAttribute('aria-pressed',String(b.dataset.status===(filters.status||'')))
     }
     get('changed').setAttribute('aria-pressed',String(Boolean(filters.changed)))
-    get('reset').disabled=!filters.category&&!filters.ids&&!filters.missing&&!filters.flow&&!filters.mode&&!filters.changed&&!active.length&&!terms.length&&!filters.status
+    get('partner').setAttribute('aria-pressed',String(Boolean(filters.partner)))
+    get('reset').disabled=!filters.partner&&!filters.category&&!filters.ids&&!filters.missing&&!filters.flow&&!filters.mode&&!filters.changed&&!active.length&&!terms.length&&!filters.status
     const byDate=(a,b)=>dateOf(b).localeCompare(dateOf(a))
     if(sort==='new'||sort==='old')matched.sort(sort==='new'?byDate:(a,b)=>byDate(b,a))
     else{
@@ -333,7 +378,7 @@ function createLedgerUI(api) {
       const b=node('button','columns')
       b.classList.add('ld-row')
       b.dataset.status=r.状态
-      b.dataset.kind=r.类型
+      b.dataset.kind=displayType(r)
       const extra=adjustment(r)
       b.classList.toggle('ld-adjustment',extra)
       b.setAttribute('aria-haspopup','dialog')
@@ -348,7 +393,7 @@ function createLedgerUI(api) {
       const amount=node('span','amount')
       const price=r.金额&&r.币种 ? format(api.cents(r),r.币种):'—'
       const estimate=r.奖励说明?.includes('估算')?'估算':''
-      amount.append(node('b','',price==='—'?price:(api.signed(r)<0?'−':'+')+price),node('small','', [r.币种,extra?'只读':r.类型,estimate].filter(Boolean).join(' · ')))
+      amount.append(node('b','',price==='—'?price:(api.signed(r)<0?'−':'+')+price),node('small','', [r.币种,extra?'只读':b.dataset.kind,estimate].filter(Boolean).join(' · ')))
       if(r.币种&&r.金额&&r.币种!==base()&&r.状态==='已入账'){
         const q=api.fx.quote(r,base())
         amount.append(node('small','quote',q?'≈ '+format(q.value,base()):'待折算'))
@@ -371,7 +416,8 @@ function createLedgerUI(api) {
       b.append(date,merchant,category,channel,node('span','state',labels[r.状态]),amount,next)
       list.append(b)
     }
-    if (!matched.length) list.append(node('p','empty','没有匹配的记录，调整关键词或清空筛选后重试。'))
+    if (!matched.length) list.append(node('p','empty',filters.partner?
+      '当前范围内没有标记为「给对象」的记录。普通礼物不会自动计入。':'没有匹配的记录，调整关键词或清空筛选后重试。'))
     const pager=get('pagination')
     pager.replaceChildren()
     function jump(n,path='') {
@@ -405,7 +451,7 @@ function createLedgerUI(api) {
     const text=[[...cols,'统计口径','折算币种','折算金额','每单位原币汇率','汇率日期','汇率来源','获取时间（UTC）'],...matched.map(r=>{
       const q=r.状态==='已入账'?api.fx.quote(r,base()):null
       const zone=adjustment(r)?'':r.时区||api.zone()
-      return [...cols.map(k=>k==='时区'?zone:k==='大类'?mapped.categoryGroup(r):r[k]),flows[api.bucket(r)],base(),q?(q.value/100).toFixed(2):'',q?.rate,q?.date,q?.source||(r.状态==='已入账'?'待折算':''),q?.time?new Date(q.time).toISOString():'']
+      return [...cols.map(k=>k==='时区'?zone:k==='大类'?mapped.categoryGroup(r):k==='类型'?displayType(r):r[k]),flows[api.bucket(r)],base(),q?(q.value/100).toFixed(2):'',q?.rate,q?.date,q?.source||(r.状态==='已入账'?'待折算':''),q?.time?new Date(q.time).toISOString():'']
     })].map(values=>values.map(quote).join(',')).join('\r\n')
     const url=URL.createObjectURL(new Blob(['\uFEFF',text],{type:'text/csv;charset=utf-8;'}))
     const a=node('a')
@@ -413,9 +459,27 @@ function createLedgerUI(api) {
     root.append(a); a.click(); a.remove()
     setTimeout(()=>URL.revokeObjectURL(url),30000)
   }
+  const shortcuts=get('shortcuts')
+  for(const button of shortcuts.children)button.onclick=()=>{
+    const restore=button.getAttribute('aria-pressed')==='true'
+    const partner=button.textContent==='给对象'
+    field('分类').value=restore?(partner&&editing.分类==='给对象'?'礼物':editing.分类):button.textContent
+    field('类型').value=restore?editing.类型:partner&&field('类型').value==='退款'?'退款':button.dataset.type
+    field('分类').setCustomValidity('')
+    hint()
+    field('金额').focus()
+  }
   function hint(){
     const booked=field('状态').value==='已入账'
     const date=field('日期').value
+    const type=field('类型'),category=field('分类').value.trim()
+    const flow=api.bucket({类型:type.value,分类:category})
+    const transfer=flow==='transfer'
+    type.options[0].textContent=transfer?'转出':'支出'
+    type.options[1].textContent=transfer?'转入':flow==='expense'&&type.value==='收入'?'退款到账':'收入'
+    for(const button of shortcuts.children)
+      button.setAttribute('aria-pressed',String(category===button.textContent&&
+        (type.value===button.dataset.type||category==='给对象'&&type.value==='退款')))
     const auto=booked&&editing.到期入账==='是'&&field('类型').value==='收入'
     let localDay=api.today()
     try{localDay=api.today(field('时区').value.trim()||api.zone())}catch{}
@@ -433,14 +497,18 @@ function createLedgerUI(api) {
         '暂缺报价，原币照常保存，待取得汇率后计入折算报表。'
     }
     get('hint').textContent= !booked?'此记录暂不计入收支，之后可重新编辑。':
-      date>localDay?(auto?'此笔收入先列入计划，到期自动入账。':'未来交易先列入计划，到期转待确认，确认后计入。'):
+      date>localDay?(auto?'此笔交易先列入计划，到期自动入账。':'未来交易先列入计划，到期转待确认，确认后计入。'):
+      transfer?'这笔资金往来只记录转入或转出，不计入收支和结余。':
+      flow==='expense'&&type.value!=='支出'?'退款会抵扣原币种的支出。':
       date&&date<'2026-01-01'?'修改会更新历史收支与年度合计。已有历史补充项保持不变。':
-      field('类型').value==='退款'?'退款会抵扣原币种的支出。':'保留原币金额，按交易日汇率汇总。'
+      '保留原币金额，按交易日汇率汇总。'
     for(const k of ['金额','日期','币种','分类'])field(k).required=booked
   }
   function edit(row){
-    const kind=['支出','收入','退款'].includes(filters.type)?filters.type:filters.flow==='income'?'收入':'支出'
-    editing=row||{id:'',来源:'手动',定位:'',日期:api.today(),状态:'已入账',币种:filters.currency||'CNY',类型:kind,分类:filters.category==='历史补充'?'':filters.category||''}
+    const kind=['支出','收入','退款'].includes(filters.type)?filters.type:
+      filters.type==='转入'||filters.flow==='income'||incoming.has(filters.category)?'收入':'支出'
+    const category=filters.partner?'给对象':filters.category==='历史补充'?'':filters.category||''
+    editing=row||{id:'',来源:'手动',定位:'',日期:api.today(),状态:'已入账',币种:filters.currency||'CNY',类型:filters.partner&&kind!=='退款'?'支出':kind,分类:category}
     field('时区').placeholder='跟随账本 · '+api.zone()
     for(const el of form.elements) if(el.name){
       el.setCustomValidity('')
@@ -477,6 +545,11 @@ function createLedgerUI(api) {
   }
   form.oninput=e=>{
     if(e.target.name)e.target.setCustomValidity('')
+    if(e.target.name==='分类'){
+      const label=e.target.value.trim()
+      if(incoming.has(label))field('类型').value='收入'
+      if(outgoing.has(label))field('类型').value='支出'
+    }
     if(['币种','日期'].includes(e.target.name)){
       field('汇率').value=''
       field('汇率').setCustomValidity('')
@@ -524,9 +597,18 @@ function createLedgerUI(api) {
   get('export').onclick=exportCSV
   get('reset').onclick=()=>show()
   get('changed').onclick=()=>{filters.changed=!filters.changed;apply()}
+  get('partner').onclick=()=>{
+    if(!filters.partner&&filters.categoryGroup==='礼物'&&filters.category==='礼物'){
+      delete filters.category
+      syncCategories()
+    }
+    filters.partner=!filters.partner
+    apply()
+  }
   get('restore').onclick=()=>{
     field('分类').value=editing.原分类
     field('分类').setCustomValidity('')
+    hint()
     field('分类').focus()
   }
   get('category').onchange=e=>{

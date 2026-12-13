@@ -4,6 +4,12 @@ from decimal import Decimal
 import re
 
 INVESTMENTS = ['理财', '投资收益', '投资亏损', '银行收益']
+# Keep cash direction in the source ledger. These labels only affect reporting.
+TRANSFERS = ('家庭支持', '父母生活费', '公积金', '公积金提现', '公积金提取', '住房公积金提取',
+             '押金', '住房押金', '押金退回', '退押金', '保证金', '保证金退回', '借出款', '借款收回',
+             '代垫款', '代垫收回', '待报销', '报销', '报销到账', '账户转账', '内部转账',
+             '预付充值', '礼品卡充值')
+REFUND_RECEIPTS = ('退款回款', '购物退款')
 KEYS = ('收入年度', '支出年度', '投资年度')
 ZERO = Decimal(0)
 
@@ -52,10 +58,24 @@ def contribution(row):
     raise ValueError('无法识别流水方向')
 
 
-def summarize(group):
+def reporting_kind(row):
+    if row['分类'] in TRANSFERS:
+        return '资金往来'
+    if row['类型'] == '收入' and row['分类'] in REFUND_RECEIPTS:
+        return '退款'
+    return row['类型']
+
+
+def summarize(group, *, original=False):
     totals = dict.fromkeys(KEYS, ZERO)
     investments = defaultdict(Decimal)
     for row in group:
+        if not original:
+            kind = reporting_kind(row)
+            if kind == '资金往来':
+                continue
+            if kind != row['类型']:
+                row = dict(row, 类型=kind)
         key, value = contribution(row)
         totals[key] += value
         if key == '投资年度':
@@ -86,14 +106,16 @@ def reconcile(source, references):
     adjustments, audit = [], []
     for year, ref in sorted(refs.items()):
         group = by_year[year]
-        base, _ = summarize(group)
+        # Always compare like with like. Excluding a transfer from just the
+        # imported side would silently add it back as a historical adjustment.
+        base, _ = summarize(group, original=True)
         # 未提供的字段沿用实际明细，不为未知值补零或强制冲销。
         goal = {k: amount(ref[k]) if ref.get(k) is not None else base[k] for k in KEYS}
         if '投资' in ref:
             goal['投资年度'] = sum(map(amount, ref['投资'].values()), ZERO)
         diff = {k: goal[k] - base[k] for k in KEYS}
         items = [supplement(year, ref['年度'], k, diff[k], base[k], goal[k]) for k in KEYS if diff[k]]
-        if summarize(group + items)[0] != goal:
+        if summarize(group + items, original=True)[0] != goal:
             raise ValueError(f'{year} 年补充项未能对齐年报')
         adjustments.extend(items)
         audit.append(dict(年度=ref['年度'], 年份=year, 笔数=len(group), 提示='',

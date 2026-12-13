@@ -27,6 +27,12 @@ def classify(r):
     if note in OVERRIDES.get(old,{}):
         return OVERRIDES[old][note]
     if r['类型'] == '收入':
+        if re.fullmatch('押金|退押金|押金退回|退还押金', note):
+            return '押金退回'
+        if re.fullmatch('父母生活费|父母给的生活费|家庭支持', note):
+            return '家庭支持'
+        if old == '公积金' or re.fullmatch('公积金|(?:提取|提现)公积金|公积金(?:提取|提现)', note):
+            return '公积金提取'
         for pattern, label in [
             ('报销', '报销'), ('公积金', '公积金'), ('失业金', '失业金'),
             ('补贴|^房补$|^餐补$', '补贴'), ('红包', '红包'),

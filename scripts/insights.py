@@ -13,15 +13,15 @@ import sys
 from folio.config import DATA, ZONE
 from folio import exchange_rates
 from folio.ledger import ledger_rows, consolidated, INVESTMENTS
+from folio.reconciliation import reporting_kind
 
 FILE = DATA / '日常记账' / '建议.json'
 START = '2026-01-01'
 # Free-form labels can include identifying details. Never expose their raw text.
-CATEGORIES = set(('餐饮 住房 住房押金 酒店 交通 旅行 机票 车 保险 医疗 通信 美容 娱乐 礼物 '
+CATEGORIES = set(('餐饮 住房 住房押金 酒店 交通 旅行 机票 车 保险 医疗 通信 美容 娱乐 礼物 给对象 '
                   '礼品卡 预付充值 数码 居家 学习 学费 证件签证 服饰 快递 宠物 办公 虚拟 数字订阅 '
                   '工资 奖学金 红包 公积金 补贴 失业金 报销 退款回款 退税 赔偿理赔 银行奖励 '
                   '返现奖励 其他收入 理财 银行收益 投资收益 投资亏损 其它 其他').split())
-SPECIAL = {'学费', '住房押金'}
 KINDS = {'支出', '收入', '退款'}
 MAX_LARGE_GROUPS = 12
 MAX_RECURRING = 8
@@ -32,7 +32,7 @@ def amount(value):
 
 
 def totals(records):
-    received = spent = refunded = special = invested = Decimal(0)
+    received = spent = refunded = invested = Decimal(0)
     for _, kind, category, value in records:
         if category in INVESTMENTS and kind != '退款':
             invested += value if kind == '收入' else -value
@@ -42,11 +42,8 @@ def totals(records):
             spent += value
         elif kind == '退款':
             refunded += value
-        if category in SPECIAL and kind != '收入':
-            special += value if kind == '支出' else -value
     return dict(笔数=len(records), 普通收入=amount(received), 投资净收益=amount(invested), 净支出=amount(spent-refunded),
-                结余=amount(received-spent+refunded+invested), 学费和押金净额=amount(special),
-                剔除两项后净支出=amount(spent-refunded-special))
+                结余=amount(received-spent+refunded+invested))
 
 
 def groups(records, limit=None):
@@ -116,9 +113,9 @@ def recurring_candidates(records, months):
 def report(now):
     day = now.date().isoformat()
     rows = (r for r in ledger_rows() if r['状态']=='已入账'
-            and valid_day(r['日期']) and START <= r['日期'] <= day)
+            and valid_day(r['日期']) and START <= r['日期'] <= day and reporting_kind(r) != '资金往来')
     converted, pending = consolidated(rows, exchange_rates.load(), day)
-    records = sorted((r['日期'], r['类型'], r['分类'] if r['分类'] in CATEGORIES else '未列分类',
+    records = sorted((r['日期'], reporting_kind(r), r['分类'] if r['分类'] in CATEGORIES else '未列分类',
                       Decimal(r['金额'])) for r in converted if r['类型'] in KINDS)
     # Revisit advice on ledger, FX valuation or month changes, not on note edits.
     signature = json.dumps([str(ZONE), day[:7], records, len(pending)], default=str)
@@ -152,12 +149,12 @@ def brief(meta, rows):
     year = [r for r in rows if r[0].startswith(day[:4])]
     change = {}
     if all(full.values()):
-        for key in ('普通收入','投资净收益','净支出','剔除两项后净支出','结余'):
+        for key in ('普通收入','投资净收益','净支出','结余'):
             prior = sum(Decimal(full[m][key]) for m in months[:3])/3
             latest = sum(Decimal(full[m][key]) for m in months[3:])/3
             change[key] = dict(前三月均=amount(prior), 近三月均=amount(latest), 月均变化=amount(latest-prior))
     return dict(**meta, needsUpdate=bool(rows) and previous.get('fingerprint') != meta['fingerprint'],
-                口径='仅文件账本，按交易日折人民币，普通收入含银行奖励，投资净收益单列。分类数组依次为总额、笔数、最大一笔。空月未知，不保证流水齐全。缺价未计入，未列分类不可筛选。同期从每月初至本日对应日期，最晚到当月末。剩余天数不含今天。',
+                口径='仅文件账本，按交易日折人民币，普通收入含银行奖励，投资净收益单列。资金往来不计收支，退款冲减支出。分类数组依次为总额、笔数、最大一笔。空月未知，不保证流水齐全。缺价未计入，未列分类不可筛选。同期从每月初至本日对应日期，最晚到当月末。剩余天数不含今天。',
                 本年累计=totals(year), 年内分类=groups(year), 本月至今=totals(by_month[month]),
                 本月分类=groups(by_month[month]), 最近六个已结束自然月=full,
                 上月分类=groups(by_month[months[-1]],8), 近三月分类=groups(recent,10),
