@@ -91,6 +91,24 @@ const finance = (() => {
       report.push({...row,金额:(q.value/100).toFixed(2),币种:currency})
     }
   }
+  // Use the same reporting rules as monthly statistics, regardless of the last report's currency.
+  function snapshot(){
+    const day=today(),period=day.slice(0,7)
+    const daily=Array(+day.slice(-2)).fill(0),priced=[]
+    let unpriced=0
+    for(const row of active){
+      if(!row.日期.startsWith(period+'-')||row.日期>day||!iso(row.日期))continue
+      const quote=row.币种==='CNY'?{value:cents(row)}:fx.quote(row,'CNY')
+      if(!quote){unpriced++;continue}
+      const converted={...row,金额:(quote.value/100).toFixed(2),币种:'CNY'}
+      priced.push(converted)
+      if(bucket(converted)!=='transfer')daily[+row.日期.slice(-2)-1]+=signed(converted)
+    }
+    const progress=[0]
+    for(const n of daily)progress.push(progress.at(-1)+n)
+    return {period,...flow(priced),progress,unpriced,count:priced.length,
+      pending:rows.filter(row=>row.状态==='待确认').length}
+  }
   function switchUnit(value){
     combined=value.startsWith('ALL-')
     currency=value.replace('ALL-','')
@@ -101,6 +119,7 @@ const finance = (() => {
     if(changed){
       const prev=report
       merge()
+      if(page==='#today')portal.refreshFinance()
       if(page==='#assets')devices.refresh()
       if(page==='#ledger')ledger.reprice()
       else if(page==='#rewards')rewardView()
@@ -298,5 +317,5 @@ const finance = (() => {
   window.addEventListener('online',()=>fx.sync(true))
   setInterval(updateQuotes,60000)
   queueMicrotask(updateQuotes)
-  return {view,show,refresh,yearView,settle,validateImport:items=>currentEdits(items),previewDevices:items=>devices.preview(items),equipment:devices.peek}
+  return {view,show,refresh,snapshot,fmt,yearView,settle,validateImport:items=>currentEdits(items),previewDevices:items=>devices.preview(items),equipment:devices.peek}
 })()

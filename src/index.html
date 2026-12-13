@@ -29,6 +29,7 @@
 /* @include features/portal/transfer.css */
 /* @include features/health/health.css */
 /* @include features/portal/shell.css */
+/* @include features/portal/today.css */
 </style>
 <main>
 <header id="appnav">
@@ -39,6 +40,9 @@
 <div id="mode" role="group" aria-label="外观"><button data-mode="auto" title="跟随系统">自动</button><button data-mode="light" title="浅色">浅色</button><button data-mode="dark" title="深色">深色</button></div></div>
 </header>
 <div class="pages subpages" role="navigation" aria-label="财务导航" id="money-nav" hidden><a href="#home" data-title="财务总览"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11V4h7v7zm11-3V4h7v4zM3 20v-5h7v5zm11 0v-8h7v8z"/></svg><span>财务总览</span></a><a href="#ledger" data-title="明细"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-3.5-2-3.5 2-3.5-2L5 21zM9 8h6M9 12h4"/></svg><span>明细</span></a><a href="#investments" data-title="统计"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10m6 10V4m6 16v-6m5 6H2"/></svg><span>统计</span></a><a href="#cards" data-title="卡包"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 10h18M7 15h3"/></svg><span>卡包</span></a><a href="#plan" data-title="开卡计划"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v17l-7-4-7 4zM12 7v6m-3-3h6"/></svg><span>开卡计划</span></a><a href="#points" data-title="积分"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12 12 3l9 9-9 9zM8 12h8m-4-4v8"/></svg><span>积分</span></a><a href="#rewards" data-title="奖励"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16v11H4zM3 7h18v4H3zM12 21V7C7-3 1 7 9 7h6c8 0 2-10-3 0"/></svg><span>奖励</span></a></div>
+<template id="fl-scene">
+<!-- @include features/portal/landscape.html -->
+</template>
 <div id="today" hidden></div>
 <div id="health" hidden></div>
 <div id="home" hidden></div>

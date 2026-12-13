@@ -1,5 +1,264 @@
 const portal=(()=>{
   const root=document.getElementById('today')
-  root.innerHTML='<h1>今日</h1>'
-  return {show(){},hide(){}}
+  const local=location.protocol==='http:'&&location.hostname==='127.0.0.1'
+  const esc=v=>String(v??'').replace(/[<>"'&]/g,s=>'&#'+s.charCodeAt(0)+';')
+  const find=id=>document.getElementById('fl-'+id)
+  const svg=(path,cls='')=>`<svg class="fl-i ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`
+  const next=svg('m9 6 6 6-6 6'),arrow=svg('M4 12h15m-6-6 6 6-6 6')
+  const icon=name=>document.querySelector(`.pages a[href="#${name}"] svg`).outerHTML
+  const dateLabel=day=>`${+day.slice(5,7)} 月 ${+day.slice(-2)} 日`
+  const time=t=>new Intl.DateTimeFormat('zh-CN',{timeZone:config.book,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(t))
+  const area={life:'生活',finance:'财务',health:'健康'}
+  const actionIcons={
+    payments:'M2 6h20v13H2zM2 10h20M6 15h4',
+    fees:'M6 3h12v18l-3-2-3 2-3-2-3 2ZM9 8h6M9 12h4',
+    pending:'M4 20h16V4H4ZM8 9h8m-8 5h4',
+    meals:'M4 3v6q0 3 4 3t4-3V3M8 3v18M20 3q-5 2-5 10h5m0-10v18',
+    points:'m2 10 5-6h10l5 6-10 11ZM2 10h20M12 4l-4 6 4 11 4-11Z',
+    warranty:'M12 2 4 5v6q0 7 8 11 8-4 8-11V5ZM9 12l2 2 4-5'
+  }
+  let visible=false,health,ledger,editions,position=0,request=0,lastDay='',lastRead=0
+  root.innerHTML=`
+    <div class="fl-head">
+      <div><h1 id="fl-hello"></h1><span id="fl-date"></span></div>
+      <div class="fl-actions">
+        <button id="fl-meal">${svg(actionIcons.meals)}记一餐</button>
+        <button id="fl-add">${svg('M5 12h14M12 5v14')}记一笔</button>
+      </div>
+    </div>
+    <div class="fl-top">
+      <div class="fl-brief">
+        <div class="fl-brow">${icon('today')}AI 每日简报<span id="fl-stamp"></span></div>
+        <div id="fl-story" aria-live="polite"></div>
+        <div class="fl-tools">
+          <button id="fl-archive">${svg('M3 12a9 9 0 1 0 3-6L3 9m0-6v6h6m3-2v5l3 2')}近七日</button>
+          <button id="fl-read" hidden></button>
+          <div id="fl-pager"><button aria-label="上一条">${svg('m15 6-6 6 6 6')}</button><span></span><button aria-label="下一条">${next}</button></div>
+        </div>
+      </div>
+      <div class="fl-panel fl-tasks">
+        <div class="fl-row"><h2>待核对</h2><a href="#checks">查看提醒 ${next}</a></div>
+        <div id="fl-list"></div>
+      </div>
+    </div>
+    <div class="fl-row fl-label"><h2>我的近况</h2><button id="fl-refresh" title="重新读取本机数据">${svg('M20 11a8 8 0 1 0-1 5M20 4v7h-7')}刷新</button></div>
+    <div class="fl-grid">
+      <button class="fl-panel fl-tile" id="fl-finance"></button>
+      <button class="fl-panel fl-tile" id="fl-journal"></button>
+      <button class="fl-panel fl-tile" id="fl-gear"></button>
+    </div>
+    <div class="fl-meta"><span id="fl-status"></span><button id="fl-transfer">迁移旧版浏览器记录 ${next}</button></div>
+    <dialog id="fl-history" aria-label="近七日简报"><div class="fl-row"><h2>近七日简报</h2><button aria-label="关闭">${svg('m6 6 12 12M18 6 6 18')}</button></div><div id="fl-issues"></div></dialog>`
+  root.querySelector('.fl-brief').prepend(find('scene').content.cloneNode(true))
+  find('add').onclick=()=>finance.view({},true)
+  find('meal').onclick=()=>healthView.newMeal()
+  find('transfer').onclick=()=>portalTransfer.open()
+  find('finance').onclick=()=>finance.view({year:ledger.period.slice(0,4),month:ledger.period.slice(-2),status:'已入账',base:'CNY',mode:'priced'})
+  find('journal').onclick=()=>location.hash='health'
+  find('gear').onclick=()=>location.hash='assets'
+  find('refresh').onclick=()=>{finance.refresh();show()}
+  function welcome(){
+    const day=today(),hour=+time(Date.now()).slice(0,2)
+    find('hello').textContent=hour<5?'夜深了':hour<11?'早上好':hour<14?'中午好':hour<18?'下午好':'晚上好'
+    find('date').textContent=`${dateLabel(day)}，星期${'日一二三四五六'[new Date(day).getUTCDay()]} · ${zoneName(config.book)}时间`
+  }
+  const current=()=>editions?.find(e=>e.date===today())
+  const readKey=()=>`folio-brief:${current().date}:${current().generatedAt}`
+  function readMask(){
+    try{return Number(bookStore.getItem(readKey()))||0}catch{return 0}
+  }
+  function updateRead(){
+    const button=find('read')
+    button.hidden=!current()?.items[position]
+    if(button.hidden)return
+    const read=!!(readMask()&(1<<position))
+    button.setAttribute('aria-pressed',read)
+    button.innerHTML=svg('m4 12 5 5L20 6')+(read?'已读':'标为已读')
+  }
+  find('read').onclick=()=>{
+    try{bookStore.setItem(readKey(),String(readMask()^(1<<position)));updateRead()}
+    catch{find('read').textContent='无法保存'}
+  }
+  const link=item=>item.href?`<a href="${esc(item.href)}">${esc(item.action)}${arrow}</a>`:''
+  function brief(){
+    const edition=current(),items=edition?.items||[]
+    if(position>=items.length)position=0
+    const item=items[position],pager=find('pager')
+    pager.hidden=items.length<2
+    pager.querySelector('span').textContent=`${position+1} / ${items.length}`
+    find('archive').hidden=!local
+    find('stamp').textContent=edition?`${time(edition.generatedAt)} 更新`:''
+    updateRead()
+    let title,body,cta=''
+    if(item){
+      title=item.title
+      body=item.body
+      cta=`${link(item)}<span>${area[item.area]} · ${esc(item.source)}</span>`
+    }else if(!local){
+      title='在 Folio 中查看每日简报'
+      body='双击「启动 Folio.command」就能打开本机助手。这里仍可管理财务、设备和提醒。'
+      cta=`<a href="http://127.0.0.1:${config.demo?4821:4820}/">打开本机助手 ${arrow}</a>`
+    }else if(edition){
+      title='今天没有需要特别关注的变化'
+      body='已检查的来源中没有重要新事项。日常核对仍可在提醒里处理。'
+    }else if(editions===undefined){
+      title='正在读取今天的简报'
+    }else if(editions===null){
+      title='暂时无法读取简报'
+      body='请检查本机服务，再点击下方刷新。'
+    }else{
+      title='今天的简报还未生成'
+      body=editions.length?'可以先回看最近七日的简报，或处理待核对事项。':'简报生成后，会在这里显示今天最值得关注的变化。'
+    }
+    find('story').innerHTML=`<h2>${esc(title)}</h2><p>${esc(body)}</p><div>${cta}</div>`
+  }
+  function turn(direction){
+    const n=current()?.items.length
+    if(!n)return
+    position=(position+n+direction)%n
+    brief()
+    motion(find('story'),[{opacity:.35,transform:`translateX(${direction*8}px)`},{opacity:1,transform:'none'}],220)
+  }
+  find('pager').firstElementChild.onclick=()=>turn(-1)
+  find('pager').lastElementChild.onclick=()=>turn(1)
+  const history=find('history')
+  find('archive').onclick=()=>{
+    find('issues').innerHTML=editions?.map(e=>`<h3>${dateLabel(e.date)} · ${time(e.generatedAt)}</h3>`+
+      (e.items.map(item=>`<div><small>${area[item.area]} · ${esc(item.source)}</small><b>${esc(item.title)}</b><p>${esc(item.body)}</p>${link(item)}</div>`).join('')||'<p>当日没有重要新事项。</p>')).join('')||
+      `<p>${editions?'近七日还没有简报。':'简报暂时无法读取。'}</p>`
+    history.showModal()
+    history.scrollTop=0
+  }
+  history.querySelector('button').onclick=()=>history.close()
+  history.onclick=e=>{if(e.target===history||e.target.closest('a'))history.close()}
+
+  function todo(){
+    const counts={payments:0,fees:0}
+    for(const task of tasks){
+      const date=today(task[8])
+      if(+date.slice(-2)>=6&&!taskState(task,date.slice(0,7)).done)counts[task[0]==='还款'?'payments':'fees']++
+    }
+    const work=[
+      ['meals','饮食同步冲突',health?.conflicts,'health/meals'],
+      ['payments','信用账户还款',counts.payments,'checks'],
+      ['fees','账户费用',counts.fees,'checks'],
+      ['pending','待确认明细',ledger.pending,'ledger'],
+      ['meals','待确认餐食',health?.unconfirmed,'health/meals'],
+      ['points','积分到期提醒',+document.getElementById('badge').dataset.points,'points'],
+      ['warranty','设备保修提醒',+document.getElementById('equipmentChecks')?.dataset.count,'assets']
+    ].filter(row=>row[2]>0)
+    const box=find('list')
+    box.replaceChildren()
+    for(const [kind,title,n,target] of work){
+      const btn=document.createElement('button')
+      btn.innerHTML=`<span class="fl-chip fl-${kind}">${svg(actionIcons[kind])}</span>${title}<b>${n}</b>${next}`
+      btn.onclick=()=>{
+        if(target==='ledger')return finance.view({status:'待确认'})
+        if(target==='checks'){
+          document.getElementById('now').click()
+          document.querySelector(`#jump button[data-panel=${kind}]`).click()
+        }
+        location.hash=target
+      }
+      box.append(btn)
+    }
+    if(!work.length)box.innerHTML=`<div class="fl-clear">${svg('M21 12a9 9 0 1 1-4-7M8 11l4 4L22 4')}<b>暂时没有待核对项</b><small>${health?'可以继续查看今日近况':'健康数据尚未接入本页'}</small></div>`
+  }
+  const heading=(name,label)=>`<span class="fl-row"><span class="fl-chip">${icon(name)}</span>${label}${next}</span>`
+  function spark(points){
+    const min=Math.min(...points),max=Math.max(...points)
+    const trace=points.map((v,i)=>`${i?'L':'M'}${(i*300/(points.length-1)).toFixed(2)} ${(max===min?23:4+38*(max-v)/(max-min)).toFixed(2)}`).join(' ')
+    return `<svg class="fl-chart" viewBox="0 0 300 50" preserveAspectRatio="none" role="img" aria-label="本月至今每日累计结余">
+      <defs><linearGradient id="fl-water" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".23"/><stop offset="1" stop-color="currentColor" stop-opacity=".02"/></linearGradient></defs>
+      <path fill="url(#fl-water)" d="${trace}V50H0Z"/><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.25" stroke-linejoin="round" vector-effect="non-scaling-stroke" d="${trace}"/></svg>`
+  }
+  function refreshFinance(){
+    if(!visible)return
+    ledger=finance.snapshot()
+    const f=ledger
+    find('finance').innerHTML=heading('home','本月结余')+`<strong>${f.count?finance.fmt(f.net):'—'}</strong>`+
+      `<small>${f.unpriced?`${f.unpriced} 笔缺少汇率，未计入`:f.count?`收入 ${finance.fmt(f.income)} · 净支出 ${finance.fmt(f.expense)}`:'本月还没有已入账明细'}</small>`+spark(f.progress)
+    const {photos,active,retired}=finance.equipment()
+    const gear=find('gear')
+    gear.innerHTML=heading('assets','设备资产')+`<strong>${active} <em>台在用</em></strong><small>已退役 ${retired} 台</small><span class="fl-images"></span>`
+    for(const src of photos){
+      const img=new Image()
+      img.alt=''
+      img.src=src
+      gear.lastElementChild.append(img)
+    }
+    if(!photos.length)gear.lastElementChild.innerHTML=icon('assets')
+    todo()
+  }
+  function journal(){
+    const info=find('journal')
+    info.innerHTML=heading('health','健康档案')
+    if(!health){
+      info.innerHTML+=`<strong>${!local?'本机查看':health===undefined?'读取中…':'暂不可用'}</strong><small>${!local?'从 Folio 启动器打开健康模块':health===undefined?'正在连接健康模块':'检查健康目录与本机服务'}</small>`
+      return
+    }
+    const {records,latest,meals,drive,checked,conflicts}=health
+    const sync=conflicts==null?'同步状态未知':!drive?'云表未连接':checked?`同步于 ${dateLabel(today(config.book,new Date(checked)))} ${time(checked)}`:'云表已连接，等待首次同步'
+    info.innerHTML+=`<strong>${records??'—'} <em>次检查</em></strong><small>最近检查 ${esc(latest||'—')}</small>
+      <span class="fl-diet">${svg(actionIcons.meals)}今日已记 ${meals??'—'} 餐<small>${sync}</small></span>`
+  }
+  async function load(name,signal){
+    if(!local)return null
+    try{
+      const r=await fetch('/portal/'+name,{cache:'no-store',signal})
+      if(r.ok)return await r.json()
+    }catch{}
+    return null
+  }
+  let controller
+  async function sync(){
+    const id=++request
+    controller?.abort()
+    controller=new AbortController()
+    const signal=controller.signal,timer=setTimeout(()=>controller.abort(),12000)
+    find('refresh').setAttribute('aria-busy','true')
+    lastRead=Date.now()
+    await Promise.all([
+      load('health-summary',signal).then(h=>{
+        if(id!==request)return
+        health=h
+        journal();todo()
+      }),
+      load('briefings',signal).then(data=>{
+        if(id!==request)return
+        if(data?.[0]?.generatedAt!==editions?.[0]?.generatedAt)position=0
+        editions=data
+        brief()
+      })
+    ])
+    clearTimeout(timer)
+    if(id!==request)return
+    find('refresh').removeAttribute('aria-busy')
+    find('status').textContent=!local?'离线文件 · 浏览器记录独立保存':`本机助手 · ${time(Date.now())} 读取${health?'':' · 健康未连接'}${editions?'':' · 简报不可用'}`
+  }
+  function show(){
+    visible=true
+    if(lastDay!==today()){
+      lastDay=today()
+      position=0;health=editions=undefined
+    }
+    welcome();refreshFinance();journal();brief();sync()
+  }
+  function hide(){
+    visible=false
+    request++
+    controller?.abort()
+    history.close()
+  }
+  function tick(){
+    if(!visible||document.hidden)return
+    if(lastDay!==today())return show()
+    welcome()
+    if(Date.now()-lastRead>=60000&&!history.open)sync()
+  }
+  setInterval(tick,30000)
+  document.addEventListener('visibilitychange',tick)
+  window.addEventListener('focus',tick)
+  bookStore.watch(()=>{if(visible){refreshFinance();updateRead()}})
+  return {show,hide,refreshFinance}
 })()

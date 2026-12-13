@@ -46,6 +46,8 @@ src/features/portal/transfer.css
 src/features/portal/commands.js
 src/features/portal/shell.css
 src/features/portal/today.js
+src/features/portal/today.css
+src/features/portal/landscape.html
 src/features/portal/transfer.js
 src/features/health/bridge.js
 src/features/health/health.css
