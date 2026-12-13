@@ -36,17 +36,28 @@ body:has(#plan:not([hidden])){--wash:#299cde}
 .fan .product-art:last-child{rotate:-9deg;translate:-6% 14%}
 .plan-pair:hover .fan .product-art:first-child{transform:translateY(-8%) rotate(5deg)}
 .plan-pair:hover .fan .product-art:last-child{transform:translateY(6%) rotate(-5deg)}
-.plan-controls{gap:16px;justify-content:space-between;margin:24px 0 12px}
-#planTabs{display:flex;gap:3px;flex-wrap:wrap}
-#planTabs button{color:var(--muted);padding:10px 14px;border-radius:22px;white-space:nowrap}
+.plan-controls,.plan-refine,.plan-tools,.plan-order,#planKinds,#planMore{display:flex;align-items:center;gap:10px}
+.plan-controls,.plan-refine{justify-content:space-between}
+.plan-controls{margin:22px 0 12px}
+#planTabs{display:flex;padding:3px;gap:3px;border-radius:14px;background:var(--soft)}
+#planTabs button{color:var(--muted);padding:9px 16px;white-space:nowrap;font-size:14px}
 #planTabs button span{font-size:12px;opacity:.8;margin-left:3px}
-#planTabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:550}
 #planTabs button[aria-pressed=false]:hover,.records-btn:hover,.product-bottom button:hover{background:var(--softblue);color:var(--accent)}
-#plan #planSearch{height:44px;border-radius:23px;padding-left:42px;width:254px}
+#plan #planSearch{height:42px;padding-left:42px;width:260px;font-size:14px}
 #planSearch::placeholder{color:var(--muted)}
-.plan-filters{gap:8px;margin-bottom:17px}
-#plan .plan-filters select{border-radius:10px;padding:6px 8px;font-size:13px;max-width:160px}
-#planCount{margin-left:auto;color:var(--muted);font-size:13px;white-space:nowrap}
+#planMore{border-radius:var(--control-radius);border:1px solid var(--line);background:var(--panel);padding:0 14px;height:42px;font-size:14px;gap:6px;white-space:nowrap}
+#planMore[aria-expanded=true],#planMore:has(span:not(:empty)){background:var(--selection);color:var(--accent);border-color:var(--focus)}
+#planMore span:empty{display:none}
+.plan-filters{display:flex;gap:8px;padding:0 0 12px}
+#plan .plan-filters select{border-radius:10px;padding:8px 10px;font-size:14px;flex:1;width:100%}
+.plan-refine{margin:0 0 14px;flex-wrap:wrap}
+#planKinds{gap:4px}
+#planKinds button{font-size:14px;color:var(--muted);border-radius:12px;padding:8px 12px;white-space:nowrap}
+#planKinds button:hover{background:var(--soft)}
+#planKinds button[aria-pressed=true]{font-weight:600;color:var(--accent);background:var(--selection)}
+.plan-order{font-size:13px;color:var(--muted)}
+#planCount{white-space:nowrap}
+#plan #planOrder{field-sizing:content;max-width:155px;padding:6px 4px;min-height:34px;border:none;background-color:transparent;font-size:13px}
 #planReset,.plan-empty button{color:var(--accent);padding:6px}
 #planList{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
 .plan-empty{padding:42px 0;text-align:center;grid-column:1/-1}
@@ -154,8 +165,13 @@ body:has(#plan:not([hidden])){--wash:#299cde}
   #planHighlights{grid-template-columns:1fr 1fr}
   #planHighlights .plan-meter{grid-column:1/-1;min-height:100px;padding:12px 22px}
   #planHighlights .fan{max-width:116px}
-  .plan-controls{align-items:stretch;flex-direction:column-reverse;gap:10px}
-  .plan-controls .search-field,#plan #planSearch{width:100%}
+}
+@media(max-width:840px){
+  .plan-controls{align-items:stretch;flex-direction:column;gap:10px}
+  #planTabs button{flex:1}
+  .plan-controls .search-field,#plan #planSearch{width:100%;flex:1;min-width:0}
+  .plan-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #plan .plan-filters select{font-size:16px}
 }
 @media(max-width:760px){
   #planHighlights,#planList{gap:11px}
@@ -168,9 +184,11 @@ body:has(#plan:not([hidden])){--wash:#299cde}
   .planner-title p{font-size:12px}
   #planTabs{overflow:auto hidden;flex-wrap:nowrap;scrollbar-width:none}
   .plan-controls{margin-top:16px}
-  .plan-filters{gap:6px;flex-wrap:wrap}
-  #plan .plan-filters select{font-size:12px;min-width:0;max-width:31%;flex:1;padding-inline:4px}
-  #planCount{font-size:12px}
+  #planKinds{width:100%;justify-content:space-between}
+  #planKinds button{padding:9px 7px;font-size:13px;flex:1}
+  .plan-order{width:100%}
+  #plan #planOrder{margin-left:auto}
+  .plan-refine{gap:3px;margin-bottom:8px}
   #plan #planSearch,#planDialog input:not([type=checkbox]){font-size:16px}
   #planDialog{border-radius:23px;padding:18px 16px;max-height:92dvh}
   .detail-title{gap:13px}
@@ -203,6 +221,9 @@ body:has(#plan:not([hidden])){--wash:#299cde}
 }
 @media(max-width:390px){
   #planTabs button{font-size:12px}
+  #planKinds button{padding-inline:3px;font-size:12px}
+  #planMore{padding-inline:8px}
+  .plan-tools{gap:6px}
   #planHighlights .plan-meter{padding:12px}
   #planHighlights .gauge{width:65px}
   #planHighlights .plan-pair{padding:11px}

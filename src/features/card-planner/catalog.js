@@ -1,0 +1,53 @@
+// Keep the user's queue independent of product type, search and application status.
+function createPlannerCatalog(products,types){
+  const compact=text=>String(text??'').normalize('NFKC').toLowerCase().replace(/[\s·™®./-]/g,'')
+  const aliases={'Chase':'大通 摩根大通','Bank of America':'BOA BofA 美国银行','Amex':'American Express 美国运通','Citi':'花旗','U.S. Bank':'USB US Bank','Wells Fargo':'富国银行','Capital One':'C1 第一资本'}
+  const codes={csr:'csr',csp:'csp',cff:'cff',cfu:'cfu',bl:'boundless',cic:'cic',ciu:'ciu',cip:'cip',csrb:'csrb',bcp:'bcp',bce:'bce'}
+  const index=new Map(products.map(p=>{
+    const name=compact([p.issuer,p.name,p.id,p.alias,aliases[p.issuer]].join(' '))
+    const text=compact([name,p.kind,types[p.kind],p.kind==='debit'?'借记卡 储蓄卡':'信用卡',p.category,p.pitch,p.earn,p.fit,p.watch,...p.benefits].join(' '))
+    return [p.id,{name,text}]
+  }))
+  const scopes={
+    mine:s=>s==='wish',
+    all:()=>true,
+    progress:s=>['applied','opened','later','declined'].includes(s)
+  }
+  const fees={
+    free:p=>p.fee===0,
+    low:p=>p.kind!=='debit'&&p.fee>0&&p.fee<=100,
+    high:p=>p.kind!=='debit'&&p.fee>100,
+    monthly:p=>p.kind==='debit'&&p.fee>0
+  }
+  const annual=p=>p.kind==='debit'?p.fee*12:p.fee
+  const rank={applied:0,later:1,opened:2,declined:3}
+  function query(cards,{scope='all',kind,issuer,category,cost,status,search='',order}={}){
+    const terms=search.trim().split(/\s+/).map(compact).filter(Boolean)
+    const counts={mine:0,all:products.length,progress:0}
+    const matches=[]
+    let inCatalog=0
+    for(const p of products){
+      const saved=cards[p.id]||{}
+      if(scopes.mine(saved.status))counts.mine++
+      if(scopes.progress(saved.status))counts.progress++
+      if((kind&&kind!==p.kind)||(issuer&&issuer!==p.issuer)||(category&&category!==p.category)||
+        (cost&&!fees[cost](p))||(status&&status!==(saved.status||'none')))continue
+      const {name,text}=index.get(p.id)
+      if(!terms.every(t=>Object.hasOwn(codes,t)?codes[t]===p.id:text.includes(t)||compact(saved.note).includes(t)))continue
+      inCatalog++
+      if(scopes[scope](saved.status))matches.push({p,saved,score:terms.filter(t=>name.includes(t)).length})
+    }
+    matches.sort((a,b)=>{
+      if(order==='fee')return annual(a.p)-annual(b.p)
+      if(order==='issuer')return a.p.issuer.localeCompare(b.p.issuer,'en')||a.p.name.localeCompare(b.p.name,'en')
+      const date=item=>item.saved.target||'z'
+      if(order==='month')return date(a).localeCompare(date(b))
+      if(a.score!==b.score)return b.score-a.score
+      if(scope==='progress')return rank[a.saved.status]-rank[b.saved.status]
+      if(scope==='mine')return date(a).localeCompare(date(b))
+      return 0
+    })
+    return {rows:matches.map(m=>m.p),counts,inCatalog}
+  }
+  return {query}
+}

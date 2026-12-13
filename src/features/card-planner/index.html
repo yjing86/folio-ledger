@@ -4,17 +4,30 @@
     <button class="records-btn" data-plan="records"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="4"/><path d="M7 3v4m10-4v4M3 10h18M8 15h8"/></svg>开卡记录</button>
   </header>
   <div id="planHighlights"></div>
+  <div id="planForecast" hidden></div>
   <div class="plan-controls">
     <div id="planTabs" role="group" aria-label="卡片范围"></div>
-    <label class="search-field"><input id="planSearch" type="search" placeholder="搜银行、卡名、缩写或权益" aria-label="搜索待办卡"></label>
+    <div class="plan-tools">
+      <label class="search-field"><input id="planSearch" type="search" placeholder="搜索卡名、权益或备注" aria-label="搜索卡名、机构、权益或备注"></label>
+      <button id="planMore" aria-controls="planFilters" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m5 0h9M3 17h10m5 0h3"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>筛选<span></span></button>
+    </div>
   </div>
-  <div id="planForecast" hidden></div>
-  <div class="plan-filters">
+  <div class="plan-filters" id="planFilters" hidden>
     <select id="planIssuer" aria-label="发卡机构"></select>
     <select id="planCategory" aria-label="消费场景"></select>
-    <select id="planCost" aria-label="费用"><option value="">全部费用</option><option value="free">无固定费用</option><option value="low">信用卡 ≤ $100</option><option value="high">信用卡 &gt; $100</option><option value="monthly">有月费的借记账户</option></select>
-    <button id="planReset" hidden>重置</button>
-    <span id="planCount" role="status"></span>
+    <select id="planCost" aria-label="费用"><option value="">全部费用</option><option value="free">免年费或月费</option><option value="low">年费 $1–100</option><option value="high">年费超过 $100</option><option value="monthly">有标准月费</option></select>
+    <select id="planStatus" aria-label="申请进度"></select>
+  </div>
+  <div class="plan-refine">
+    <div id="planKinds" role="group" aria-label="卡片类型"></div>
+    <div class="plan-order">
+      <span id="planCount" role="status"></span>
+      <button id="planReset" hidden>重置</button>
+      <select id="planOrder" aria-label="卡片排序">
+        <option value="">默认排序</option><option value="month">按计划月</option>
+        <option value="fee">年化费用从低到高</option><option value="issuer">机构 A–Z</option>
+      </select>
+    </div>
   </div>
   <p id="planWarning" class="loss" role="alert" hidden>浏览器未能保存本次改动，刷新后可能丢失。</p>
   <div id="planList"></div>

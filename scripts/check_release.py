@@ -31,6 +31,7 @@ scripts/import_shark.py
 scripts/insights.py
 scripts/seed_demo.py
 scripts/transactions.py
+src/features/card-planner/catalog.js
 src/features/card-planner/index.html
 src/features/card-planner/planner.css
 src/features/card-planner/planner.js
@@ -80,6 +81,7 @@ src/styles/base.css
 src/styles/motion.css
 src/styles/navigation.css
 src/styles/theme.css
+tests/planner-catalog.test.js
 tests/month-data.test.js
 tests/ledger-sort.test.js
 tests/trends.test.js

@@ -6,18 +6,15 @@ const planView = (() => {
   const content = document.getElementById('planBody')
   const $ = id => document.getElementById(id)
   const key = 'finance-us-plan-v1'
-  const labels = {wish:'待申请',applied:'已提交',opened:'已获批',later:'暂缓',declined:'未获批'}
+  const labels = {wish:'准备办',applied:'已提交',opened:'已获批',later:'暂缓',declined:'未获批'}
   const types = {credit:'个人信用卡',debit:'借记账户',business:'商务信用卡'}
   const esc = value=>String(value??'').replace(/[&<>"']/g,s=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]))
   const fmt = n=>'$'+n.toLocaleString('en-US')
   const price = row=>fmt(row.fee)+(row.kind==='debit'?' / 月':' / 年')
-  const compact = text=>text.toLowerCase().replace(/[\s·™®./-]/g,'')
-  const issuerAliases = {'Chase':'大通 摩根大通','Bank of America':'BOA BofA 美国银行','Amex':'American Express 美国运通','Citi':'花旗','U.S. Bank':'USB US Bank','Wells Fargo':'富国银行','Capital One':'C1 第一资本'}
-  const nameIndex = new Map(products.map(p=>[p.id,compact([p.issuer,p.name,p.id,p.alias,issuerAliases[p.issuer]].join(' '))]))
-  const textIndex = new Map(products.map(p=>[p.id,compact([p.id,p.name,p.issuer,issuerAliases[p.issuer],p.alias,p.kind,types[p.kind],p.kind==='debit'?'借记卡 储蓄卡':'信用卡',p.category,p.pitch,p.earn,p.fit,p.watch,...p.benefits].join(' '))]))
-  const codes = {csr:'csr',csp:'csp',cff:'cff',cfu:'cfu',bl:'boundless',cic:'cic',ciu:'ciu',cip:'cip',csrb:'csrb',bcp:'bcp',bce:'bce'}
+  /* @include features/card-planner/catalog.js */
+  const catalog=createPlannerCatalog(products,types)
   const compare = new Set()
-  let scope='all', lastMonth='', lastButton
+  let kind='', lastMonth='', lastButton
   const defaultState = ()=>({cards:Object.fromEntries(priority.map(id=>[id,{status:'wish'}])),months:{},extra:[]})
   function loadPlan(){
     try {
@@ -29,6 +26,7 @@ const planView = (() => {
     return defaultState()
   }
   let state = loadPlan()
+  let scope=products.some(p=>state.cards[p.id]?.status==='wish')?'mine':'all'
   function persist(){
     try {
       bookStore.setItem(key,JSON.stringify(state))
@@ -104,22 +102,35 @@ const planView = (() => {
       ${pair(['csr','csp'],'Sapphire 系列','CSR 与 CSP','sapphire')}
       ${pair(['boundless','brilliant'],'万豪迎新限制','Boundless 与 Brilliant','marriott')}`
   }
-  const tabs=[
-    ['all','全部',()=>true],['mine','我的清单',p=>Boolean(state.cards[p.id]?.status)],
-    ['chase','Chase',p=>p.issuer==='Chase'],['credit','个人信用卡',p=>p.kind==='credit'],
-    ['debit','借记卡',p=>p.kind==='debit'],['business','商务卡',p=>p.kind==='business']
-  ].filter(([id,,test])=>id==='all'||id==='mine'||products.some(test))
-  const filters=[$('planIssuer'),$('planCategory'),$('planCost')]
-  const search=$('planSearch')
-  function options(index,prop,title) {
-    filters[index].add(new Option(title,''))
-    for(const value of new Set(products.map(p=>p[prop]))) filters[index].add(new Option(value,value))
+  const tabs=[['mine','准备办'],['all','全部卡'],['progress','申请记录']]
+  const kinds=[['','全部类型'],['credit','个人信用卡'],['debit','借记卡'],['business','商务卡']]
+  const filters=[$('planIssuer'),$('planCategory'),$('planCost'),$('planStatus')]
+  const search=$('planSearch'), order=$('planOrder')
+  function options(input,prop,title) {
+    input.add(new Option(title,''))
+    const values=[...new Set(products.map(p=>p[prop]))].sort((a,b)=>a.localeCompare(b,'zh-CN'))
+    for(const value of values)input.add(new Option(value,value))
   }
-  options(0,'issuer','全部机构')
-  options(1,'category','全部场景')
+  options($('planIssuer'),'issuer','全部机构')
+  options($('planCategory'),'category','全部场景')
+  function setScope(next){
+    scope=next
+    const status=$('planStatus')
+    status.replaceChildren(new Option('全部进度',''))
+    status.hidden=scope==='mine'
+    for(const [value,text] of Object.entries({...labels,none:'未加入'})){
+      if(scope==='all'||!['wish','none'].includes(value))status.add(new Option(text,value))
+    }
+  }
+  setScope(scope)
   function resetFilters(){
-    search.value=''
-    for(const input of filters) input.value=''
+    search.value=order.value=kind=''
+    for(const input of filters)input.value=''
+  }
+  function toggleFilters(){
+    const panel=$('planFilters')
+    panel.hidden=!panel.hidden
+    $('planMore').setAttribute('aria-expanded',!panel.hidden)
   }
   function forecast(){
     const panel=$('planForecast')
@@ -169,37 +180,30 @@ const planView = (() => {
         <button data-plan="detail" class="learn">详情 ${icon('arrow')}</button>
       </div></div>`
   }
+  $('planTabs').innerHTML=tabs.map(([id,title])=>`<button data-plan="scope" data-id="${id}">${title} <span></span></button>`).join('')
+  $('planKinds').innerHTML=kinds.map(([id,title])=>`<button data-plan="kind" data-id="${id}">${title}</button>`).join('')
   function renderProducts(){
-    const tab=tabs.find(t=>t[0]===scope)
-    for(const [id,title,test] of tabs){
-      const btn=$('planTabs').querySelector('[data-id="'+id+'"]')
+    const [issuer,category,cost,status]=filters.map(f=>f.value)
+    const {rows,counts,inCatalog}=catalog.query(state.cards,{scope,kind,issuer,category,cost,status,search:search.value,order:order.value})
+    for(const btn of $('planTabs').children){
+      const id=btn.dataset.id
       btn.setAttribute('aria-pressed',scope===id)
-      btn.querySelector('span').textContent=products.filter(test).length
+      btn.querySelector('span').textContent=counts[id]
     }
-    const [issuer,category,cost]=filters.map(f=>f.value)
-    const terms=search.value.trim().split(/\s+/).map(compact).filter(Boolean)
-    const filtered=products.filter(p=>tab[2](p)&&(!issuer||p.issuer===issuer)&&(!category||p.category===category)&&
-      (!cost || (cost==='free'?p.fee===0:cost==='monthly'?p.kind==='debit'&&p.fee>0:p.kind!=='debit'&&(cost==='low'?p.fee<=100:p.fee>100)))&&
-      terms.every(t=>Object.hasOwn(codes,t)?codes[t]===p.id:textIndex.get(p.id).includes(t)))
-    if(terms.length){
-      // A competitor's name in eligibility terms should not outrank the requested card.
-      const score=p=>terms.filter(t=>nameIndex.get(p.id).includes(t)).length
-      filtered.sort((a,b)=>score(b)-score(a))
-    }else if(scope==='mine'){
-      const rank={wish:0,applied:1,later:2,opened:3,declined:4}
-      filtered.sort((a,b)=>{
-        const x=state.cards[a.id],y=state.cards[b.id]
-        return rank[x.status]-rank[y.status]||(x.target||'z').localeCompare(y.target||'z')
-      })
-    }
-    $('planCount').textContent='共 '+filtered.length+' 项'
+    for(const btn of $('planKinds').children)btn.setAttribute('aria-pressed',kind===btn.dataset.id)
+    const more=filters.filter(f=>f.value).length
+    $('planMore').querySelector('span').textContent=more?' · '+more:''
+    $('planCount').textContent=rows.length+' 项'
+    $('planReset').hidden=!(more||search.value||kind||order.value)
     forecast()
-    $('planReset').hidden=!(issuer||category||cost||terms.length)
-    $('planList').innerHTML=filtered.length?filtered.map(makeCard).join(''):
-      '<div class="plan-empty">没有匹配的卡片。<button data-plan="all">显示全部</button></div>'
+    let empty='没有符合条件的卡片。<button data-plan="reset">清除筛选</button>'
+    if(scope!=='all'&&inCatalog){
+      const message=counts[scope]?'当前范围没有匹配项。':scope==='mine'?'还没有准备办的卡。':'还没有申请记录。'
+      empty=message+'<button data-plan="browse">查看全部卡中的 '+inCatalog+' 项</button>'
+    }
+    $('planList').innerHTML=rows.length?rows.map(makeCard).join(''):'<div class="plan-empty">'+empty+'</div>'
     updateTray()
   }
-  $('planTabs').innerHTML=tabs.map(([id,title])=>`<button data-plan="scope" data-id="${id}">${title} <span></span></button>`).join('')
   function updateTray(){
     const tray=$('compareBar')
     tray.hidden=!compare.size
@@ -376,8 +380,9 @@ const planView = (() => {
       case 'records':records();break
       case 'detail':detail(id);break
       case 'scope':
-        scope=id
-        resetFilters()
+      case 'kind':
+        if(button.dataset.plan==='scope')setScope(id)
+        else kind=id
         renderProducts()
         reveal(root.querySelectorAll('.product'),30,8)
         break
@@ -396,13 +401,15 @@ const planView = (() => {
       case 'compare':comparison([...compare]);break
       case 'pair':comparison(id.split(','));break
       case 'clear':compare.clear();syncSelections();break
-      case 'all':scope='all';resetFilters();renderProducts();break
+      case 'browse':setScope('all');renderProducts();break
+      case 'reset':resetFilters();renderProducts();break
     }
   })
   $('planClose').onclick=close
   modal.onclick=e=>{if(e.target===modal && (e.clientX<modal.getBoundingClientRect().left||e.clientX>modal.getBoundingClientRect().right||e.clientY<modal.getBoundingClientRect().top||e.clientY>modal.getBoundingClientRect().bottom))close()}
   modal.oncancel=e=>{e.preventDefault();close()}
-  for(const filter of filters) filter.onchange=renderProducts
+  $('planMore').onclick=toggleFilters
+  for(const filter of [...filters,order])filter.onchange=renderProducts
   search.oninput=renderProducts
   $('planReset').onclick=()=>{resetFilters();renderProducts()}
   function show(){
