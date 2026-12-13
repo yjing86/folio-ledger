@@ -66,9 +66,35 @@ def history_rows(rewards=None):
 
 
 def scan_rows():
+    """Keep the original transaction ID even when later evidence arrives."""
+    receipts = []
+    linked = defaultdict(list)
     for source in sorted((BOOK / '流水').glob('*.json')):
-        for i, item in enumerate(json.loads(source.read_text())):
-            yield dict(item, id=f'scan-{source.stem}-{i}', 来源='截图', 定位=f'{source.stem[:10]} · 第 {i+1} 笔')
+        data = json.loads(source.read_text(encoding='utf-8'))
+        if isinstance(data, list):
+            data = dict(rows=data, sources=[dict(kind='image')])
+        if data.get('supplementOf'):
+            linked[data['transactionId']].append(data)
+        else:
+            receipts.append((source.stem, data))
+    for stem, data in receipts:
+        for i, item in enumerate(data['rows']):
+            key = f'scan-{stem}-{i}'
+            extra = linked[key]
+            evidence = [s for record in [data, *extra] for s in record['sources']]
+            pictures = sum(s['kind'] == 'image' for s in evidence)
+            texts = len(evidence) - pictures
+            label = '图文' if pictures and texts else '截图' if pictures else '文字'
+            counts = [name for number, name in ((pictures, f'{pictures} 张图'), (texts, f'{texts} 条文字')) if number]
+            batches = dict.fromkeys(s.get('batch') or s.get('day') or s.get('received', '')[:10]
+                                    for s in evidence)
+            received = '、'.join(filter(None, batches))
+            origin = '收件 ' + received if received else stem[:10]
+            provenance = ' · '.join([*counts, f'第 {i+1} 笔', origin])[:500]
+            notes = list(dict.fromkeys(s['note'] for s in extra if s.get('note')))
+            if notes:
+                item['备注'] = ' · '.join(filter(None, [item.get('备注'), *notes]))[:500]
+            yield dict(item, id=key, 来源=label, 定位=provenance)
 
 
 def ledger_rows():

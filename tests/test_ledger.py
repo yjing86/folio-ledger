@@ -1,5 +1,8 @@
-"""按当前数据源核对历史、明细、网页和年报。所有模拟写入均在临时目录。"""
+"""Verify history, transactions, web output and annual reports. Isolate test writes in temporary directories."""
+import io
 import json
+from contextlib import redirect_stdout, redirect_stderr
+from hashlib import sha256
 import re
 import sys
 import tempfile
@@ -58,7 +61,7 @@ def test_rewards():
         except ValueError:
             pass
         else:
-            raise AssertionError('不能把奖励挂到已移除的重复流水')
+            raise AssertionError('A reward cannot reference a duplicate transaction that was removed')
 
 
 def test_fx():
@@ -97,7 +100,7 @@ def test_fx():
 
 
 def test_reconciliation():
-    # 测试有符号差额、缺失年份、跨期投资、合并旧期间与后续补录。
+    # Cover signed adjustments, missing years, investment carryovers, grouped periods and late entries.
     row = dict(日期='2001-02-03', 金额='10.00', 币种='CNY', 类型='收入', 分类='工资', 状态='已入账')
     samples = [row, dict(row,日期='1996-05-01',类型='支出',分类='餐饮'),
                dict(row,日期='2002-01-02',分类='理财')]
@@ -120,6 +123,7 @@ def test_reconciliation():
 
 def test_scan():
     with tempfile.TemporaryDirectory() as d, patch.object(scanner,'inbox',Path(d)), \
+            patch.object(scanner, 'legacy_inbox', None), \
             patch.object(scanner,'folder',Path(d)/'isolated'):
         (Path(d)/'mock.png').write_bytes(b'not a real receipt')
         if scanner.DEMO:
@@ -128,7 +132,7 @@ def test_scan():
             except ValueError as exc:
                 assert '演示' in str(exc)
                 return
-            raise AssertionError('演示环境不应读取截图')
+            raise AssertionError('Demo mode must not read private screenshots')
         digest, _ = next(scanner.pending())
         day = book.exchange_rates.START.isoformat()
         sample = dict(日期=day,商户='测试',金额='25.00',币种='CNY',类型='支出',分类='餐饮',渠道='',状态='已入账',备注='')
@@ -146,6 +150,261 @@ def test_scan():
         assert usd['当年结余'] == Decimal('-23.50') and usd['币种'] == 'USD'
 
 
+def test_mixed_inbox():
+    # Exercise file I/O using a temporary inbox and ledger.
+    with tempfile.TemporaryDirectory() as d, patch.object(scanner, 'inbox', Path(d)), \
+            patch.object(scanner, 'legacy_inbox', None), \
+            patch.object(scanner, 'folder', Path(d)/'流水'), patch.object(book, 'BOOK', Path(d)), \
+            patch.object(scanner, 'DEMO', False), patch.object(scanner, 'history_rows', return_value=[]):
+        root = Path(d)
+        sample = dict(日期='2026-12-01', 商户='示例商户', 金额='50.00', 币种='USD',
+                      类型='支出', 分类='餐饮', 渠道='', 状态='已入账', 备注='')
+        scanner.folder.mkdir()
+        original = b'old image'
+        old_hash = sha256(original).hexdigest()
+        (root/'old.png').write_bytes(original)
+        old = scanner.folder/(old_hash + '.json')
+        old.write_text(json.dumps([sample]))
+        batch = 'folio-20261213-213500123-123456'
+        names = [f'{batch}-1.HEIF', f'{batch}-2.png', f'{batch}-3.txt', 'another.MD', 'recent.heic']
+        photos = [b'image one', b'image two', b'private note', b'new day', b'another payment']
+        hashes = [sha256(p).hexdigest() for p in photos]
+        for name, contents in zip(names, photos):
+            (root/name).write_bytes(contents)
+        (root/'same.jpeg').write_bytes(photos[0])
+        (root/'link.jpg').symlink_to(root/names[1])
+        (root/'syncing.webp').touch()
+        (root/'.hidden.png.icloud').write_bytes(b'not yet downloaded')
+        (root/'not-supported.doc').write_bytes(b'unknown')
+        (root/'blocked.jpg').write_bytes(b'not readable')
+        original_meta = scanner._metadata
+
+        def mock_file(path):
+            if path.name == 'blocked.jpg':
+                raise PermissionError('no read')
+            return original_meta(path)
+
+        with redirect_stdout(io.StringIO()) as output, redirect_stderr(io.StringIO()) as warnings, \
+                patch.object(scanner, '_metadata', side_effect=mock_file):
+            scanner.main(['inbox'])
+        items = json.loads(output.getvalue())
+        assert 'private note' not in output.getvalue()
+        assert 'blocked.jpg' in warnings.getvalue() and 'syncing.webp' in warnings.getvalue()
+        assert len(items) == len(hashes) and {i['digest'] for i in items} == set(hashes)
+        assert all(datetime.fromisoformat(i['received']).utcoffset() is not None for i in items)
+        assert [i['kind'] for i in items if i['batch'] == batch] == ['image', 'image', 'text']
+        (root/'blocked.jpg').unlink()
+        (root/'syncing.webp').unlink()
+        with redirect_stdout(io.StringIO()) as output:
+            scanner.main(['list'])
+        assert sorted(tuple(json.loads(line)) for line in output.getvalue().splitlines()) == sorted(
+            (i['digest'], i['path']) for i in items)
+
+        # Validate all rows before consuming any source. Failed imports must leave the entire batch pending.
+        try:
+            scanner.add(hashes[:3], [sample, dict(sample, 金额='-1')])
+        except ValueError:
+            pass
+        else:
+            raise AssertionError('Invalid amounts must be rejected')
+        assert {k for k, _ in scanner.pending()} == set(hashes)
+        with patch.object(scanner.os, 'link', side_effect=OSError('模拟发布失败')):
+            try:
+                scanner.add(hashes[:3], [sample])
+            except OSError:
+                pass
+            else:
+                raise AssertionError('Write failures must propagate to the caller')
+        assert list(scanner.folder.glob('*.json')) == [old]
+
+        # Two images and one note describe a single payment. An equal amount on the next day is independent.
+        with patch.object(sys, 'stdin', io.StringIO(json.dumps([dict(sample, 日期='2026-12-02')]))):
+            scanner.main(['add', *hashes[:3]])
+        saved = json.loads((scanner.folder/(hashes[0]+'.json')).read_text())
+        assert [s['digest'] for s in saved['sources']] == hashes[:3]
+        assert all('path' not in s for s in saved['sources'])
+        assert len(saved['rows']) == 1 and saved['rows'][0]['状态'] == '已入账'
+        assert {k for k, _ in scanner.pending()} == set(hashes[3:])
+        try:
+            scanner.add([hashes[3], hashes[1]], [sample])
+        except ValueError:
+            pass
+        else:
+            raise AssertionError('A partially overlapping batch must leave new sources pending')
+        # Two sources may describe multiple payments. Proximity in time alone cannot justify merging them.
+        scanner.add(hashes[3:], [dict(sample, 日期='2026-12-03'),
+                                 dict(sample, 日期='2026-12-03', 金额='4'),
+                                 dict(sample, 备注='保留原始说明')])
+        assert not list(scanner.pending())
+        payments = list(scanner.entries())
+        assert len(payments) == 5 and sum(r['状态'] == '已入账' for r in payments) == 4
+        assert next(r for r in payments if r['状态']=='待确认')['备注'] == '保留原始说明'
+        (root/'supplement.txt').write_text('补充说明')
+        note, = list(scanner.inbox_items())
+        with patch.object(sys, 'stdin', io.StringIO('用于通勤')):
+            scanner.main(['attach', hashes[1], note['digest'], '--note'])
+        assert not list(scanner.pending()) and list(scanner.entries()) == payments
+        attachment = json.loads((scanner.folder/(note['digest']+'.json')).read_text())
+        assert attachment['rows'] == [] and attachment['supplementOf'] == hashes[1]
+        assert [p.read_bytes() for p in map(root.joinpath,names)] == photos
+        assert json.loads(old.read_text()) == [sample]
+        exact, = scanner.lookup('2026-12-02', 'USD', '50')
+        assert scanner.lookup(batch) == scanner.lookup(hashes[0][:10]) == [exact]
+        assert scanner.lookup(exact['transactionId'])[0]['supplements'] == [note['digest']]
+        assert scanner.lookup('2026-12-04', 'USD', '50') == []
+        assert scanner.lookup(old_hash)[0]['transactionId'] == 'scan-'+old_hash+'-0'
+        with redirect_stdout(io.StringIO()) as output:
+            scanner.main(['status', exact['transactionId']])
+        assert json.loads(output.getvalue()) == [exact]
+        assert '示例商户' not in output.getvalue()
+
+        # Scan only the inbox and its immediate dated directories. Skip symlinks and deeper paths.
+        day = root/'2026-12-13'
+        day.mkdir()
+        other = root/'extra'
+        other.mkdir()
+        (other/'skip.png').write_bytes(b'not in the inbox')
+        (day/'nested').mkdir()
+        (day/'nested'/'skip.png').write_bytes(b'not a date')
+        (root/'2026-12-19').symlink_to(other, target_is_directory=True)
+        (root/'2026-11-31').mkdir()
+        (root/'2026-11-31'/'skip.txt').write_text('invalid date')
+        new_batch = '2026-12-13_213500123_123456'
+        (day/(new_batch+'_1.txt')).write_text('2026-12-13T21:35:00+08:00 extra note')
+        (day/(new_batch+'_2.png')).write_bytes(b'new picture')
+        (day/(new_batch+'_3.jpg')).write_bytes(photos[0])
+        first, second = scanner.inbox_items()
+        assert first['batch'] == second['batch'] == new_batch
+        assert first['day'] == second['day'] == day.name
+        assert first['kind'] == 'text' and second['kind'] == 'image'
+        try:
+            scanner.attach(hashes[3], [first['digest']])
+        except ValueError:
+            pass
+        else:
+            raise AssertionError('A batch with multiple payments requires a specific transaction ID')
+        target, = scanner.lookup('2026-12-03', 'USD', '4')
+        scanner.attach(target['transactionId'], [first['digest'], second['digest']])
+        assert not list(scanner.pending()) and list(scanner.entries()) == payments
+        assert scanner.lookup(target['transactionId'])[0]['supplements'] == [first['digest'], second['digest']]
+        # Text must await an image even if the proposed entry is pending or ignored.
+        hint = '原始提示仅供识别，消费发生于前一日'
+        (day/'folio-20261213-213500123-123456-1.txt').write_text(hint)
+        entry, = list(scanner.inbox_items())
+        assert entry['batch'] == batch and entry['kind'] == 'text'
+        for status in ('已入账', '待确认', '忽略'):
+            try:
+                scanner.add(entry['digest'], [dict(sample, 日期='2026-12-12', 状态=status)])
+            except ValueError:
+                pass
+            else:
+                raise AssertionError('Text alone must never create a transaction')
+            assert list(scanner.inbox_items()) == [entry] and list(scanner.entries()) == payments
+        assert not scanner.lookup('2026-12-12', 'USD', '50.00')
+
+        # An image arriving the next day may still be linked. The receipt determines the payment date.
+        tomorrow = root/'2026-12-14'
+        tomorrow.mkdir()
+        (tomorrow/'2026-12-14_094501003_675435_1.png').write_bytes(b'late receipt')
+        image, = [s for s in scanner.inbox_items() if s['kind'] == 'image']
+        assert image['day'] != entry['day']
+        scanner.add([image['digest'], entry['digest']], [dict(sample, 日期='2026-12-12')])
+        assert not list(scanner.pending()) and len(list(scanner.entries())) == 6
+        added, = scanner.lookup('2026-12-12', 'USD', '50.00')
+        assert added['digest'] == image['digest']
+
+        # Deduplicate notes across folders. Additional evidence must leave transaction amounts unchanged.
+        before = list(book.scan_rows())
+        (tomorrow/'retry.txt').write_text(hint)
+        assert not list(scanner.pending())
+        for i in (1, 2):
+            (tomorrow/f'follow-{i}.md').write_text(f'未脱敏原文 {i}')
+            extra, = scanner.inbox_items()
+            scanner.attach(added['transactionId'], [extra['digest']], note='工作餐')
+            assert not list(scanner.pending())
+            assert len(scanner.lookup(added['transactionId'])[0]['supplements']) == i
+        projected = {r['id']:r for r in book.scan_rows()}
+        assert len(projected) == len(before) == 6
+        assert {k:scanner.key(r) for k,r in projected.items()} == {r['id']:scanner.key(r) for r in before}
+        assert not any(raw in str(projected) for raw in (hint,'未脱敏原文','private note','extra note'))
+        combined = projected[added['transactionId']]
+        assert combined['来源'] == '图文' and '1 张图 · 3 条文字' in combined['定位']
+        assert combined['备注'] == '工作餐' and combined['状态'] == '已入账'
+        merged = projected[exact['transactionId']]
+        assert new_batch in projected[target['transactionId']]['定位']
+        assert merged['来源'] == '图文' and '2 张图 · 2 条文字' in merged['定位']
+        assert merged['备注'] == '用于通勤' and 'private note' not in str(merged)
+        assert projected['scan-'+old_hash+'-0']['来源'] == '截图'
+        assert all(r['来源'] != '文字' for r in projected.values())
+
+        # Legacy records without images must not consume new text attachments.
+        unsupported = sha256(b'legacy plain text').hexdigest()
+        record = dict(version=2, sources=[dict(digest=unsupported, kind='text')], rows=[sample])
+        (scanner.folder/(unsupported+'.json')).write_text(json.dumps(record))
+        (tomorrow/'more.txt').write_text('提示一')
+        (tomorrow/'more.md').write_text('提示二')
+        notes = [i['digest'] for i in scanner.inbox_items()]
+        assert len(notes) == 2
+        for action in (lambda: scanner.add(notes, [sample]), lambda: scanner.attach(unsupported, notes)):
+            try:
+                action()
+            except ValueError:
+                pass
+            else:
+                raise AssertionError('Multiple notes cannot replace an image receipt')
+            assert [i['digest'] for i in scanner.inbox_items()] == notes
+
+
+def test_inbox_migration():
+    with tempfile.TemporaryDirectory() as d:
+        home = Path(d).resolve()
+        project = home/'Desktop'/'Finance'/'Folio'
+        primary, old = scanner._inboxes(project, home)
+        assert primary == project.parent/'记账待导入'
+        assert old == home/'Library/Mobile Documents/iCloud~is~workflow~my~workflows/Documents/记账待导入'
+        assert scanner._inboxes(home/'scratch'/'Folio', home) == (old, None)
+        with patch.object(scanner, 'inbox', primary), patch.object(scanner, 'legacy_inbox', old), \
+                patch.object(scanner, 'DEMO', False), patch.object(scanner, 'folder', home/'ledger'), \
+                patch.object(scanner, 'history_rows', return_value=[]):
+            previous = old/'2025-09-01'
+            previous.mkdir(parents=True)
+            old_file = previous/'before.jpg'
+            old_file.write_bytes(b'migrated image')
+            assert [p for _,p in scanner.pending()] == [old_file]
+
+            newer = primary/'2026-12-14'
+            newer.mkdir(parents=True)
+            fresh_file = newer/'after.png'
+            fresh_file.write_bytes(old_file.read_bytes())
+            (old/'note.txt').write_text('迁移前的提示')
+            (previous/'second.png').write_bytes(b'older image')
+            (primary/'latest.png').write_bytes(b'new image')
+            items = {Path(i['path']).name:i for i in scanner.inbox_items()}
+            assert set(items) == {'after.png', 'second.png', 'latest.png', 'note.txt'}
+            assert items['after.png']['day'] == newer.name
+            assert items['second.png']['day'] == previous.name
+            assert items['latest.png']['day'] == items['note.txt']['day'] == ''
+            row = dict(日期='2025-09-01', 商户='测试', 金额='1.20', 币种='CNY',
+                       类型='支出', 分类='餐饮', 渠道='', 状态='已入账', 备注='')
+            scanner.add([items['after.png']['digest'], items['note.txt']['digest']], [row])
+            assert {p.name for _,p in scanner.pending()} == {'second.png', 'latest.png'}
+            assert len(list(scanner.entries())) == 1
+            assert fresh_file.read_bytes() == old_file.read_bytes()
+            # A missing or symlinked legacy directory must not interrupt the primary scan or redirect it.
+            old.rename(home/'archive')
+            assert [p.name for _,p in scanner.pending()] == ['latest.png']
+            old.symlink_to(home/'archive', target_is_directory=True)
+            with redirect_stderr(io.StringIO()):
+                assert [p.name for _,p in scanner.pending()] == ['latest.png']
+            with patch.object(scanner, 'DEMO', True), patch.object(Path, 'lstat', side_effect=AssertionError):
+                try:
+                    scanner.main(['inbox'])
+                except ValueError as e:
+                    assert '演示' in str(e)
+                else:
+                    raise AssertionError('Demo mode must not access either inbox')
+
+
 def test_data():
     original = data('日常记账/历史流水.json')
     source = list(book.history_rows())
@@ -161,7 +420,7 @@ def test_data():
     adjustments, audit = reconcile(source,refs)
     assert data('投资/历史补充.json') == adjustments
     assert data('投资/历史核对.json') == audit
-    # 逐年度、逐科目核实补充，不拿补齐后的结果作为下一轮基准。
+    # Check adjustments by year and category against the original, unadjusted totals.
     for item in audit:
         group = [r for r in adjustments if r['日期'] == item['年份']]
         terms, _ = summarize(group)
@@ -197,6 +456,8 @@ if __name__ == '__main__':
     test_fx()
     test_reconciliation()
     test_scan()
+    test_mixed_inbox()
+    test_inbox_migration()
     test_data()
     check = '演示隔离' if scanner.DEMO else '截图去重与时区'
     print(f'核对通过。已验证跨期对账、多币种退款、离线缓存、手填汇率、{check}和报表。')

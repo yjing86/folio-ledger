@@ -36,7 +36,7 @@ function createLedgerUI(api) {
   <div class="ld-board">
     <div class="ld-toolbar">
       <div class="ld-tabs" role="group" aria-label="状态"></div>
-      <label class="ld-search">${icon('search')}<input type="search" id="ld-q" aria-label="搜索交易" placeholder="搜索商户、备注、金额或渠道"></label>
+      <label class="ld-search">${icon('search')}<input type="search" id="ld-q" aria-label="搜索交易" placeholder="搜索商户、金额、备注或收件批次"></label>
     </div>
     <div class="ld-scopes">
       ${Object.entries(scopes).map(([key,label])=>'<select id="ld-'+key+'" aria-label="筛选'+label+'"></select>').join('')}
@@ -255,7 +255,7 @@ function createLedgerUI(api) {
       if(filters.mode==='priced'&&!api.fx.quote(r,base()))return false
       if(filters.missing&&(dateOf(r)<filters.from||filters.yearPrefix&&!dateOf(r).startsWith(filters.yearPrefix)||api.fx.quote(r,filters.missing)))return false
       if(terms.length) {
-        const text=[r.日期,r.商户,r.备注,r.分类,r.原分类,r.金额,r.币种,r.渠道,r.类型,r.来源,r.时区,r.项目].join(' ').toLowerCase()
+        const text=[r.日期,r.商户,r.备注,r.分类,r.原分类,r.金额,r.币种,r.渠道,r.类型,r.来源,r.时区,r.项目,r.定位].join(' ').toLowerCase()
         if(!terms.every(t=>text.includes(t))) return false
       }
       for(const key of ['',r.状态]) counts.set(key,(counts.get(key)||0)+1)
@@ -330,6 +330,7 @@ function createLedgerUI(api) {
       next.innerHTML=icon('next')
       const channel=node('span','channel')
       channel.append(node('span','cut',r.来源))
+      if(r.定位)channel.title=r.定位
       if(r.渠道)channel.append(node('small','cut',r.渠道))
       const category=node('span','cat')
       category.append(node('span','cut',r.分类||'未分类'))

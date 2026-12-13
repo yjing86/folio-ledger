@@ -1,85 +1,350 @@
-"""只读 iCloud 收件夹，每个来源单独保存一份本地记录。"""
-from pathlib import Path
-from folio.config import DATA, DEMO, ZONE
+"""Read the iCloud inbox without modifying it. Store source hashes and transactions together."""
+from datetime import date, datetime
 from decimal import Decimal
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import stat
+import subprocess
+import sys
+import tempfile
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from folio.config import DATA, DEMO, ZONE
 from folio.ledger import history_rows
 from folio import exchange_rates
-from datetime import date, datetime
-from zoneinfo import ZoneInfo
-import hashlib, json, re, sys, os, subprocess
-base=Path(__file__).resolve().parent
-folder=DATA/'日常记账'/'流水'
-inbox=Path.home()/'Library/Mobile Documents/iCloud~is~workflow~my~workflows/Documents/记账待导入'
 
-def pending():
+base = Path(__file__).resolve().parent
+folder = DATA / '日常记账' / '流水'
+
+
+def _inboxes(project, home):
+    """Enable the sibling inbox only for projects under ~/Desktop/Finance."""
+    shortcuts = home / 'Library/Mobile Documents/iCloud~is~workflow~my~workflows/Documents/记账待导入'
+    if project.parent == (home / 'Desktop' / 'Finance').resolve():
+        return project.parent / '记账待导入', shortcuts
+    return shortcuts, None
+
+
+inbox, legacy_inbox = _inboxes(base.parent, Path.home()) if not DEMO else (None, None)
+IMAGES = {'.jpg', '.jpeg', '.png', '.heic', '.heif', '.webp'}
+TEXT = {'.txt', '.md'}
+DIGEST = re.compile('[0-9a-f]{64}')
+BATCH = re.compile(r'(folio-\d{8}-\d{6,9}-\d+|\d{4}-\d{2}-\d{2}_\d{6,9}_\d+)(?:[-_]\d+)?', re.I)
+DAY = re.compile(r'[0-9]{4}-[0-9]{2}-[0-9]{2}')
+SCAN_ID = re.compile(r'scan-([0-9a-f]{64})-([0-9]+)')
+DATALESS = getattr(stat, 'SF_DATALESS', 0x40000000)
+FIELDS = set('日期 商户 金额 币种 类型 分类 渠道 状态 备注'.split())
+
+
+def _private_only():
     if DEMO:
-        raise ValueError('演示模式不导入私人截图')
-    for f in sorted(inbox.iterdir()):
-        if f.is_symlink() or not f.is_file() or f.suffix.lower() not in {'.jpg','.jpeg','.png','.heic','.webp'}:
-            continue
-        digest=hashlib.sha256(f.read_bytes()).hexdigest()
-        if not (folder/(digest+'.json')).exists():
-            yield digest,f
+        raise ValueError('演示模式不导入私人收件箱')
+
+
+def _records():
+    """Legacy records use the filename as a single source hash. New records list all sources."""
+    for path in sorted(folder.glob('*.json')):
+        data = json.loads(path.read_text(encoding='utf-8'))
+        if isinstance(data, list):
+            data = dict(sources=[dict(digest=path.stem, kind='image', batch='')], rows=data)
+        yield path.stem, data
+
 
 def entries():
-    for p in sorted(folder.glob('*.json')):
-        yield from json.loads(p.read_text())
+    for _, data in _records():
+        yield from data['rows']
+
+
+def _processed():
+    return {s['digest'] for _, data in _records() for s in data['sources']}
+
+
+def lookup(selector, currency=None, amount=None):
+    """Find IDs by source hash, batch, transaction ID, or date, currency and amount. Omit transaction details."""
+    _private_only()
+    if currency is not None:
+        if (not DAY.fullmatch(selector) or not re.fullmatch('[A-Z]{3}', currency)
+                or not re.fullmatch(r'[0-9]{1,12}(\.[0-9]{1,2})?', amount)):
+            raise ValueError('精确查询须提供交易日期、币种、金额')
+        amount = format(Decimal(amount), '.2f')
+    elif not (SCAN_ID.fullmatch(selector) or BATCH.fullmatch(selector)
+              or re.fullmatch('[0-9a-f]{10,64}', selector)):
+        raise ValueError('请提供完整流水 ID、批次号、至少 10 位来源摘要，或交易日期、币种、金额')
+    supplements = {}
+    matched = []
+    for stem, record in _records():
+        if 'supplementOf' in record:
+            target = record.get('transactionId')
+            if target:
+                supplements.setdefault(target, []).extend(s['digest'] for s in record['sources'])
+            continue
+        source_match = any(s.get('batch') == selector or s['digest'].startswith(selector)
+                           for s in record['sources'])
+        for i, row in enumerate(record['rows']):
+            row_id = f'scan-{stem}-{i}'
+            if currency is not None:
+                if (row['日期'], row['币种'], row['金额']) != (selector, currency, amount):
+                    continue
+            elif not source_match and row_id != selector:
+                continue
+            matched.append(dict(transactionId=row_id, digest=stem))
+    return [dict(item, supplements=supplements.get(item['transactionId'], [])) for item in matched]
+
+
+def _metadata(path):
+    # Skip pipes, symlinks and cloud placeholders before opening files to avoid blocking the scan.
+    info = path.lstat()
+    if not stat.S_ISREG(info.st_mode):
+        return None
+    if not info.st_size or getattr(info, 'st_flags', 0) & DATALESS:
+        raise OSError('空文件或尚未下载')
+    sha = hashlib.sha256()
+    with open(path, 'rb', opener=lambda p, flags: os.open(p, flags | os.O_NOFOLLOW)) as fp:
+        for chunk in iter(lambda: fp.read(1024 * 1024), b''):
+            sha.update(chunk)
+        end = os.fstat(fp.fileno())
+    if not os.path.samestat(info, end) or (info.st_size, info.st_mtime_ns) != (end.st_size, end.st_mtime_ns):
+        raise OSError('文件仍在同步')
+    group = BATCH.fullmatch(path.stem)
+    # File timestamps are only for sorting receipts. Never infer payment dates or merge transactions from them.
+    received = datetime.fromtimestamp(getattr(info, 'st_birthtime', info.st_mtime), ZONE)
+    return dict(digest=sha.hexdigest(), path=str(path),
+                day=path.parent.name if DAY.fullmatch(path.parent.name) else '',
+                kind='image' if path.suffix.lower() in IMAGES else 'text',
+                received=received.isoformat(timespec='seconds'), batch=group[1] if group else '')
+
+
+def _paths():
+    _private_only()
+    # Scan the primary inbox first so hash deduplication favors files in their new location.
+    readable = False
+    for root in (inbox, legacy_inbox):
+        if root is None:
+            continue
+        try:
+            if not stat.S_ISDIR(root.lstat().st_mode):
+                print('收件位置不是普通目录，已跳过', file=sys.stderr)
+                continue
+            paths = sorted(root.iterdir())
+        except FileNotFoundError:
+            continue
+        except OSError as error:
+            print(f'无法读取收件目录，稍后重试（{error.strerror or error}）', file=sys.stderr)
+            continue
+        readable = True
+        yield from _children(paths)
+    if not readable:
+        raise ValueError('未找到可读取的记账待导入目录，请检查 iCloud 同步和访问权限')
+
+
+def _children(paths):
+    for path in paths:
+        if not DAY.fullmatch(path.name):
+            yield path
+            continue
+        try:
+            date.fromisoformat(path.name)
+            if stat.S_ISDIR(path.lstat().st_mode):
+                yield from sorted(path.iterdir())
+        except ValueError:
+            continue
+        except OSError as error:
+            print(f'跳过目录 {path.name!r}，稍后重试（{error.strerror or error}）', file=sys.stderr)
+
+
+def _fetch_cloud_files():
+    """Request iCloud downloads only on explicit inbox scans. Process local receipts even when offline."""
+    _private_only()
+    if sys.platform != 'darwin':
+        return
+    missing = []
+    for path in _paths():
+        if path.name.startswith('.') and path.suffix.lower() == '.icloud':
+            if path.with_suffix('').suffix.lower() in IMAGES | TEXT:
+                print(f'尚未下载 {path.name!r}，请在 iCloud 中保留下载', file=sys.stderr)
+            continue
+        if path.name.startswith('.') or path.suffix.lower() not in IMAGES | TEXT:
+            continue
+        try:
+            info = path.lstat()
+        except OSError:
+            continue
+        if stat.S_ISREG(info.st_mode) and getattr(info, 'st_flags', 0) & DATALESS:
+            missing.append(str(path))
+    if not missing:
+        return
+    # Read one byte to request each download under a shared timeout. The scan reports any remaining gaps.
+    reader = """
+import os, sys
+for path in sys.argv[1:]:
+    try:
+        with open(path, 'rb', opener=lambda p, flags: os.open(p, flags | os.O_NOFOLLOW)) as source:
+            source.read(1)
+    except OSError:
+        pass
+"""
+    try:
+        subprocess.run([sys.executable, '-I', '-c', reader, *missing[:100]], timeout=15, check=True)
+    except (OSError, subprocess.SubprocessError):
+        print('部分收件尚未同步，将在下一次检查时重试。', file=sys.stderr)
+
+
+def inbox_items():
+    _private_only()
+    seen = _processed()
+    for path in _paths():
+        if path.name.startswith('.') or path.suffix.lower() not in IMAGES | TEXT:
+            continue
+        try:
+            info = _metadata(path)
+        except OSError as error:
+            print(f'跳过 {path.name!r}，稍后重试（{error.strerror or error}）', file=sys.stderr)
+            continue
+        if info and info['digest'] not in seen:
+            seen.add(info['digest'])
+            yield info
+
+
+def pending():
+    """Yield digest and path pairs for the legacy list command and its callers."""
+    for item in inbox_items():
+        yield item['digest'], Path(item['path'])
+
 
 def key(r):
-    return tuple(r[k] for k in ['日期','币种','金额','类型'])
+    return tuple(r[k] for k in ['日期', '币种', '金额', '类型'])
 
-def add(digest, rows):
-    if not re.fullmatch('[0-9a-f]{64}',digest) or not any(d==digest for d,_ in pending()):
-        raise ValueError('已处理或无此来源')
-    if not isinstance(rows,list) or not rows:
+
+def _transactions(rows):
+    if not isinstance(rows, list) or not rows:
         raise ValueError('缺少交易')
-    seen={key(r) for r in entries() if r['状态']!='忽略'}
-    seen.update(map(key,history_rows()))
-    for r in rows:
-        if set(r)-{'时区','时间戳'}!=set('日期 商户 金额 币种 类型 分类 渠道 状态 备注'.split()) or not all(isinstance(v,str) and len(v)<=80 for v in r.values()):
+    seen = {key(r) for r in entries() if r['状态'] != '忽略'}
+    seen.update(map(key, history_rows()))
+    result = []
+    for item in rows:
+        if not isinstance(item, dict) or set(item) - {'时区', '时间戳'} != FIELDS or not all(
+                isinstance(v, str) and len(v) <= 80 for v in item.values()):
             raise ValueError('请核对字段')
-        if r['状态'] not in ('已入账','待确认','忽略'):
+        r = item.copy()
+        if r['状态'] not in ('已入账', '待确认', '忽略'):
             raise ValueError('状态错误')
-        if r['状态']=='已入账':
-            zone=ZoneInfo(r.get('时区') or ZONE.key)
+        if r['状态'] == '已入账':
+            zone = ZoneInfo(r.get('时区') or ZONE.key)
             if r.get('时间戳'):
-                instant=datetime.fromisoformat(r.pop('时间戳').replace('Z','+00:00'))
+                instant = datetime.fromisoformat(r['时间戳'].replace('Z', '+00:00'))
                 if instant.utcoffset() is None:
                     raise ValueError('时间戳应携带 UTC 偏移')
-                r['日期']=instant.astimezone(zone).date().isoformat()
-            r['时区']=zone.key
-            if date.fromisoformat(r['日期']).isoformat()!=r['日期'] or Decimal(r['金额'])<=0:
+                r['日期'] = instant.astimezone(zone).date().isoformat()
+            r['时区'] = zone.key
+            if (date.fromisoformat(r['日期']).isoformat() != r['日期'] or
+                    not re.fullmatch(r'[0-9]{1,12}(\.[0-9]{1,2})?', r['金额']) or Decimal(r['金额']) <= 0):
                 raise ValueError('请核对日期和金额')
-            if not re.fullmatch('[A-Z]{3}',r['币种']) or not re.fullmatch(r'\d{1,12}(\.\d{1,2})?',r['金额']) or r['类型'] not in ('收入','支出','退款') or not r['商户']:
-                raise ValueError('请核对币种、金额、收支类型与商户')
-            r['金额']=format(Decimal(r['金额']),'.2f')
+            if (not re.fullmatch('[A-Z]{3}', r['币种']) or
+                    r['类型'] not in ('收入', '支出', '退款') or not r['商户'].strip()):
+                raise ValueError('请核对币种、收支类型与商户')
+            r['金额'] = format(Decimal(r['金额']), '.2f')
             if key(r) in seen:
-                r.update(状态='待确认',备注='同日同币种同额，核实是否重复')
+                # Flag a possible duplicate for review and preserve any note supplied with the receipt.
+                r.update(状态='待确认', 备注='同日同币种同额，核实是否重复' if not r['备注'] else r['备注'])
             seen.add(key(r))
-        r.pop('时间戳',None)
-    folder.mkdir(parents=True,exist_ok=True)
-    tmp=folder/(digest+'.'+str(os.getpid())+'.tmp')
-    tmp.write_text(json.dumps(rows,ensure_ascii=False,indent=2)+'\n')
-    try:
-        os.link(tmp,folder/(digest+'.json'))
-    finally:
-        tmp.unlink()
+        r.pop('时间戳', None)
+        result.append(r)
+    return result
 
-if __name__=='__main__':
-    if sys.argv[1:]==['rates']:
+
+def _save(digests, rows, supplement=None, note=''):
+    _private_only()
+    keys = list(dict.fromkeys(digests))
+    if not keys or not all(isinstance(k, str) and DIGEST.fullmatch(k) for k in keys):
+        raise ValueError('请指定待处理来源 SHA256')
+    folder.mkdir(parents=True, exist_ok=True)
+    # Recheck under a lock so concurrent batches cannot record overlapping sources twice.
+    with (folder / '.import.lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        available = {s['digest']: s for s in inbox_items()}
+        if not set(keys) <= available.keys():
+            raise ValueError('已处理或无此来源，未写入任何交易')
+        sources = [{k: v for k, v in available[d].items() if k != 'path'} for d in keys]
+        if supplement is None:
+            if not any(s['kind'] == 'image' for s in sources):
+                raise ValueError('文字仅作图片提示，保留至对应图片到达后一起处理')
+            payload = dict(version=2, sources=sources, rows=_transactions(rows))
+        else:
+            matches = lookup(supplement)
+            if len(matches) != 1:
+                raise ValueError('补充说明需要定位唯一交易，请用 lookup 核对流水 ID')
+            parent = matches[0]
+            receipt = json.loads((folder / (parent['digest'] + '.json')).read_text(encoding='utf-8'))
+            if isinstance(receipt, dict) and not any(s['kind'] == 'image' for s in receipt['sources']):
+                raise ValueError('补充提示只能关联到有图片凭证的流水')
+            original = supplement if DIGEST.fullmatch(supplement) else parent['digest']
+            payload = dict(version=2, sources=sources, rows=[], supplementOf=original,
+                           transactionId=parent['transactionId'])
+            if note:
+                if len(note) > 80 or re.search(r'[\x00-\x1f]|(?:\d[ -]?){9,}', note):
+                    raise ValueError('请提供不含个人标识的简短用途说明')
+                payload['note'] = note
+        # Publish hashes and transactions atomically on the same volume without replacing existing records.
+        with tempfile.NamedTemporaryFile(dir=folder, encoding='utf-8', mode='w', delete=False) as tmp:
+            temp = Path(tmp.name)
+            try:
+                json.dump(payload, tmp, ensure_ascii=False, indent=2)
+                tmp.write('\n')
+                tmp.flush()
+                os.fsync(tmp.fileno())
+                os.link(temp, folder / (keys[0] + '.json'))
+            finally:
+                temp.unlink()
+
+
+def add(digest, rows):
+    """Require at least one image per batch. Text only supplements the images."""
+    _save([digest] if isinstance(digest, str) else digest, rows)
+
+
+def attach(original, digests, note=''):
+    """Link additional evidence to an existing transaction without recording another payment."""
+    _save(digests, [], supplement=original, note=note)
+
+
+def main(args):
+    if args == ['rates']:
         exchange_rates.main()
-    elif sys.argv[1:]==['list']:
-        for d,f in pending():
-            print(json.dumps([d,str(f)],ensure_ascii=False))
-    elif sys.argv[1:2]==['add']:
-        add(sys.argv[2],json.load(sys.stdin))
-    elif sys.argv[1:] in (['build'], ['sync']):
-        if sys.argv[1]=='sync':
+    elif args == ['list']:
+        for d, f in pending():
+            print(json.dumps([d, str(f)], ensure_ascii=False))
+    elif args == ['inbox']:
+        _private_only()
+        _fetch_cloud_files()
+        print(json.dumps(list(inbox_items()), ensure_ascii=False, indent=2))
+    elif args[:1] == ['add'] and len(args) > 1:
+        add(args[1:], json.load(sys.stdin))
+    elif args[:1] == ['attach'] and len(args) > 2:
+        if args[-1] == '--note':
+            attach(args[1], args[2:-1], sys.stdin.read().strip())
+        else:
+            attach(args[1], args[2:])
+    elif args[:1] in (['lookup'], ['status']) and len(args) in (2, 4):
+        print(json.dumps(lookup(*args[1:]), ensure_ascii=False, indent=2))
+    elif args in (['build'], ['sync']):
+        if args[0] == 'sync':
             day = datetime.now(ZONE).date().isoformat()
             table = exchange_rates.update(day)
             current = table.get(day)
             if current:
                 print('汇率参考', current['source'], current['date'], '1 USD =', current['rates']['CNY'], 'CNY')
-        subprocess.run([sys.executable,str(base/'build.py')],check=True)
+        subprocess.run([sys.executable, str(base / 'build.py')], check=True)
     else:
-        sys.exit('list | add SHA256 < 交易数组.json | rates | sync | build')
+        sys.exit('list | inbox | add SHA256 [...] < 交易数组.json | attach 流水ID 补充SHA256 [...] [--note] | '
+                 'lookup 流水ID或批次或来源摘要 | lookup YYYY-MM-DD CNY 金额 | status 流水ID | rates | sync | build')
+
+
+if __name__ == '__main__':
+    try:
+        main(sys.argv[1:])
+    except (ValueError, OSError, ZoneInfoNotFoundError) as exc:
+        sys.exit(str(exc))

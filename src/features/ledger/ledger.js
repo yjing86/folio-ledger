@@ -52,7 +52,7 @@ const finance = (() => {
     const manual=new Set([...all.values()].filter(r=>r.来源==='手动'&&r.状态==='已入账').map(fingerprint))
     rows=Array.from(all.values(),r=>{
       const day=today(r.时区||config.book)
-      if(r.来源==='截图'&&r.状态==='已入账'&&!edits?.has(r.id)&&manual.has(fingerprint(r)))return {...r,状态:'待确认'}
+      if(['截图','文字','图文'].includes(r.来源)&&r.状态==='已入账'&&!edits?.has(r.id)&&manual.has(fingerprint(r)))return {...r,状态:'待确认'}
       if(r.状态==='预记'||r.状态==='已入账'&&r.日期>day)return {...r,状态:r.日期>day?'计划':'待确认'}
       return r
     })
