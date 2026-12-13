@@ -77,7 +77,7 @@ function createInventory({rows,categoryGroup,fmt,cents,fx,today,iso,esc,view,rat
     const result=cache.filter(i=>{
       const a=i.a
       if(!matches(i,scope)||category&&a.category!==category||native&&native!==a.currency)return false
-      const hay=[a.name,...(a.aliases||[]),a.category,a.note,a.date,a.currency,...(a.tags||[]),...a.extras.map(e=>e.name)].map(v=>fold(v||'')).join(' ')
+      const hay=[a.name,...(a.aliases||[]),a.category,a.finish,a.note,a.date,a.currency,...(a.tags||[]),...a.extras.map(e=>e.name)].map(v=>fold(v||'')).join(' ')
       return terms.every(t=>hay.includes(t))
     })
     const key=i=>({daily:-(i.daily??-Infinity),expensive:-(i.cost??-Infinity),days:-i.days,
@@ -108,7 +108,7 @@ function createInventory({rows,categoryGroup,fmt,cents,fx,today,iso,esc,view,rat
       <button class="as-open" data-as="detail" aria-haspopup="dialog">
         <span class="as-stage">${art(a)}</span>
         <span class="as-label"><strong>${esc(title)}</strong>
-          <span class="as-meta">${esc(subtitle)}<i></i>${num(i.days)} 天${a.extras.length?`<i></i>${a.extras.length} 笔附加`:''}</span></span>
+          <span class="as-meta">${esc(subtitle)}${a.finish?`<i></i>${esc(a.finish)}`:''}<i></i>${num(i.days)} 天${a.extras.length?`<i></i>${a.extras.length} 笔附加`:''}</span></span>
         <span class="as-sums"><span>${money(i.cost)}</span><span>${dayCost(i.daily)}<small> / 天</small></span></span>
         <span class="as-flags">${badge(i)}${flag?`<small>${flag}</small>`:''}</span>
       </button>${star(a)}

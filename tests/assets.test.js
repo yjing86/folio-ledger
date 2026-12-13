@@ -91,3 +91,11 @@ test('standalone purchases skip only the purchase link check',()=>{
   assert.equal(make()({...separate,links:['missing']}).review,true)
   assert.equal(make()({...separate,currency:'XYZ'}).review,true)
 })
+
+test('a finish is optional and does not affect costs or transaction links',()=>{
+  const item=validateAsset({...base,finish:'Silver'},()=>true)
+  assert.equal(make()(item).cost,make()(base).cost)
+  assert.deepEqual(item.links,base.links)
+  assert.throws(()=>validateAsset({...base,finish:'X'.repeat(49)},()=>true))
+  assert.throws(()=>validateAsset({...base,finish:{}},()=>true))
+})

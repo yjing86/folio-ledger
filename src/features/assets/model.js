@@ -16,7 +16,7 @@ function validateAsset(a,iso){
     !iso(a.date)||a.date<'1900-01-01'||!money(a.price)||!code(a.currency)||!rate(a.rate)||
     a.end&&(!iso(a.end)||a.end<a.date)||a.warranty&&!iso(a.warranty)||
     !money(a.sale??0)||a.saleCurrency&&!code(a.saleCurrency)||!rate(a.saleRate)||
-    !(Number.isFinite(a.target??0)&&(a.target??0)>=0&&(a.target??0)<1e10)||!text(a.note,5000)||!text(a.reason,2000)||
+    !(Number.isFinite(a.target??0)&&(a.target??0)>=0&&(a.target??0)<1e10)||!text(a.finish,48)||!text(a.note,5000)||!text(a.reason,2000)||
     !ids(a.links)||!ids(a.saleLinks)||!ids(a.candidates||[])||!ids(a.saleCandidates||[])||
     a.aliases&&(!Array.isArray(a.aliases)||!a.aliases.every(s=>typeof s==='string'&&s.length<=160))||
     a.tags&&(!Array.isArray(a.tags)||!a.tags.every(s=>text(s,80)))||

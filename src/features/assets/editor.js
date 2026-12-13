@@ -111,6 +111,7 @@ function createAssetEditor(api){
           </div>
           <div class="ae-fields">
             <label class="ae-wide">设备名称<input name="name" value="${esc(a.name)}" maxlength="100" placeholder="名称或型号" autofocus></label>
+            <label class="ae-wide">外观与配色<input name="finish" value="${esc(a.finish||'')}" maxlength="48" placeholder="颜色、表带或材质（选填）"></label>
             <label>分类<input name="category" list="ae-categories" maxlength="30" value="${esc(a.category)}" placeholder="选择或填写"></label>
             <label>使用状态<select name="status"><option value="active">在用</option><option value="idle">闲置</option><option value="retired">已退役</option></select></label>
           </div>
@@ -313,7 +314,7 @@ function createAssetEditor(api){
         if(!data)return
         extras.push(data)
       }
-      const next={...a,name:title,category,price:buy.amount,currency:buy.currency,date:buy.date,rate:buy.rate,links:buy.links,sync:buy.sync,standalone:buy.standalone,
+      const next={...a,name:title,category,finish:field('finish').value.trim(),price:buy.amount,currency:buy.currency,date:buy.date,rate:buy.rate,links:buy.links,sync:buy.sync,standalone:buy.standalone,
         end:sell?.date||'',sale:sell?.amount||0,saleCurrency:sell?.currency||'',saleRate:sell?.rate||'',saleLinks:sell?.links||[],
         saleSync:sell?.sync||false,extras,warranty,target:Number(goal),favorite:favorite.getAttribute('aria-pressed')==='true',
         idle:status.value==='idle',note:field('note').value.trim(),tags:[...new Set(field('tags').value.split(/[,，、]/).map(t=>t.trim()).filter(Boolean))]}

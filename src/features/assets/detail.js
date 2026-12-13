@@ -43,6 +43,7 @@ function detail(id){
     ${a.reason?`<div class="as-note"><b>导入时的核对说明</b><p>${esc(a.reason)}</p></div>`:''}
     <div class="as-section"><h3>设备信息</h3>${pill('edit','修改信息')}</div>
     <dl><dt>分类</dt><dd>${esc(a.category)}</dd>
+      ${a.finish?`<dt>外观与配色</dt><dd>${esc(a.finish)}</dd>`:''}
       ${warranty?`<dt>保修截止</dt><dd>${esc(warranty)}</dd>`:''}
       ${a.tags?.length?`<dt>标签</dt><dd>${a.tags.map(esc).join(' · ')}</dd>`:''}
       ${a.note?`<dt>备注</dt><dd>${esc(a.note)}</dd>`:''}
@@ -68,10 +69,10 @@ function manage(){
   const file=dialog.querySelector('input'),msg=dialog.querySelector('[role=status]'),apply=dialog.querySelector('[data-apply]')
   click('csv',()=>{
     const safe=v=>'"'+(/^[=+@\-\t\r]/.test(v)&&typeof v==='string'?"'":'')+String(v??'').replaceAll('"','""')+'"'
-    const data=[['名称','类别','状态','购入日','购入原币','原价','退役日','回收币种','回收','保修','使用天数','汇总币种','净成本','日均','关联笔数','附加费用','备注'],
+    const data=[['名称','类别','状态','购入日','购入原币','原价','退役日','回收币种','回收','保修','使用天数','汇总币种','净成本','日均','关联笔数','附加费用','备注','外观与配色'],
       ...seenList.map(i=>[i.a.name,i.a.category,status(i),i.a.date,i.a.currency,i.a.price,i.a.end,i.a.saleCurrency||i.a.currency,i.a.sale,
         i.a.warranty,i.days,base,i.cost==null?'':i.cost/100,i.daily==null?'':Number((i.daily/100).toFixed(3)),assetLinks(i.a).length,
-        i.extras.map(e=>`${e.name} ${e.currency} ${e.amount} ${e.included?'已含':'另计'}`).join(' / '),i.a.note])]
+        i.extras.map(e=>`${e.name} ${e.currency} ${e.amount} ${e.included?'已含':'另计'}`).join(' / '),i.a.note,i.a.finish])]
     download('devices-'+today()+'.csv','\ufeff'+data.map(r=>r.map(safe).join(',')).join('\r\n'),'text/csv')
   })
   click('export',()=>{
