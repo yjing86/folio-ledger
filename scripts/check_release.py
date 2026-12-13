@@ -19,6 +19,7 @@ ALLOWED = set('''
 README.md
 package.json
 catalog/us-debit.json
+scripts/assets.py
 scripts/build.py
 scripts/check_release.py
 scripts/folio/__init__.py
@@ -93,6 +94,7 @@ tests/rewards.test.js
 tests/settlement.test.js
 tests/test_ledger.py
 tests/test_inbox_notes.py
+tests/test_assets.py
 shortcuts/README.md
 shortcuts/build.py
 skills/folio-daily-review/SKILL.md
@@ -130,7 +132,7 @@ def main():
             sys.exit('缺少预期源文件 '+str(ALLOWED-paths))
         print('代码清单通过，共',len(paths),'个文件',flush=True)
         env={**os.environ,'FOLIO_DEMO':'1','PYTHONPATH':''}
-        for args in [('scripts/build.py','--demo'), ('tests/test_ledger.py',), ('tests/test_inbox_notes.py',)]:
+        for args in [('scripts/build.py','--demo'), ('tests/test_ledger.py',), ('tests/test_inbox_notes.py',), ('tests/test_assets.py',)]:
             subprocess.run([sys.executable,*args],cwd=root,check=True,env=env)
         doc=(root/'demo.html').read_text()
         if '本地数据/' in doc or 'data/local/' in doc or '/*source-rows*/' in doc or '@include ' in doc or (root/'index.html').exists():

@@ -6,7 +6,7 @@
   "scripts": {
     "demo": "python3 scripts/build.py --demo",
     "build": "python3 scripts/build.py",
-    "test": "python3 scripts/build.py --demo && FOLIO_DEMO=1 python3 tests/test_ledger.py && FOLIO_DEMO=1 python3 tests/test_inbox_notes.py && node --test tests/*.test.js",
+    "test": "python3 scripts/build.py --demo && FOLIO_DEMO=1 python3 tests/test_ledger.py && FOLIO_DEMO=1 python3 tests/test_inbox_notes.py && FOLIO_DEMO=1 python3 tests/test_assets.py && node --test tests/*.test.js",
     "check:release": "python3 scripts/check_release.py"
   }
 }
