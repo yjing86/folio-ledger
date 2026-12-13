@@ -72,11 +72,12 @@ function createInventory({rows,categoryGroup,fmt,cents,fx,today,iso,esc,view,rat
   const matches=(i,s)=>s==='all'||(s==='favorite'?i.a.favorite:s==='review'?i.review:i.status===s)
   function reset(){scope='all';category=term=native=''}
   function list(){
-    const terms=term.toLocaleLowerCase().trim().split(/\s+/).filter(Boolean)
+    const fold=value=>value.normalize('NFKC').toLowerCase().replace(/[\s·()，,\-]/g,'')
+    const terms=term.trim().split(/\s+/).map(fold).filter(Boolean)
     const result=cache.filter(i=>{
       const a=i.a
       if(!matches(i,scope)||category&&a.category!==category||native&&native!==a.currency)return false
-      const hay=[a.name,a.category,a.note,a.date,a.currency,...(a.tags||[]),...a.extras.map(e=>e.name)].join(' ').toLowerCase()
+      const hay=[a.name,...(a.aliases||[]),a.category,a.note,a.date,a.currency,...(a.tags||[]),...a.extras.map(e=>e.name)].map(v=>fold(v||'')).join(' ')
       return terms.every(t=>hay.includes(t))
     })
     const key=i=>({daily:-(i.daily??-Infinity),expensive:-(i.cost??-Infinity),days:-i.days,
@@ -95,14 +96,17 @@ function createInventory({rows,categoryGroup,fmt,cents,fx,today,iso,esc,view,rat
   }
   function card(i){
     const a=i.a
+    const variant=/^(.+?)（([^（）]+)）$/.exec(a.name)
+    const title=variant?variant[1]:a.name
+    const subtitle=variant?variant[2].replace(/，/g,' · '):a.category
     const flag=i.missing?'缺汇率':i.parts.some(p=>p.invalid)?'关联已变更':!i.buy.ids.length&&!i.buy.standalone?'待关联':
       i.warranty!==null&&i.warranty>=0&&i.warranty<=30?'保修将到期':scope==='review'?
         (i.buy.review?'购入价差':i.sale?.review?'回款待核':'附加费待核'):''
     return `<div class="as-item" data-device="${a.id}">
       <button class="as-open" data-as="detail" aria-haspopup="dialog">
         <span class="as-stage">${art(a)}</span>
-        <span class="as-label"><strong>${esc(a.name)}</strong>
-          <span class="as-meta">${esc(a.category)}<i></i>${num(i.days)} 天${a.extras.length?`<i></i>${a.extras.length} 笔附加`:''}</span></span>
+        <span class="as-label"><strong>${esc(title)}</strong>
+          <span class="as-meta">${esc(subtitle)}<i></i>${num(i.days)} 天${a.extras.length?`<i></i>${a.extras.length} 笔附加`:''}</span></span>
         <span class="as-sums"><span>${money(i.cost)}</span><span>${dayCost(i.daily)}<small> / 天</small></span></span>
         <span class="as-flags">${badge(i)}${flag?`<small>${flag}</small>`:''}</span>
       </button>${star(a)}

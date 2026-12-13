@@ -18,6 +18,7 @@ function validateAsset(a,iso){
     !money(a.sale??0)||a.saleCurrency&&!code(a.saleCurrency)||!rate(a.saleRate)||
     !(Number.isFinite(a.target??0)&&(a.target??0)>=0&&(a.target??0)<1e10)||!text(a.note,5000)||!text(a.reason,2000)||
     !ids(a.links)||!ids(a.saleLinks)||!ids(a.candidates||[])||!ids(a.saleCandidates||[])||
+    a.aliases&&(!Array.isArray(a.aliases)||!a.aliases.every(s=>typeof s==='string'&&s.length<=160))||
     a.tags&&(!Array.isArray(a.tags)||!a.tags.every(s=>text(s,80)))||
     a.photo&&(!text(a.photo,280000)||!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(a.photo))||
     !Array.isArray(a.extras)||!a.extras.every(e=>e&&ids(e.candidates||[])&&text(e.name,160)&&e.name?.trim()&&
