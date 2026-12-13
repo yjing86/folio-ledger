@@ -81,7 +81,7 @@ for (const [label,key] of [['普通收入','收入年度'],['净支出','支出�
 }
 const years = records.filter(row => row.收入年度 != null)
 function drawChart(id, rows, series, step, columns) {
-  const panel = document.getElementById(id)
+  const panel = area.querySelector('#'+id)
   const svg = panel.querySelector('svg')
   const readout = panel.querySelector('.readout')
   const values = rows.flatMap(row => series.map(item => item.value(row)))
@@ -168,7 +168,7 @@ drawChart('cash',years,[
   {key:'收入年度',label:'普通收入',color:'var(--fn-teal)',value:r=>r.收入年度},
   {key:'支出年度',label:'净支出',color:'var(--fn-blue)',value:r=>-r.支出年度}
 ],100000,true)
-drawChart('assets',years,[{key:'资产总计',label:'累计结余',color:'var(--accent)',value:r=>r.资产总计}],150000,false)
+drawChart('annual-balance',years,[{key:'资产总计',label:'累计结余',color:'var(--accent)',value:r=>r.资产总计}],150000,false)
 
 records.forEach(row => {
   const tr = table.insertRow(0)

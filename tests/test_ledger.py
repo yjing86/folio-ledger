@@ -1,5 +1,6 @@
 """Verify history, transactions, web output and annual reports. Isolate test writes in temporary directories."""
 import io
+from html.parser import HTMLParser
 import json
 from contextlib import redirect_stdout, redirect_stderr
 from hashlib import sha256
@@ -466,6 +467,18 @@ def test_inbox_migration():
                     raise AssertionError('Demo mode must not access either inbox')
 
 
+class PageIds(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.seen = set()
+
+    def handle_starttag(self, tag, attrs):
+        key = dict(attrs).get('id')
+        if key:
+            assert key not in self.seen, f'Duplicate page ID: {key}'
+            self.seen.add(key)
+
+
 def test_data():
     original = data('日常记账/历史流水.json')
     source = list(book.history_rows())
@@ -488,6 +501,10 @@ def test_data():
         for k in KEYS:
             assert Decimal(item['明细'][k])+terms[k] == Decimal(item['年报'][k])
     doc = PAGE.read_text()
+    ids = PageIds()
+    ids.feed(doc)
+    ids.close()
+    assert {'assets', 'cash', 'annual-balance', 'year-rows'} <= ids.seen
     payload = json.loads(re.search(r'<script id="finance-source" type="application/json">(.*?)</script>',doc,re.S).group(1))
     rows = list(book.ledger_rows())
     assert payload['rows'] == [[r.get(k) if k == '用途标记' else r.get(k,'') for k in payload['fields']] for r in rows]
