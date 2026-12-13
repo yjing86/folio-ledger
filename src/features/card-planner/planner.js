@@ -69,16 +69,27 @@ const planView = (() => {
     plus:'M5 12h14M12 5v14',edit:'m15 6 3 3M4 20l4-1L20 7l-3-3L5 16Z',
     compare:'M5 7h15l-4-4m3 14H4l4 4',check:'M4 12l5 5L20 6'
   })[name]}"/></svg>`
+  const artFailures=new Set()
   function art(p, lazy=true){
-    if(p.art){
+    if(p.art&&!artFailures.has(p.id)){
       if(['fidelity-cma','hsbc-us-premier-checking','wells-everyday','venmo-debit','cash-app-card'].includes(p.id)){
-        return `<span class="product-art crop crop-${p.id}" style="background-image:url('${p.art}')" aria-hidden="true"></span>`
+        return `<span class="product-art crop crop-${p.id}" aria-hidden="true"><img data-art="${p.id}" src="${esc(p.art)}" alt="" ${lazy?'loading="lazy"':''} decoding="async"></span>`
       }
-      return `<img class="product-art" alt="" src="${esc(p.art)}" ${lazy?'loading="lazy"':''} decoding="async">`
+      return `<img class="product-art" data-art="${p.id}" alt="" src="${esc(p.art)}" ${lazy?'loading="lazy"':''} decoding="async">`
     }
     const tone=({'chase-premier-plus-checking':215,'chase-private-client-checking':224,'schwab-investor':199,'sofi-checking':179,'capital-one-360':219,'citi-access':204,'citi-regular':227,'bofa-advantage-plus':350,'pnc-virtual-wallet':24})[p.id]||212
     return `<span class="product-art illustration art-${p.id}" aria-hidden="true" style="--h:${tone}"><b>${esc(p.issuer)}</b><i></i><small>${p.kind==='debit'?'DEBIT':'CREDIT'}</small></span>`
   }
+  // A missing or unreadable local file should leave a usable card in every view.
+  for(const surface of [root,modal])surface.addEventListener('error',event=>{
+    const img=event.target
+    const p=byId.get(img.dataset?.art)
+    if(!p)return
+    artFailures.add(p.id)
+    const frame=img.closest('.product-art')
+    if(frame)frame.outerHTML=art(p)
+    if(surface===modal&&$('artDisclaimer'))$('artDisclaimer').hidden=false
+  },true)
   function gauge(a){
     const ring = Array.from({length:5},(_,i)=>`<circle class="${i<a.n?'used':a.unknown?'pending':''}" cx="55" cy="55" r="47" pathLength="100" stroke-dasharray="16.8 83.2" transform="rotate(${i*72-84} 55 55)"/>`).join('')
     return `<span class="gauge"><svg viewBox="0 0 110 110" aria-hidden="true">${ring}</svg>
@@ -286,7 +297,7 @@ const planView = (() => {
       <h3>${p.kind==='debit'?'用卡与费用':'主要权益'}</h3>${benefits(p)}
       <details class="plan-fit"><summary>适用场景</summary><p>${esc(p.fit)}</p></details>
       <div class="plan-links">${sources(p)}</div>
-      <small>${checked(p)}${p.art?'':' · 示意卡面'}</small></div>`
+      <small>${checked(p)}<span id="artDisclaimer" ${p.art&&!artFailures.has(p.id)?'hidden':''}> · 示意卡面</span></small></div>`
     openModal('detail',body)
     const form=$('planForm')
     const fields=form.elements

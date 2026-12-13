@@ -68,12 +68,16 @@ body:has(#plan:not([hidden])){--wash:#299cde}
 .product-image{display:block;width:36%;max-width:135px;flex:none;perspective:540px}
 .product-art{display:block;width:100%;aspect-ratio:1.59;object-fit:contain;filter:drop-shadow(0 5px 5px #0003);transition:transform .38s var(--ease)}
 .product-art[src$="apple-card.jpg"]{object-fit:cover;object-position:center top;border-radius:6% / 9%}
-.product-art.crop{background-position:center;background-repeat:no-repeat;border-radius:6% / 9%}
-.product-art.crop-venmo-debit{background-size:196.32% 310.68%;background-position:49.84% 23.62%}
-.product-art.crop-cash-app-card{background-size:252.84% 267.65%;background-position:15.51% 49.83%}
-.crop-fidelity-cma{background-size:181% auto}
-.crop-hsbc-us-premier-checking{background-size:223% auto}
-.crop-wells-everyday{background-size:143% auto;background-position:50% 99%!important}
+.product-art.crop{position:relative;overflow:hidden;border-radius:6% / 9%}
+.product-art.crop img{position:absolute;left:50%;top:50%;width:var(--art-width);max-width:none;translate:-50% -50%}
+.crop-venmo-debit{--art-width:196.32%}
+.crop-cash-app-card{--art-width:252.84%}
+.product-art.crop-venmo-debit img{left:-48%;top:-49.76%;height:310.68%;translate:none}
+.product-art.crop-cash-app-card img{left:-23.71%;top:-83.54%;height:267.65%;translate:none}
+.crop-fidelity-cma{--art-width:181%}
+.crop-hsbc-us-premier-checking{--art-width:223%}
+.crop-wells-everyday{--art-width:143%}
+.product-art.crop-wells-everyday img{top:99%;translate:-50% -99%}
 .product-art[src$="chase-secure-banking.jpg"]{border-radius:6% / 9%}
 .product-open:hover .product-art{transform:translateY(-3px) rotateY(-9deg) rotateX(5deg) rotate(-2deg)}
 .illustration{position:relative;isolation:isolate;border-radius:6% / 9%;background:linear-gradient(145deg,hsl(var(--h) 50% 49%),hsl(var(--h) 63% 21%));overflow:hidden;color:#fff;container-type:inline-size}
