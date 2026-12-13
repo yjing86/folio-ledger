@@ -57,8 +57,14 @@ const healthView=(()=>{
     if(adding&&requested==='meals'){
       adding=false
       requestAnimationFrame(()=>{
-        if(active&&requested==='meals'&&!frame?.contentDocument?.querySelector('dialog[open]'))
-          frame?.contentDocument?.getElementById('newMeal')?.click()
+        const doc=frame?.contentDocument
+        if(!active||requested!=='meals'||!doc||doc.querySelector('dialog[open]'))return
+        const date=doc.getElementById('mealDate')
+        if(date){
+          date.value=today(Intl.DateTimeFormat().resolvedOptions().timeZone)
+          date.dispatchEvent(new Event('change',{bubbles:true}))
+        }
+        doc.getElementById('newMeal')?.click()
       })
     }
     size()
@@ -114,6 +120,12 @@ const healthView=(()=>{
       window.dispatchEvent(new HashChangeEvent('hashchange',{oldURL,newURL:location.href}))
     })
     journal.addEventListener('keydown',escape)
+    journal.addEventListener('keydown',e=>{
+      if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'&&!journal.querySelector('dialog[open]')){
+        e.preventDefault()
+        folioCommands.open()
+      }
+    })
     navigate()
   }
   function disconnect(){

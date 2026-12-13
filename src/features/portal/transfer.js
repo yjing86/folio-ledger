@@ -50,9 +50,8 @@ const portalTransfer=(()=>{
     if(key==='finance-ledger-v2'||key==='folio-devices-v1'){
       ensure(Array.isArray(v)&&v.every(x=>record(x)&&typeof x.id==='string')&&new Set(v.map(x=>x.id)).size===v.length)
       if(key==='finance-ledger-v2'){
-        const checked=finance.validateImport(v)
-        ensure(checked.length===v.length)
-        return checked
+        // Use the ledger's own validator to omit retired IDs without losing unrelated edits.
+        return finance.validateImport(v)
       }
       ensure(v.every(x=>/^[a-z0-9][a-z0-9-]{0,90}$/.test(x.id)&&(x.patch===null||record(x.patch))&&
         (x.known===undefined||Number.isInteger(x.known)&&x.known>=0)))
