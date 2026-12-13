@@ -11,7 +11,7 @@ from .reconciliation import (INVESTMENTS, TRANSFERS, REFUND_RECEIPTS, ZERO, amou
 from . import exchange_rates
 
 BOOK = DATA / '日常记账'
-FIELDS = 'id 日期 类型 分类 备注 金额 币种 渠道 商户 状态 来源 定位 原分类 汇率 时区 到期入账 奖励说明 用途标记'.split()
+FIELDS = 'id 日期 类型 分类 备注 金额 币种 渠道 商户 状态 来源 定位 原分类 原金额 汇率 时区 到期入账 奖励说明 用途标记'.split()
 
 
 def apply_purpose(row, correction=None):
@@ -62,6 +62,12 @@ def history_rows(rewards=None):
         if merchant:
             r['商户'] = merchant
         reward = linked.get(r['id'])
+        if '金额' in edit:
+            value = amount(edit['金额'])
+            if (reward or not value.is_finite() or not 0 < value < 10**12 or
+                    value != value.quantize(Decimal('.01'))):
+                raise ValueError('修正金额应为正数且精确到分，银行奖励请在奖励记录中修正')
+            r.update(原金额=r['金额'], 金额=format(value, '.2f'))
         if reward:
             received = amount(reward['确认到账'])
             currency = reward['币种']

@@ -134,7 +134,7 @@ python3 scripts/transactions.py rates   # Refresh the file cache
 python3 scripts/transactions.py sync    # Refresh rates and rebuild the page
 ```
 
-Use `单笔修正` in `设置.json` for exceptions keyed by transaction ID. Set `重复于` to the ID of the record to keep when excluding a duplicate. For confirmed future income, set `到期入账` to `true` to include it when its transaction date arrives. Other planned entries require confirmation when due.
+Use `单笔修正` in `设置.json` for exceptions keyed by transaction ID. For a verified purchase price correction, set `金额` to a positive decimal amount in the original currency. The imported file remains intact, each corrected row retains `原金额`, and prior annual reports are reconciled again. Set `重复于` to the ID of the record to keep when excluding a duplicate. For confirmed future income, set `到期入账` to `true` to include it when its transaction date arrives. Other planned entries require confirmation when due.
 
 ## Import screenshots and notes from iCloud
 

@@ -523,7 +523,7 @@ function createLedgerUI(api) {
       el.value=el.name==='状态'&&editing.状态==='计划'?'已入账':editing[el.name]||''
     }
     get('edit-title').textContent=row?'编辑明细':'记一笔'
-    get('provenance').textContent=[editing.来源,editing.定位,editing.奖励说明].filter(Boolean).join(' · ')
+    get('provenance').textContent=[editing.来源,editing.定位,editing.原金额&&'原始导出金额 '+editing.原金额,editing.奖励说明].filter(Boolean).join(' · ')
     const action=row&&api.deviceAction?.(row)
     const device=get('device')
     device.hidden=!action

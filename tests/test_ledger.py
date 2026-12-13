@@ -40,6 +40,28 @@ def test_corrections():
     assert totals['收入年度'] == 2 and totals['投资年度'] == 1
 
 
+def test_corrected_purchase_amount():
+    row = dict(id='receipt', 日期='2023-05-01', 类型='支出', 分类='购物', 备注='', 金额='1.00', 币种='CNY', 状态='已入账')
+    changes = {'receipt': {'金额': '45.25'}}
+    with tempfile.TemporaryDirectory() as folder, patch.object(book, 'BOOK', Path(folder)), \
+            patch.dict(book.CORRECTIONS, changes, clear=True):
+        original = book.BOOK / '历史流水.json'
+        original.write_text(json.dumps([row]))
+        fixed, = book.history_rows({})
+        assert fixed['金额'] == '45.25' and fixed['原金额'] == '1.00'
+        assert json.loads(original.read_text()) == [row]
+        extras, audit = reconcile([fixed], [{'年度': '2023', '支出年度': '-40.00'}])
+        assert audit[0]['补充']['支出年度'] == '5.25'
+        assert summarize([fixed] + extras)[0]['支出年度'] == Decimal('-40')
+        for bad in ['0', '-1', '1.222', 'NaN']:
+            changes['receipt']['金额'] = bad
+            try:
+                list(book.history_rows({}))
+            except ValueError:
+                continue
+            raise AssertionError('Invalid correction accepted')
+
+
 def test_purpose_tags():
     sample = dict(日期='2020-01-01', 商户='示例', 金额='25.00', 币种='CNY', 类型='支出',
                   分类='礼物', 渠道='', 状态='已入账', 备注='')
@@ -606,6 +628,7 @@ def test_insights():
 
 if __name__ == '__main__':
     test_corrections()
+    test_corrected_purchase_amount()
     test_purpose_tags()
     test_rewards()
     test_fx()

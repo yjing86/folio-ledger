@@ -46,6 +46,7 @@ const finance = (() => {
     r.来源=src?.来源||'手动'
     r.定位=src?.定位||''
     r.原分类=src?.原分类||src?.分类||''
+    r.原金额=src?.原金额||''
     r.到期入账=src?.到期入账||''
     r.奖励说明=src?.奖励说明&&r.币种===src.币种&&cents(r)===cents(src)?src.奖励说明:''
     return r
