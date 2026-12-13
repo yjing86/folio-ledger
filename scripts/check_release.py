@@ -30,6 +30,7 @@ src/features/card-planner/planner.js
 src/features/dashboard/dashboard.css
 src/features/dashboard/dashboard.js
 src/features/dashboard/insights.js
+src/features/ledger/categories.js
 src/features/ledger/editor.js
 src/features/ledger/ledger.css
 src/features/ledger/ledger.js
@@ -64,6 +65,7 @@ src/styles/base.css
 src/styles/motion.css
 src/styles/navigation.css
 src/styles/theme.css
+tests/rewards.test.js
 tests/settlement.test.js
 tests/test_ledger.py
 '''.split())

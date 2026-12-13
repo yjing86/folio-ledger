@@ -8,6 +8,8 @@ const finance = (() => {
   const fixed=new Map(pack.rows.map(row=>[row[0],Object.fromEntries(pack.fields.map((key,i)=>[key,row[i]]))]))
   pack.rows=null
   const storageKey='finance-ledger-v2'
+  const primaryCodes=['CNY','USD','HKD']
+  const unitLabel=code=>({CNY:'人民币',USD:'美元',HKD:'港币',EUR:'欧元',GBP:'英镑',JPY:'日元'}[code]||code)
   const el=id=>document.getElementById(id)
   const esc=v=>String(v??'').replace(/[<>"'&]/g,s=>'&#'+s.charCodeAt(0)+';')
   const cents=r=>Math.round(Number(r.金额)*100)||0
@@ -63,6 +65,7 @@ const finance = (() => {
       rows.push(annualDifference(target,recorded,today()))
     }
     active=rows.filter(r=>r.状态==='已入账')
+    if(combined&&!primaryCodes.includes(currency)&&!convertedCodes().includes(currency))currency='CNY'
     project()
   }
   function project(){
@@ -70,8 +73,8 @@ const finance = (() => {
     if(!combined){report=active.filter(r=>r.币种===currency);return}
     report=[]
     for(const row of active){
+      if(currency!=='CNY'&&yearOf(row)<'2026')continue
       if(row.币种===currency){report.push(row);continue}
-      if(currency==='USD'&&yearOf(row)<'2026')continue
       const q=fx.quote(row,currency)
       if(!q){missing.push(row);continue}
       report.push({...row,金额:(q.value/100).toFixed(2),币种:currency})
@@ -89,11 +92,16 @@ const finance = (() => {
       merge()
       if(page==='#ledger')ledger.reprice()
       else if(page==='#rewards')rewardView()
-      else if((page==='#home'||page==='#investments')&&(combined||currency==='CNY')&&
-          (prev.length!==report.length||prev.some((r,i)=>r.id!==report[i].id||r.金额!==report[i].金额))){
-        const opened=[...document.querySelectorAll(page+' details')].map(el=>el.open)
-        show(page,true)
-        document.querySelectorAll(page+' details').forEach((el,i)=>{el.open=!!opened[i]})
+      else if(page==='#home'||page==='#investments'){
+        const optionsChanged=(page!=='#home'||year>='2026')&&
+          document.querySelectorAll(page+' .fn-unit option[value^="ALL-"]').length!==convertedCodes().length
+        const pricesChanged=(combined||currency==='CNY')&&
+          (prev.length!==report.length||prev.some((r,i)=>r.id!==report[i].id||r.金额!==report[i].金额))
+        if(optionsChanged||pricesChanged){
+          const opened=[...document.querySelectorAll(page+' details')].map(el=>el.open)
+          show(page,true)
+          document.querySelectorAll(page+' details').forEach((el,i)=>{el.open=!!opened[i]})
+        }
       }
     }
     paintRate()
@@ -127,7 +135,7 @@ const finance = (() => {
   function bindRates(container){
     paintRate()
     const btn=container.querySelector('.fx-missing')
-    if(btn)btn.onclick=()=>view({status:'已入账',missing:currency,from:btn.dataset.period||'',yearPrefix:btn.dataset.period,base:currency})
+    if(btn)btn.onclick=()=>view({status:'已入账',missing:currency,from:btn.dataset.period||(currency==='CNY'?'':'2026'),yearPrefix:btn.dataset.period,base:currency})
   }
   function commit(changes,removeId){
     try{
@@ -199,8 +207,10 @@ const finance = (() => {
     }
     return f
   }
+  /* @include features/rewards/rewards.js */
+  /* @include features/ledger/categories.js */
   merge()
-  const ledger=createLedgerUI({settle,yearOf,bucket,signed,zone:()=>config.book,rows:()=>rows,save,today,fmt,cents,openBackup,fx,rateBar,paintRate})
+  const ledger=createLedgerUI({categoryGroup,settle,yearOf,bucket,signed,zone:()=>config.book,rows:()=>rows,save,today,fmt,cents,openBackup,fx,rateBar,paintRate})
   function view(f={},create=false){
     inbound={base:combined?currency:'CNY',...f};startNew=create
     if(location.hash==='#ledger')show('#ledger')
@@ -209,7 +219,10 @@ const finance = (() => {
   const sum=(list,fn=cents)=>list.reduce((n,r)=>n+fn(r),0)
   const group=(list,field,amount=cents)=>{
     const items=new Map()
-    for(const r of list)items.set(r[field],(items.get(r[field])||0)+amount(r))
+    for(const r of list){
+      const key=typeof field==='function'?field(r):r[field]
+      items.set(key,(items.get(key)||0)+amount(r))
+    }
     return [...items.entries()].sort((a,b)=>b[1]-a[1])
   }
   const yearsList=()=>[...new Set([today().slice(0,4),...active.map(yearOf)])].sort().reverse()
@@ -217,17 +230,24 @@ const finance = (() => {
     return {year:y,currency:detailCurrency(),status:'已入账',mode:combined?'priced':''}
   }
   function yearView(y,flow=''){view({...yearFilters(y),flow})}
-  const codes=()=>[...new Set(['CNY','USD',...rows.map(r=>r.币种).filter(x=>/^[A-Z]{3}$/.test(x))])]
+  const codes=()=>[...new Set([...primaryCodes,...rows.map(r=>r.币种).filter(x=>/^[A-Z]{3}$/.test(x))])]
+  function convertedCodes(){
+    // Additional currencies without a quote remain available as native filters.
+    const extra=new Set(active.map(r=>r.币种).filter(code=>!primaryCodes.includes(code)))
+    if(!extra.size)return [...primaryCodes]
+    const quotes=Object.values(fx.snapshot())
+    return [...primaryCodes,...[...extra].filter(code=>quotes.some(q=>Object.hasOwn(q.rates,code))).sort()]
+  }
   const opt=(v,l,w)=>'<option value="'+esc(v)+'" '+(v===w?'selected':'')+'>'+esc(l)+'</option>'
   function unit(){
     const selected=combined?'ALL-'+currency:currency
-    const usd=page!=='#home'||year>='2026'
-    return '<select class="fn-unit" aria-label="报表币种">'+opt('ALL-CNY','折合人民币',selected)+
-      (usd?opt('ALL-USD','折合美元',selected):'')+codes().map(c=>opt(c,'仅 '+c,selected)).join('')+'</select>'
+    const options=page==='#home'&&year<'2026'?['CNY']:convertedCodes()
+    return '<select class="fn-unit" aria-label="报表币种">'+
+      options.map(c=>opt('ALL-'+c,'折合'+unitLabel(c),selected)).join('')+
+      codes().map(c=>opt(c,'仅 '+c,selected)).join('')+'</select>'
   }
   const cash=v=>fmt(v,currency)
   /* @include features/reports/report.js */
-  /* @include features/rewards/rewards.js */
   /* @include features/dashboard/dashboard.js */
   function show(hash,refreshing=false){
     page=hash

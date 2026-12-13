@@ -1,5 +1,5 @@
 const historicYears = /*history*/null
-function printAnnual(records) {
+function printAnnual(records,cash) {
 const area = document.querySelector('#investments')
 for(const item of area.querySelectorAll('.stats, .plot, .readout, #bars, #breakdown, #audit, #year-rows, #total, #year, #profit'))item.replaceChildren()
 area.querySelector('.overview').hidden=!records.length
@@ -10,10 +10,9 @@ const firstInvestment = records.findIndex(row => row.待结算 || Object.keys(ro
 const invested = firstInvestment < 0 ? [] : records.slice(firstInvestment)
 area.querySelector('.overview').hidden=!invested.length
 const maxProfit = Math.max(...invested.map(row => Math.abs(row.投资年度)))
-const money = new Intl.NumberFormat('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2,signDisplay:'exceptZero'})
-const format = value => value == null ? '—' : money.format(value)
+const format = (value,plus=true) => value == null ? '—' : (plus&&value>0?'+':'')+cash(Math.round(value*100))
 const display = (row,key) => key==='支出年度'?-row[key]:row[key]
-const netFormat=(row,key)=>key==='投资年度'&&row.待结算?'待结算':['支出年度','收入年度'].includes(key)?display(row,key).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2}):format(row[key])
+const netFormat=(row,key)=>key==='投资年度'&&row.待结算?'待结算':format(display(row,key),!['支出年度','收入年度'].includes(key))
 const tone = value => value < 0 ? 'loss' : value > 0 ? 'gain' : ''
 const bars = document.querySelector('#bars')
 const table = area.querySelector('#year-rows')
@@ -190,6 +189,14 @@ records.forEach(row => {
       btn.setAttribute('aria-label',row.年度+' '+({收入年度:'普通收入',支出年度:'净支出',投资年度:'投资净收益',年度结余:'年度结余'})[key]+' '+btn.textContent+(key==='投资年度'&&row.待结算?' 年度结算':' 查看明细'))
       btn.onclick=()=>row.待结算&&key==='投资年度'?finance.settle(row.年份):finance.yearView(row.年份,({收入年度:'income',支出年度:'expense',投资年度:'investment'})[key])
       cell.append(btn)
+      if(key==='收入年度'&&row.奖励编号.length){
+        const reward=document.createElement('button')
+        reward.className='reward-income'
+        reward.textContent='含银行奖励 '+cash(row.奖励小计)
+        reward.setAttribute('aria-label',row.年度+' 普通收入中'+reward.textContent+'，查看 '+row.奖励编号.length+' 笔明细')
+        reward.onclick=()=>finance.view({ids:new Set(row.奖励编号),base:row.币种})
+        cell.append(reward)
+      }
     }else cell.textContent = format(row[key])
     if (key.startsWith('投资')) cell.className = tone(row[key])
   }

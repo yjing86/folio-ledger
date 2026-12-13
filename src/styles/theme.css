@@ -118,34 +118,6 @@ tbody tr:not(.selected):hover td{background-color:color-mix(in srgb,var(--panel)
 tr.selected td{background:color-mix(in srgb,var(--accent) 7%,var(--panel))}
 #investments .mark:focus-visible{outline:none}
 .fn-events button:last-child,.fn-incomes button:last-child{border-bottom:none}
-#rewards .wheelPanel{padding:14px}
-#rewards .stats{grid-template-columns:repeat(3,minmax(0,1fr))}
-#rewards .stats button{text-align:left;transition:border-color .2s}
-#rewards .stats button:enabled:hover{border-color:var(--accent)}
-#rewards .stats small{display:block;color:var(--muted);font-size:13px}
-#rewards .stats b+small{margin-top:5px}
-#rewards .reward-list{padding-block:var(--pad) 8px;min-width:0}
-#rewards .reward-list header{display:flex;flex-wrap:wrap;align-items:center;gap:5px;justify-content:space-between;padding-bottom:9px;border-bottom:1px solid var(--line)}
-#rewards .reward-list h2{margin:0}
-#rewards .reward-list header small{color:var(--muted);font-size:13px}
-#reward-body>.reward-list+.reward-list,#reward-body>.rewardLayout+.reward-list{margin-top:var(--gap)}
-#rewards .bonusRow>span:first-child small{padding-left:19px}
-#rewards .bonusRow strong:before{align-self:flex-start;margin-top:.41em}
-#rewards .bonusRow:last-child{padding-bottom:10px}
-@media(max-width:690px){
- #rewards .top{flex-wrap:wrap}
- #rewards .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
- #rewards .stats button:first-child{grid-column:1/-1}
- #rewards .stats button:first-child b{font-size:28px}
- #rewards .stats small,#rewards .bonusRow small{font-size:12px}
- #rewards .stats button:not(:first-child) b{font-size:clamp(16px,4.8vw,22px)}
- #rewards .bonusRow>span:first-child small{padding-left:0}
- #rewards .bonusRow strong:before{display:none}
-}
-#rewards .bonusRow{gap:10px;overflow-wrap:anywhere}
-#rewards .bonusRow strong{font-size:16px;line-height:1.4;min-width:0;text-wrap:balance}
-#rewards .bonusRow b{font-size:clamp(17px,2vw,22px);letter-spacing:-.02em}
-
 /* 卡包和规划共用边框、卡片层级与悬停状态。 */
 #wallet .tile,.ptCard,.plan-pair{background:var(--panel)}
 #wallet .tile{height:100%;display:flex;flex-direction:column;align-items:stretch}
@@ -240,8 +212,6 @@ dialog #details a,.ptLinks a,.plan-links a{font-size:13px;text-underline-offset:
  #checks .months input,#checks .months button,#ptFilters button,#ptMissing,#planTabs button{min-height:42px}
  :is(.fn-tools button,.fn-tools select,.months button,.records-btn,.ptButton,#ledger .ld-btn){min-height:40px}
  #ledger .ld-search input,#plan input:not([type=checkbox]),#pointsDialog #ptBody input:not([type=checkbox]),#checks input:not([type=checkbox]){font-size:16px}
- #rewards .wheelPanel{padding:10px}
- #rewards .bonusRow strong{font-size:15px}
 }
 @media(max-width:440px){
  .fn-title .fn-tools{grid-template-columns:repeat(2,minmax(0,1fr))}

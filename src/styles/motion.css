@@ -49,19 +49,6 @@ dialog.leaving::backdrop{animation:unveil .17s both}
 .sparkDot{opacity:0;transition:opacity .15s}
 .sparkDot.selected-year{opacity:1}
 .charts .readout{min-height:27px}
-#rewards .stats b{font-size:clamp(23px,3vw,34px);letter-spacing:-.036em}
-.rewardLayout{display:grid;grid-template-columns:minmax(310px,.84fr) minmax(0,1.6fr);gap:var(--gap)}
-.wheelPanel{display:grid;place-items:center}
-.rewardWheel,.wheelLabel{grid-area:1/1}
-.rewardWheel{display:block;width:min(100%,292px)}
-.rewardWheel circle{transition:opacity .22s,stroke-width .25s var(--ease);cursor:pointer}
-.rewardWheel .dim{opacity:.34}
-.rewardWheel .lit{stroke-width:32}
-.wheelLabel{display:grid;justify-items:center;gap:3px;pointer-events:none;font-variant-numeric:tabular-nums;max-width:70%;text-align:center}
-#rewards .wheelLabel strong{font-size:clamp(22px,2.5vw,31px);letter-spacing:-.04em}
-.bonusRow strong{display:flex;gap:10px;align-items:center}
-.bonusRow strong:before{content:"";flex:none;width:9px;height:9px;border-radius:50%;background:var(--bank-color,var(--muted))}
-.bonusRow.emphasized strong{color:var(--bank-color)}
 .entry>label input{transition:box-shadow .18s;border-radius:5px}
 .entry>label:hover input{box-shadow:0 0 0 4px color-mix(in srgb,var(--tint) 12%,transparent)}
 .entry b{transition:color .24s}
@@ -69,10 +56,6 @@ dialog.leaving::backdrop{animation:unveil .17s both}
 .completion{display:grid;place-items:center;width:52px;aspect-ratio:1;float:right;margin:0 0 5px 15px;border-radius:50%;color:var(--tint);font-size:12px;font-weight:650;font-variant-numeric:tabular-nums;background:radial-gradient(circle closest-side,var(--panel) 83%,transparent 85%),conic-gradient(var(--tint) var(--filled),var(--line) 0);transition:--filled .4s var(--ease)}
 .checkHead progress{position:absolute;clip-path:inset(50%);width:1px;height:1px}
 @media(max-width:840px){
-  .rewardLayout{grid-template-columns:1fr}
-  .rewardWheel{width:220px}
-  #rewards .stats b{font-size:clamp(19px,5.4vw,28px)}
-  .wheelPanel{padding:12px}
   .completion{width:44px;margin-left:8px;font-size:11px}
   .entry>label{min-height:44px}
 }

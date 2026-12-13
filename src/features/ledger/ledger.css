@@ -47,8 +47,11 @@
 #ledger .ld-tab[aria-pressed=true]{background:var(--ld-wash);color:var(--accent)}
 #ledger .ld-tab:hover{color:var(--accent)}
 #ledger .ld-scopes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr)) auto auto;gap:8px;margin:0 var(--ld-pad) 16px}
-#ledger .ld-applied{display:flex;flex-wrap:wrap;gap:7px;margin:-4px var(--ld-pad) 12px}
-#ledger .ld-scope-chip{display:inline-flex;align-items:center;gap:7px;background:var(--ld-wash);color:var(--accent);font-size:12px;font-weight:560;min-height:31px;padding:0 10px;border-radius:20px}
+#ledger .ld-applied,#ld-chips{display:flex;align-items:center;flex-wrap:wrap;gap:7px;min-width:0}
+#ledger .ld-applied{margin:-4px var(--ld-pad) 12px}
+#ld-detail-filter{display:inline-flex;align-items:center;gap:8px;max-width:100%;padding-left:2px;color:var(--muted);font-size:12px;white-space:nowrap}
+#ledger #ld-category{height:33px;min-width:0;max-width:min(250px,62vw);font-size:13px}
+#ledger .ld-scope-chip{display:inline-flex;align-items:center;gap:7px;background:var(--ld-wash);color:var(--accent);font-size:12px;font-weight:560;min-height:31px;padding:0 10px;border-radius:20px;overflow-wrap:anywhere;max-width:100%}
 #ledger .ld-scope-chip svg{width:14px;height:14px}
 #ledger select,#ledger input{display:block;font:inherit;color:var(--ink);max-width:100%;min-width:0}
 #ledger select,#ledger .ld-search,#ld-form input{

@@ -46,7 +46,7 @@
       (list.length?'<div id="fn-readout" aria-live="polite"></div>'+curve(series):empty('这段时间暂无 '+currency+' 已入账流水'))+'</section>'
   }
   function ring(list){
-    const spend=list.filter(spending),groups=group(spend,'分类'),total=sum(spend)
+    const spend=list.filter(spending),groups=group(spend,categoryGroup),total=sum(spend)
     if(!total)return section('支出结构',link('out','查看支出'),empty('暂无支出'))
     const n=groups.length>6?5:6,pieces=groups.slice(0,n)
     if(groups.length>n)pieces.push(['其余 '+(groups.length-n)+' 类',sum(groups.slice(n),x=>x[1])])
@@ -58,7 +58,7 @@
     })
     return section('支出结构','<button id="fn-expand" class="fn-link">全部 '+groups.length+' 类 ↓</button>',
       '<div class="fn-composition"><div class="fn-ring"><svg viewBox="0 0 208 208" stroke-width="29" fill="none" aria-hidden="true">'+arcs.join('')+'</svg><div id="fn-center"></div></div><div class="fn-legend">'+pieces.map(([k,v],i)=>'<button data-cat="'+i+'" style="--cat:'+colors[i]+'"><i></i><span>'+esc(k)+'</span><b>'+cash(v)+'</b></button>').join('')+'</div></div>'+
-      '<div class="fn-caption">按实际支出原额统计，不含投资、退款和年度补充。</div><div id="fn-all" hidden>'+groups.map(([k,v])=>'<button data-filter="'+esc(k)+'"><span>'+esc(k)+'</span><b>'+cash(v)+'　'+(v/total*100).toFixed(1)+'%</b></button>').join('')+'</div>','fn-compo')
+      '<div class="fn-caption">选择大类可查看细项。按支出原额统计，不含投资、退款和年度补充。</div><div id="fn-all" hidden>'+groups.map(([k,v])=>'<button data-filter="'+esc(k)+'"><span>'+esc(k)+'</span><b>'+cash(v)+'　'+(v/total*100).toFixed(1)+'%</b></button>').join('')+'</div>','fn-compo')
   }
   function chart(series){
     const high=Math.max(1,...series.map(o=>Math.max(o.income,Math.abs(o.expense))))
@@ -69,7 +69,7 @@
   }
   function lists(list){
     const income=list.filter(r=>bucket(r)==='income'),t=sum(income,signed)
-    const inc=group(income,'分类',signed)
+    const inc=group(income,categoryGroup,signed)
     const byIncome=inc.map(([k,v])=>'<button data-revenue="'+esc(k)+'"><span>'+esc(k)+'</span><i><i style="width:'+(Math.min(100,Math.max(0,v/Math.max(1,t)*100)))+'%"></i></i><b>'+cash(v)+'</b></button>').join('')
     const top=list.filter(spending).sort((a,b)=>cents(b)-cents(a)).slice(0,5)
     const major=top.map(r=>'<button data-day="'+r.日期+'" data-which="'+esc(r.分类)+'"><small>'+r.日期.slice(5)+'</small><span>'+esc(r.备注||r.商户||r.分类)+'</span><em>'+esc(r.分类)+'</em><b>'+cash(cents(r))+'</b></button>').join('')
@@ -97,7 +97,7 @@
     const end=month&&year+'-'+month<firstMonth()?year+'-'+month:year<today().slice(0,4)?(+year+1)+'-01':firstMonth()
     const [y,m]=end.split('-').map(Number)
     const prior=[3,2,1].map(n=>new Date(Date.UTC(y,m-1-n,1)).toISOString().slice(0,7))
-    if(missing.some(r=>prior.includes(r.日期.slice(0,7)))||combined&&currency==='USD'&&prior[0]<'2026-01')
+    if(missing.some(r=>prior.includes(r.日期.slice(0,7)))||combined&&currency!=='CNY'&&prior[0]<'2026-01')
       return section('收支试算','',empty('前三个完整月的汇率不全，暂不测算。'),'fn-budget')
     const months=prior.map(p=>report.filter(r=>r.日期.startsWith(p)))
     if(months.some(list=>!list.length))return section('收支试算','',empty('上三个完整月的明细不足，暂不测算。'),'fn-budget')
@@ -112,7 +112,7 @@
     const earned=avg(r=>r.类型==='收入'&&r.分类==='工资')
     const total=avg(r=>r.类型==='收入')
     const sub=group(history.filter(r=>out(r)&&variable.includes(r.分类)),'分类')
-    const bonus=avg(r=>r.类型==='收入'&&r.分类==='银行奖励')
+    const bonus=avg(isBankReward)
     const pct=total?Math.round(earned/total*100):0
     const range=prior[0]+' 至 '+prior[2]
     const tips=variable.map(k=>{
@@ -144,7 +144,7 @@
   function overview(){
     const root=el('home')
     if(!yearsList().includes(year))year=today().slice(0,4)
-    if(year<'2026'&&combined&&currency==='USD')switchUnit('ALL-CNY')
+    if(year<'2026'&&combined&&currency!=='CNY')switchUnit('ALL-CNY')
     const current=report.filter(r=>yearOf(r)===year&&(!month||r.日期.slice(5,7)===month))
     const seq=periodData(current)
     const filters={...yearFilters(year),month}
@@ -193,7 +193,7 @@
       b.onclick=()=>view({...filters,month:month||pad(i+1),q:month?seq[i].part:''})
       if(b.tagName==='g')b.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();b.onclick()}}
     }
-    const costs=current.filter(spending),parts=group(costs,'分类'),total=sum(costs)
+    const costs=current.filter(spending),parts=group(costs,categoryGroup),total=sum(costs)
     if(total){
       function focus(i){
         const other=parts.length>6&&i===5
@@ -205,7 +205,7 @@
       for(const b of root.querySelectorAll('[data-cat]')){
         const i=+b.dataset.cat
         b.onpointerenter=b.onfocus=()=>focus(i)
-        b.onclick=()=>{if(i===5&&parts.length>6)el('fn-expand').click();else view({...filters,type:'支出',category:parts[i][0],flow:'expense'})}
+        b.onclick=()=>{if(i===5&&parts.length>6)el('fn-expand').click();else view({...filters,type:'支出',categoryGroup:parts[i][0],flow:'expense'})}
       }
       el('fn-expand').onclick=()=>{
         const all=el('fn-all')
@@ -221,7 +221,7 @@
         if(d.go==='new')return view({currency:detailCurrency()},true)
         if(d.day)return view({...filters,q:d.day,category:d.which,type:'支出',flow:'expense'})
         if(d.go==='adjustments')return view({...filters,source:'历史补充'})
-        if(d.revenue||d.filter)return view({...filters,flow:d.revenue?'income':'expense',type:d.revenue?'':'支出',category:d.revenue||d.filter})
+        if(d.revenue||d.filter)return view({...filters,flow:d.revenue?'income':'expense',type:d.revenue?'':'支出',categoryGroup:d.revenue||d.filter})
         if(d.flow==='investment'&&year>='2026'&&(combined||currency==='CNY'))return settle(year)
         if(d.flow)return view({...filters,flow:d.flow})
         view(({changes:{changed:true},review:{status:'待确认'},income:{...filters,flow:'income'},out:{...filters,type:'支出',flow:'expense'}})[d.go]||filters)

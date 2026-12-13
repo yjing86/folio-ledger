@@ -1,4 +1,4 @@
-"""依据原始类别与备注建议分类，单独运行生成核对表，不改动任何一笔原始流水。"""
+"""Suggest categories from source labels and notes without modifying the original ledger."""
 import json
 import re
 from collections import Counter
@@ -12,7 +12,7 @@ CORRECTIONS = SETTINGS.get('单笔修正', {})
 
 
 def classify(r):
-    """仅返回分类。保留原始收支方向、金额、日期、备注以及来源。"""
+    """Return a category only. Keep all transaction details and source evidence intact."""
     explicit = CORRECTIONS.get(r.get('id'), {}).get('分类')
     if explicit:
         return explicit
@@ -53,7 +53,14 @@ def classify(r):
         return '机票'
     if old in {'居家', '虚拟'} and re.search('giftcard|礼品卡|京东e卡|天猫超市卡', note):
         return '礼品卡'
+    # A stored-value top-up does not establish what was bought later.
+    if old in {'餐饮', '交通', '虚拟'} and re.fullmatch(r'(?:uber|lyft|星巴克|瑞幸|滴滴)(?:钱包|余额)?充值', note):
+        return '预付充值'
     if old == '虚拟':
+        if re.fullmatch(r'(?:chatgpt|gpt|claude|icloud|spotify|netflix|youtube|applemusic)(?:plus|pro|会员|订阅)?', note):
+            return '数字订阅'
+        if note in {'hkid','护照','签证费'}:
+            return '证件签证'
         if re.search('话费|电话卡|网费|宽带|^流量$', note):
             return '通信'
         if re.search('音乐会员|视频会员|云盘会员|数字订阅',note):

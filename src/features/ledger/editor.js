@@ -18,7 +18,7 @@ function createLedgerUI(api) {
   }
   const icon = name => '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+(paths[name]||'')+'"/></svg>'
   const states=['','已入账','计划','待确认','忽略']
-  const scopes={year:'年份',month:'月份',currency:'币种',type:'收支',category:'分类',source:'来源'}
+  const scopes={year:'年份',month:'月份',currency:'币种',type:'收支',categoryGroup:'大类',source:'来源'}
   const flows={income:'普通收入',expense:'净支出',investment:'投资净收益'}
   const summaries=[...Object.values(flows),'结余']
   const labels={已入账:'已入账',计划:'计划',待确认:'待确认',忽略:'忽略'}
@@ -36,13 +36,16 @@ function createLedgerUI(api) {
   <div class="ld-board">
     <div class="ld-toolbar">
       <div class="ld-tabs" role="group" aria-label="状态"></div>
-      <label class="ld-search">${icon('search')}<input type="search" id="ld-q" aria-label="搜索交易" placeholder="搜索商户、金额、备注或收件批次"></label>
+      <label class="ld-search">${icon('search')}<input type="search" id="ld-q" aria-label="搜索交易" placeholder="搜索商户、分类、金额或备注"></label>
     </div>
     <div class="ld-scopes">
       ${Object.entries(scopes).map(([key,label])=>'<select id="ld-'+key+'" aria-label="筛选'+label+'"></select>').join('')}
       <button id="ld-changed" aria-pressed="false">分类调整</button><button id="ld-reset">清空筛选</button>
     </div>
-    <div id="ld-applied" class="ld-applied" hidden></div>
+    <div id="ld-applied" class="ld-applied" hidden>
+      <label id="ld-detail-filter" hidden>细分类<select id="ld-category" aria-label="筛选细分类"></select></label>
+      <div id="ld-chips"></div>
+    </div>
     <div class="ld-results">
       <span id="ld-count" role="status"></span>
       <select id="ld-sort" aria-label="排序">
@@ -119,15 +122,36 @@ function createLedgerUI(api) {
   const yearLabel=y=>y==='2017'?'2018 年以前':y+' 年'
   const dateOf=r=>r.日期||''
   const changed=r=>r.原分类&&r.原分类!==r.分类
-  const mapped={year:r=>api.yearOf(r),month:r=>adjustment(r)?'':dateOf(r).slice(5,7),currency:r=>r.币种,type:r=>r.类型,category:r=>r.分类,source:r=>r.来源}
+  const mapped={year:r=>api.yearOf(r),month:r=>adjustment(r)?'':dateOf(r).slice(5,7),currency:r=>r.币种,type:r=>r.类型,categoryGroup:r=>api.categoryGroup(r),source:r=>r.来源}
+  const categoriesByGroup=new Map()
+  // Keep this select mounted while searching or updating unrelated chips.
+  function syncCategories(){
+    const group=filters.categoryGroup, detail=get('category')
+    get('detail-filter').hidden=!group
+    if(!group){
+      detail.value=''
+      detail.classList.remove('ld-on')
+      return
+    }
+    const items=uniq([...(categoriesByGroup.get(group)||[]),filters.category])
+    detail.replaceChildren(new Option('全部细分类',''),...items.map(v=>new Option(v,v)))
+    detail.value=filters.category||''
+    detail.classList.toggle('ld-on',Boolean(filters.category))
+  }
   function setOptions(filters) {
+    categoriesByGroup.clear()
+    for(const row of rows){
+      const group=mapped.categoryGroup(row)
+      if(!categoriesByGroup.has(group))categoriesByGroup.set(group,new Set())
+      if(row.分类)categoriesByGroup.get(group).add(row.分类)
+    }
     const options={
       year:uniq(rows.map(mapped.year)).reverse(),
       month:Array.from({length:12},(_,i)=>String(i+1).padStart(2,'0')),
-      currency:uniq([...rows.map(mapped.currency),'CNY','USD']),
+      currency:uniq([...rows.map(mapped.currency),'CNY','USD','HKD']),
       type:uniq([...rows.map(mapped.type),'收入','支出','退款']),
       source:uniq([...rows.map(mapped.source),'手动']),
-      category:uniq(rows.map(mapped.category))
+      categoryGroup:uniq([...categoriesByGroup.keys()])
     }
     for (const [k,items] of Object.entries(options)) {
       const select=get(k), value=filters[k]||''
@@ -143,7 +167,8 @@ function createLedgerUI(api) {
       select.value=value
     }
     get('type').value=filters.type||filters.flow||''
-    get('cats').replaceChildren(...options.category.filter(v=>v!=='历史补充').map(v=>new Option(v,v)))
+    syncCategories()
+    get('cats').replaceChildren(...uniq(rows.map(r=>r.分类)).filter(v=>v!=='历史补充').map(v=>new Option(v,v)))
     get('iso').replaceChildren(...uniq([...options.currency,'HKD','JPY','EUR','GBP','CAD','AUD','KRW','SGD']).map(v=>new Option(v,v)))
     get('zones').replaceChildren(...Object.entries(zones).map(([name,description])=>new Option(description,name)))
   }
@@ -222,7 +247,7 @@ function createLedgerUI(api) {
     get('export').disabled=!matched.length
   }
   function showContext(){
-    const box=get('applied')
+    const box=get('chips')
     box.replaceChildren()
     function chip(text,clear){
       const button=node('button','scope-chip',text)
@@ -231,6 +256,7 @@ function createLedgerUI(api) {
       button.onclick=()=>{clear();apply();get('type').focus({preventScroll:true})}
       box.append(button)
     }
+    if(filters.category&&!filters.categoryGroup)chip('细分类 · '+filters.category,()=>{delete filters.category})
     if(filters.ids)chip('奖励关联 · '+filters.ids.size+' 笔',()=>{delete filters.ids})
     if(filters.flow&&filters.type)chip(flows[filters.flow],()=>{delete filters.flow})
     if(filters.mode==='priced')chip('可计入 '+base()+' 合计',()=>{delete filters.mode})
@@ -238,6 +264,7 @@ function createLedgerUI(api) {
       delete filters.missing;delete filters.from;delete filters.yearPrefix
     })
     box.hidden=!box.childElementCount
+    get('applied').hidden=box.hidden&&!filters.categoryGroup
   }
   function apply(reset=true){
     clearTimeout(timer)
@@ -249,13 +276,14 @@ function createLedgerUI(api) {
     const counts=new Map()
     matched=rows.filter(r=>{
       if(filters.ids&&!filters.ids.has(r.id))return false
+      if(filters.category&&r.分类!==filters.category)return false
       if(filters.changed&&!changed(r)) return false
       if(active.some(k=>mapped[k](r)!==filters[k])) return false
       if(filters.flow&&api.bucket(r)!==filters.flow)return false
-      if(filters.mode==='priced'&&!api.fx.quote(r,base()))return false
+      if(filters.mode==='priced'&&(base()!=='CNY'&&api.yearOf(r)<'2026'||!api.fx.quote(r,base())))return false
       if(filters.missing&&(dateOf(r)<filters.from||filters.yearPrefix&&!dateOf(r).startsWith(filters.yearPrefix)||api.fx.quote(r,filters.missing)))return false
       if(terms.length) {
-        const text=[r.日期,r.商户,r.备注,r.分类,r.原分类,r.金额,r.币种,r.渠道,r.类型,r.来源,r.时区,r.项目,r.定位].join(' ').toLowerCase()
+        const text=[r.日期,r.商户,r.备注,mapped.categoryGroup(r),r.分类,r.原分类,r.金额,r.币种,r.渠道,r.类型,r.来源,r.时区,r.项目,r.定位].join(' ').toLowerCase()
         if(!terms.every(t=>text.includes(t))) return false
       }
       for(const key of ['',r.状态]) counts.set(key,(counts.get(key)||0)+1)
@@ -266,11 +294,11 @@ function createLedgerUI(api) {
       b.setAttribute('aria-pressed',String(b.dataset.status===(filters.status||'')))
     }
     get('changed').setAttribute('aria-pressed',String(Boolean(filters.changed)))
-    get('reset').disabled=!filters.ids&&!filters.missing&&!filters.flow&&!filters.mode&&!filters.changed&&!active.length&&!terms.length&&!filters.status
+    get('reset').disabled=!filters.category&&!filters.ids&&!filters.missing&&!filters.flow&&!filters.mode&&!filters.changed&&!active.length&&!terms.length&&!filters.status
     const byDate=(a,b)=>dateOf(b).localeCompare(dateOf(a))
     if(sort==='new'||sort==='old')matched.sort(sort==='new'?byDate:(a,b)=>byDate(b,a))
     else{
-      // 每笔只取价一次。待折算记录排在可比较的金额之后。
+      // Quote each row once and sort unpriced rows last.
       const prices=new Map(matched.map(r=>[r,api.fx.quote(r,base())?.value]))
       matched.sort((a,b)=>{
         const x=prices.get(a),y=prices.get(b)
@@ -334,7 +362,10 @@ function createLedgerUI(api) {
       if(r.渠道)channel.append(node('small','cut',r.渠道))
       const category=node('span','cat')
       category.append(node('span','cut',r.分类||'未分类'))
+      const group=mapped.categoryGroup(r)
+      if(group&&group!==r.分类)category.append(node('small','cut',group))
       if(changed(r)) category.append(node('small','cut','原分类 · '+r.原分类))
+      category.title=group===r.分类?group:[group,r.分类].filter(Boolean).join(' / ')
       const date=node('span','date',extra||r.来源==='年度结算'?yearLabel(api.yearOf(r)):r.日期||'日期待确认')
       if(r.时区&&r.时区!==api.zone())date.append(node('small','cut',zones[r.时区]||r.时区))
       b.append(date,merchant,category,channel,node('span','state',labels[r.状态]),amount,next)
@@ -365,7 +396,7 @@ function createLedgerUI(api) {
     jump(page+1,'next')
   }
   function exportCSV(){
-    const cols=['日期','时区','状态','类型','金额','币种','分类','原分类','商户','渠道','备注','来源','定位','项目']
+    const cols=['日期','时区','状态','类型','金额','币种','大类','分类','原分类','商户','渠道','备注','来源','定位','项目']
     const quote=v=>{
       let s=String(v??'')
       if(/^[\s\uFEFF]*[=+\-@＝＋－＠]|^[\r\t\n]/u.test(s))s="'"+s
@@ -374,7 +405,7 @@ function createLedgerUI(api) {
     const text=[[...cols,'统计口径','折算币种','折算金额','每单位原币汇率','汇率日期','汇率来源','获取时间（UTC）'],...matched.map(r=>{
       const q=r.状态==='已入账'?api.fx.quote(r,base()):null
       const zone=adjustment(r)?'':r.时区||api.zone()
-      return [...cols.map(k=>k==='时区'?zone:r[k]),flows[api.bucket(r)],base(),q?(q.value/100).toFixed(2):'',q?.rate,q?.date,q?.source||(r.状态==='已入账'?'待折算':''),q?.time?new Date(q.time).toISOString():'']
+      return [...cols.map(k=>k==='时区'?zone:k==='大类'?mapped.categoryGroup(r):r[k]),flows[api.bucket(r)],base(),q?(q.value/100).toFixed(2):'',q?.rate,q?.date,q?.source||(r.状态==='已入账'?'待折算':''),q?.time?new Date(q.time).toISOString():'']
     })].map(values=>values.map(quote).join(',')).join('\r\n')
     const url=URL.createObjectURL(new Blob(['\uFEFF',text],{type:'text/csv;charset=utf-8;'}))
     const a=node('a')
@@ -498,12 +529,21 @@ function createLedgerUI(api) {
     field('分类').setCustomValidity('')
     field('分类').focus()
   }
+  get('category').onchange=e=>{
+    filters.category=e.target.value
+    e.target.classList.toggle('ld-on',Boolean(filters.category))
+    apply()
+  }
   for(const k of Object.keys(scopes)) get(k).onchange=e=>{
     const value=e.target.value
     if(k==='type'){
       filters.flow=Object.hasOwn(flows,value)?value:''
       filters.type=filters.flow?'':value
     }else filters[k]=value
+    if(k==='categoryGroup'){
+      delete filters.category
+      syncCategories()
+    }
     apply()
   }
   get('q').oninput=e=>{

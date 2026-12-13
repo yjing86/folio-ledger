@@ -153,64 +153,51 @@ function addTrend(box,rows,key) {
   box.append(chart)
 }
 
-function buildRewardDial(rows) {
-  const confirmedRows = rows.filter(row=>Number(row.dataset.amount)>0)
-  const total = confirmedRows.reduce((sum,row)=>sum+Number(row.dataset.amount),0)
-  if (!total) return
-  const list = rows[0].parentElement
-  const group = document.createElement('div')
-  group.className = 'rewardLayout'
-  const panel = document.createElement('div')
-  panel.className = 'box wheelPanel'
-  const chart = svgNode('svg',{viewBox:'0 0 280 280',class:'rewardWheel','aria-hidden':true})
-  const label = document.createElement('div')
-  label.className = 'wheelLabel'
-  const bank = document.createElement('small')
-  const amount = document.createElement('strong')
-  const fraction = document.createElement('small')
-  label.append(bank,amount,fraction)
+function buildRewardDial(panel,groups,buttons,base,format,pick) {
+  const total=groups.reduce((n,g)=>n+g.total,0)
+  const chart=svgNode('svg',{viewBox:'0 0 280 280',class:'rewardWheel','aria-hidden':true})
+  const label=document.createElement('div')
+  label.className='wheelLabel'
+  const name=document.createElement('small'),amount=document.createElement('strong'),fraction=document.createElement('small')
+  label.append(name,amount,fraction)
   panel.append(chart,label)
-  list.before(group)
-  group.append(panel,list)
-  const rings = []
-  let selected, pinned = -1
-  function emphasize(index) {
-    if (index===selected) return
-    selected = index
-    const row = confirmedRows[index]
-    const value = row ? Number(row.dataset.amount) : total
-    bank.textContent = row ? row.dataset.bank : '美元到账'
-    amount.textContent = '$'+value.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})
-    fraction.textContent = row ? '占比 '+(value/total*100).toFixed(1)+'%' : confirmedRows.length+' 笔奖励'
+  const rings=[]
+  let start=0,selected,pinned=-1
+  function emphasize(index){
+    if(index===selected)return
+    selected=index
+    const group=groups[index]
+    const value=group?group.total:total
+    const unpriced=group?group.missing===group.items.length:groups.every(g=>g.missing===g.items.length)
+    name.textContent=group?group.bank:'净到账 · '+base
+    amount.textContent=unpriced?'待折算':format(value,base)
+    amount.classList.toggle('rw-long',amount.textContent.length>10)
+    fraction.textContent=group?(total&&!unpriced?'占比 '+(value/total*100).toFixed(1)+'%':group.items.length+' 笔'):
+      groups.reduce((n,g)=>n+g.items.length,0)+' 笔奖励'
     rings.forEach((ring,i)=>{
       ring.classList.toggle('lit',i===index)
-      ring.classList.toggle('dim',index>=0 && i!==index)
-      confirmedRows[i].classList.toggle('emphasized',i===index)
+      ring.classList.toggle('dim',index>=0&&i!==index)
+      buttons[i].classList.toggle('emphasized',i===index)
     })
-    motion(label,[{opacity:.4,translate:'0 3px'},{opacity:1,translate:'0 0'}],170)
+    motion(label,[{opacity:.45,translate:'0 3px'},{opacity:1,translate:'0 0'}],160)
   }
-  function pin(i){
-    pinned=pinned===i?-1:i
-    emphasize(pinned)
-  }
-  let start = 0
-  const colors = ['var(--accent)','var(--violet)','var(--green)','var(--amber)','var(--red)']
-  confirmedRows.forEach((row,i)=>{
-    const share = Number(row.dataset.amount)/total*100
-    const gap = confirmedRows.length>1?Math.min(.72,share*.1):0
-    const ring = svgNode('circle',{cx:140,cy:140,r:116,pathLength:100,fill:'none',
-      stroke:colors[i%colors.length],'stroke-width':25,'stroke-dasharray':(share-gap)+' 100',
-      'stroke-dashoffset':-start,transform:'rotate(-90 140 140)'})
-    start += share
-    chart.append(ring)
+  if(!total)chart.append(svgNode('circle',{cx:140,cy:140,r:116,fill:'none',stroke:'var(--soft)','stroke-width':25}))
+  groups.forEach((g,i)=>{
+    const share=total?g.total/total*100:0
+    const gap=share<100?Math.min(.82,share*.1):0
+    const ring=svgNode('circle',{cx:140,cy:140,r:116,pathLength:100,fill:'none',
+      stroke:buttons[i].style.getPropertyValue('--bank-color'),'stroke-width':25,
+      'stroke-dasharray':(share-gap)+' 100','stroke-dashoffset':-start,transform:'rotate(-90 140 140)'})
+    start+=share
+    if(share)chart.append(ring)
     rings.push(ring)
-    row.style.setProperty('--bank-color',colors[i%colors.length])
-    row.onfocus = row.onpointerenter = ring.onpointerenter = () => emphasize(i)
-    row.onblur = row.onpointerleave = ring.onpointerleave = () => emphasize(pinned)
-    ring.onclick = () => pin(i)
-    row.onkeydown = e => {if(e.key==='Escape')pin(-1)}
+    const button=buttons[i]
+    button.onfocus=button.onpointerenter=ring.onpointerenter=()=>emphasize(i)
+    button.onblur=button.onpointerleave=ring.onpointerleave=()=>emphasize(pinned)
+    ring.onclick=()=>pick(i)
+    button.onkeydown=e=>{if(e.key==='Escape')pick(-1)}
   })
-  pin(-1)
+  return index=>{pinned=index;emphasize(index)}
 }
 
 function confirmPulse(input) {
