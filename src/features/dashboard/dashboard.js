@@ -44,7 +44,7 @@
     return '<section class="box fn-hero">'+
       '<header><span>'+(month?+month+' 月结余':'年度结余')+' · '+currency+'</span>'+link('detail',textNum(list.length)+' 项明细')+'</header>'+
       '<div class="fn-value">'+(list.length?cash(f.net):'—')+'</div>'+
-      '<div class="fn-duo">'+[['普通收入',f.income,'income','↙'],['净支出',f.expense,'expense','↗'],['投资净收益',f.investment,'investment','∿']].map(([name,v,k,arrow])=>'<button data-flow="'+k+'"><span><i>'+arrow+'</i>'+name+'</span><b>'+(k==='investment'&&year>='2026'&&(combined||currency==='CNY')?(month?'按年结算':awaitingSettlement(year)?'待结算':cash(v)):list.length?cash(v):'—')+'</b></button>').join('')+'</div>'+
+      '<div class="fn-duo">'+[['普通收入',f.income,'income','M18 6 6 18M6 7v11h11'],['净支出',f.expense,'expense','M6 18 18 6M7 6h11v11'],['投资净收益',f.investment,'investment','M3 17l6-6 4 4 8-9m-7 0h7v7']].map(([name,v,k,arrow])=>'<button data-flow="'+k+'"><span><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="'+arrow+'"/></svg></i>'+name+'</span><b>'+(k==='investment'&&year>='2026'&&(combined||currency==='CNY')?(month?'按年结算':awaitingSettlement(year)?'待结算':cash(v)):list.length?cash(v):'—')+'</b></button>').join('')+'</div>'+
       (list.length?'<div id="fn-readout" aria-live="polite"></div>'+curve(series):empty('这段时间暂无 '+currency+' 已入账流水'))+'</section>'
   }
   function ring(list){

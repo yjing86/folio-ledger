@@ -29,6 +29,8 @@ dialog.fn-backup{margin:auto}
 .fn-duo button+button{padding-left:clamp(19px,2.6vw,46px);border-left:1px solid #ffffff38}
 .fn-duo span{font-size:13px;color:#d6e4ff}
 .fn-duo i{display:inline-grid;place-items:center;color:#a5ffed;width:20px;height:20px;font-style:normal;margin-right:6px;font-size:15px;border-radius:50%;background:#71eddc30}
+.fn-duo span i{vertical-align:middle}
+.fn-duo i svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2.25;stroke-linecap:round;stroke-linejoin:round}
 .fn-duo button+button i{color:#ffdec3;background:#ffb16d2d}
 .fn-duo b{font-size:clamp(18px,1.72vw,24px);font-weight:590;line-height:1.22;letter-spacing:-.02em;overflow-wrap:anywhere}
 .fn-duo button:hover b{color:#95f8ff}
