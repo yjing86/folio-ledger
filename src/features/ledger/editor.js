@@ -257,7 +257,7 @@ function createLedgerUI(api) {
       box.append(button)
     }
     if(filters.category&&!filters.categoryGroup)chip('细分类 · '+filters.category,()=>{delete filters.category})
-    if(filters.ids)chip('奖励关联 · '+filters.ids.size+' 笔',()=>{delete filters.ids})
+    if(filters.ids)chip((filters.evidence?'建议依据':'奖励关联')+' · '+filters.ids.size+' 笔',()=>{delete filters.ids})
     if(filters.flow&&filters.type)chip(flows[filters.flow],()=>{delete filters.flow})
     if(filters.mode==='priced')chip('可计入 '+base()+' 合计',()=>{delete filters.mode})
     if(filters.missing)chip('缺少 '+filters.missing+' 汇率',()=>{

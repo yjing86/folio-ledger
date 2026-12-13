@@ -450,6 +450,74 @@ def test_data():
     print(f'{PAGE.name} 已核对 {len(rows)} 笔流水、{len(audit)} 期历史、{len(adjustments)} 项补充。')
 
 
+def test_insights():
+    """Use fictional transactions only; no input or saved insights are needed."""
+    import insights as ai
+    now = datetime(2028, 2, 13, tzinfo=ZONE)
+
+    def tx(day, category, value, kind='支出'):
+        return dict(日期=day, 类型=kind, 分类=category, 金额=str(value), 币种='CNY', 状态='已入账',
+                    id='hidden-id', 备注='hidden-note', 账号='hidden-account', 商户='hidden-shop')
+
+    sample = [
+        tx('2027-11-05', '通信', 20), tx('2027-12-05', '通信', 20), tx('2028-01-06', '通信', 20),
+        tx('2027-11-11', '数字订阅', 40), tx('2028-01-11', '数字订阅', 40),
+        tx('2027-12-15', '餐饮', 880), tx('2027-12-16', '酒店', 600),
+        tx('2028-01-13', '餐饮', 45), tx('2028-01-14', '餐饮', 25),
+        tx('2028-02-01', '预付充值', 60), tx('2028-02-01', '预付充值', 40),
+        tx('2028-02-02', '预付充值', 15, '退款'), tx('2028-02-03', '投资亏损', 55),
+        tx('2028-02-04', 'hidden-label', 20), tx('2028-02-05-hidden', '交通', 1000),
+        tx('2028-02-14', '酒店', 800), dict(tx('2028-02-06', '餐饮', 99), 状态='待确认'),
+    ]
+    with tempfile.TemporaryDirectory() as folder, patch.object(ai, 'FILE', Path(folder)/'mock.json'), \
+            patch.object(ai, 'ledger_rows', return_value=sample), patch.object(ai.exchange_rates, 'load', return_value={}):
+        meta, records = ai.report(now)
+        summary = ai.brief(meta, records)
+        assert not ai.FILE.exists()
+    assert meta['booked'] == 14 and 'hidden-' not in json.dumps(summary, ensure_ascii=False)
+    assert summary['本月剩余天数'] == 16 and summary['本月至今']['净支出'] == '105.00'
+    assert summary['最近三个完整月分类']['2028-01']['支出']['餐饮'] == ['70.00', 2, '45.00']
+    assert summary['前三月同期分类']['2028-01']['支出']['餐饮'] == ['45.00', 1, '45.00']
+    assert summary['相邻月同额候选'] == [dict(分类='通信', 每笔='20.00', 笔数=3,
+                                         日期=['2027-11-05','2027-12-05','2028-01-06'])]
+    # The 60-day window includes today, and same-day groups expose both sum and largest.
+    large = summary['近60日大额支出']
+    assert large[0]['日期'] == '2027-12-16'
+    assert large[1] == dict(日期='2028-02-01', 分类='预付充值', 总额='100.00', 笔数=2, 最大一笔='60.00')
+    assert all(x['分类'] not in ('未列分类', '投资亏损') for x in large)
+
+    base = dict(year='2028', type='支出', status='已入账')
+    legacy = dict(title='查看通信费用', body='账本有 1 笔。', filter=dict(base, month='01', category='通信'))
+    item = dict(title='查看两日开销', body='核对这 2 天。', metric='¥145', action='核对明细',
+                filter=dict(base, days=['2028-01-13','2028-02-01'], categories=['预付充值','餐饮']))
+
+    def validate(second):
+        return ai.validate(dict(fingerprint=meta['fingerprint'], items=[legacy,second]), meta, records)
+
+    assert validate(item) == [legacy, item]
+    assert validate(dict(item, filter=dict(base, months=['01','02'], categories=['餐饮','预付充值'])))
+    invalid = [
+        dict(days=['2028-01-13','2028-02-02']), dict(days=['2028-01-13','2028-01-06'], category='餐饮'),
+        dict(days=['2028-01-13','2027-12-15']), dict(days=['2028-01-13','2028-02-30']),
+        dict(days=['2028-01-13']*2), dict(days=['2028-01-13'], month='01'),
+        dict(days=['2028-01-13'], months=['01']), dict(month='01', months=['01']),
+        dict(days=['2028-01-%02d' % i for i in range(1,32)] + ['2028-02-01']),
+        dict(months=['1']), dict(months=['01','13']), dict(months=[]), dict(months='01'),
+        dict(categories=['餐饮','hidden-label']), dict(category='餐饮', categories=['餐饮']),
+        dict(categories=[[]]), dict(categories=[]), dict(days=[]), dict(days=[None]),
+    ]
+    bad_items = [dict(item,filter=dict(base,**bad)) for bad in invalid] + [
+        dict(item,metric='无金额'), dict(item,metric='1'+'字'*24), dict(item,action='View'),
+        dict(item,action='字'*17), dict(item,action='查看账号'), dict(item,extra='unsupported'),
+    ]
+    for bad in bad_items:
+        try:
+            validate(bad)
+        except ValueError:
+            continue
+        raise AssertionError(f'Unexpectedly accepted insight: {bad}')
+
+
 if __name__ == '__main__':
     test_corrections()
     test_rewards()
@@ -458,6 +526,7 @@ if __name__ == '__main__':
     test_scan()
     test_mixed_inbox()
     test_inbox_migration()
+    test_insights()
     test_data()
     check = '演示隔离' if scanner.DEMO else '截图去重与时区'
     print(f'核对通过。已验证跨期对账、多币种退款、离线缓存、手填汇率、{check}和报表。')
