@@ -4,7 +4,7 @@ Folio Ledger is a local-first personal finance dashboard with a Simplified Chine
 
 A Python build script combines your data with HTML, CSS, and vanilla JavaScript. Open the resulting page directly in a browser. No application server, database, or account is required.
 
-[iPhone shortcuts](shortcuts/README.md) · [Daily review skill](skills/folio-daily-review/SKILL.md) · [Monthly reports](#monthly-reports)
+[iPhone shortcuts](shortcuts/README.md) · [Daily review skill](skills/folio-daily-review/SKILL.md) · [Monthly reports](#monthly-reports) · [Equipment](#equipment)
 
 ## Quick start
 
@@ -19,6 +19,19 @@ Open `demo.html`. On the first build, Folio creates fictional transactions, card
 To explore the reports, open **银行奖励** (Bank rewards), select a bank, and open a payment. Then find the same payment under **统计 → 年度 → 历年汇总** (Reports → Annual summary). The reward is already part of the year's income.
 
 You can also run `npm run demo`. There are no third-party packages to install. The dashboard works offline with saved data. Refreshing exchange rates requires a connection.
+
+## Equipment
+
+Open **设备** to see the gallery or list. Filter by status, purchase currency and category, or search for a model, alias, tag or accessory. Select a chart category to filter the items and drag along a trend to inspect a date. **待核对** flags differences, unmatched charges and missing conversions. The home page shows current equipment and account tasks even while browsing a past financial period.
+
+- From an existing posted expense under **明细**, open **登记设备或追加费用** to register a purchase or add a repair to an existing item. From an eligible receipt, attach sale proceeds to an item. The editor shows the change before saving. From an item, open individual charges or all linked transactions. One transaction ID can only be used once.
+- Keep a recorded price for a trade-in or partial payment, or follow the linked transactions and their refunds. For a separately tracked financed purchase, use **购价单独记录，无需关联流水**. Keep loan payments in the ledger. Check **已含在购入价格内** for an itemized component of a bundled price.
+- Net cost is purchase price plus separate costs less resale proceeds. Daily cost includes the first day and stops changing on retirement. The daily target uses the purchase currency. Only ledger entries affect cash flow. The asset values are historical costs and do not estimate resale value.
+- Each charge keeps its currency, date and optional manual rate. The gallery converts each charge before aggregation. For pre-2026 history with no quote, it labels estimates based on today's available rate. Items missing required rates stay outside converted totals. Active warranties appear under **提醒** within 30 days of expiry.
+
+Keep the source inventory in `设备资产/设备.json` inside your private data directory. Product images are optional local files named by item ID in `设备资产/图片/`. In a browser, use **设备 → 导出与备份** to export the filtered CSV or save the browser's edits as JSON. Keep the original private directory and the separate ledger backup as well. The daily review can read file records, while browser edits remain local to that browser.
+
+The [daily review](skills/folio-daily-review/SKILL.md) describes the `scripts/assets.py` commands for a purchase, additional charge or resale. Rebuild and refresh after a file change.
 
 ## Card planner
 
