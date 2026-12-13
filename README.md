@@ -1,12 +1,19 @@
-# Folio Ledger
+# Folio
 
-Folio Ledger is a local-first personal finance dashboard with a Simplified Chinese interface. Track transactions in their original currencies, reconcile annual reports, review bank rewards, and manage cards, applications, points, fees, and payment reminders.
+Folio is a local-first personal assistant with a Simplified Chinese web interface. **今日** brings a daily AI briefing, review tasks and current snapshots together. **财务**, **健康**, **设备** and **提醒** open the underlying workspaces. Use Command-K or Control-K to find a feature, start a transaction or log a meal.
 
-A Python build script combines your data with HTML, CSS, and vanilla JavaScript. Open the resulting page directly in a browser. No application server, database, or account is required.
+[Daily briefing](skills/folio-daily-brief/SKILL.md) · [Finance review](skills/folio-daily-review/SKILL.md) · [iPhone shortcuts](shortcuts/README.md) · [Monthly reports](#monthly-reports) · [Equipment](#equipment)
 
-[iPhone shortcuts](shortcuts/README.md) · [Daily review skill](skills/folio-daily-review/SKILL.md) · [Monthly reports](#monthly-reports) · [Equipment](#equipment)
+## Web assistant
 
-## Quick start
+With Node.js 20.11 or later and Python 3.10 or later, run `npm run preview` to build the sample dashboard and serve it at `http://127.0.0.1:4821/`. The preview uses fictional data and ephemeral focus preferences. For personal use, configure the private data source, run `npm run build`, then `npm start`. The macOS launcher `scripts/start-portal.command` starts the service and opens `http://127.0.0.1:4820/`. Leave the service running while using the site. It is intended for a trusted, single-user computer. Do not expose its port to the network or host the generated pages publicly.
+
+- **Daily briefs.** A separately scheduled Codex session uses the [briefing skill](skills/folio-daily-brief/SKILL.md) to verify sources and write a dated edition. The web server displays it and six preceding calendar days. The author can choose priorities, snapshot order, timelines, charts, comparisons and checklists. Missing or unavailable editions are labeled. The server does not contact a model. **我想关注** saves topics for the next review in `../Folio/preferences/focus.json`. Briefings live in `../Folio/briefings/` by default. Keep both outside version control.
+- **Finance.** The static build still supports the original ledger, cards, rewards, points, application planning, reports and equipment. Browser edits belong to the exact origin. To move from a local file, use **迁移旧版浏览器记录** in the original browser, export the private file, then open the same control at the new address. Review the counts before importing. Existing destination records take precedence. Treat the transfer file as sensitive.
+- **Optional health workspace.** This repository contains the visual integration and adapter only. `FOLIO_HEALTH_APP` points to a trusted, compatible local journal code directory (default `../Folio/health-app`). `FOLIO_HEALTH_DATA` points to its separate private store. The journal supplies the server modules and web assets. Without it, the other workspaces remain usable. Never install untrusted code at that path. No separate mobile app is needed.
+- **Meal imports.** An authorized external workflow may read a verified private Google Sheet into the journal's meal store. The portal uses local files. It never writes to the sheet, exports medical records to the ledger, or embeds private briefings in the HTML build.
+
+## Standalone finance dashboard
 
 Use Python 3.10 or later with an IANA time zone database. From the repository root, run the following command.
 
@@ -93,7 +100,7 @@ Open **统计 → 月度**. By default the baseline is the mean of the preceding
 - Move along the cumulative spending chart to inspect a day. Switch the category table between expenses and income. Select a category or its baseline to inspect the contributing transactions. The baseline drill-down lists all matching records and their sum before averaging.
 - Use the 12-month chart to compare spending, ordinary income and surplus. All reports include tuition in spending. Stripes mark the current month. A dash marks missing data. Select a bar to open that month.
 - Select a date in the net spending calendar to see that day's purchases and refunds. Transfers show money in, money out and their difference separately.
-- Choose a row in the yearly month list to reopen its report. The home chart's **月报** link opens the highlighted month. **年度** retains investment settlement, annual trends and historical reconciliation. Annual adjustments never get assigned to an arbitrary month.
+- Choose a row in the yearly month list to reopen its report. The finance overview chart's **月报** link opens the highlighted month. **年度** retains investment settlement, annual trends and historical reconciliation. Annual adjustments never get assigned to an arbitrary month.
 
 ### Transfers and gifts
 
@@ -194,7 +201,7 @@ Run `python3 scripts/insights.py` to generate a summary of posted file records w
 
 Pass the current `fingerprint` and two or three `items` to `python3 scripts/insights.py save` as JSON on standard input. Each item needs a `title`, a `body` with numerical evidence, and a `filter` that resolves to posted transactions. Use a short `metric` to highlight an amount or count and an `action` to label the link to the underlying records. Set `filter.status` to `已入账`, specify `filter.year`, and narrow the evidence with `month`, `months`, or `days`. Specify either `category` or `categories` for a more precise match.
 
-Rebuild the page after validation. Suggestions appear at the top of the dashboard when available. Marking a suggestion as reviewed stores that choice in the current browser and leaves the ledger untouched. Scheduling and account configuration are managed outside the repository.
+Rebuild the page after validation. Finance suggestions appear at the top of the finance overview when available. Marking a suggestion as reviewed stores that choice in the current browser and leaves the ledger untouched. Scheduling and account configuration are managed outside the repository.
 
 ## Development and release checks
 
@@ -210,4 +217,4 @@ The build expands `@include` directives under `src/`, then injects data. Edit th
 | `shortcuts/`, `skills/` | Portable Apple workflows, generator and daily review instructions |
 | `tests/` | Ledger, bank reward, receipt import, insight, and annual settlement tests |
 
-With Node.js 18 or later, run `npm test` to build and verify the demo and run the JavaScript tests. Use `python3 scripts/check_release.py` to check the Git index against the source allowlist and rebuild the demo from staged files in a temporary directory. Review the staged diff before pushing. The release check pins the two reviewed shortcut archives by SHA-256. Never force-add personal data, generated pages, receipts, reports or other media.
+With Node.js 20.11 or later, run `npm test` to build and verify the demo and run the JavaScript tests. Use `python3 scripts/check_release.py` to check the Git index against the source allowlist and rebuild the demo from staged files in a temporary directory. Review the staged diff before pushing. The release check pins the two reviewed shortcut archives by SHA-256. Never force-add personal data, generated pages, receipts, reports or other media.
