@@ -1,4 +1,4 @@
-"""Read the iCloud inbox without modifying it. Store source hashes and transactions together."""
+"""Read the iCloud inbox without modifying it. Archive each source with its transaction or note."""
 from datetime import date, datetime
 from decimal import Decimal
 import fcntl
@@ -60,7 +60,12 @@ def entries():
 
 
 def _processed():
-    return {s['digest'] for _, data in _records() for s in data['sources']}
+    seen = {s['digest'] for _, data in _records() for s in data['sources']}
+    # A note owns its sources, but never appears in entries(), lookup() or financial totals.
+    for path in (folder.parent / '财务事项').glob('*.json'):
+        data = json.loads(path.read_text(encoding='utf-8'))
+        seen.update(s['digest'] for s in data['sources'])
+    return seen
 
 
 def lookup(selector, currency=None, amount=None):
@@ -256,7 +261,7 @@ def _transactions(rows):
     return result
 
 
-def _save(digests, rows, supplement=None, note=''):
+def _save(digests, rows, supplement=None, note='', *, memo=None):
     _private_only()
     keys = list(dict.fromkeys(digests))
     if not keys or not all(isinstance(k, str) and DIGEST.fullmatch(k) for k in keys):
@@ -267,9 +272,15 @@ def _save(digests, rows, supplement=None, note=''):
         fcntl.flock(lock, fcntl.LOCK_EX)
         available = {s['digest']: s for s in inbox_items()}
         if not set(keys) <= available.keys():
-            raise ValueError('已处理或无此来源，未写入任何交易')
+            raise ValueError('已处理或无此来源，未写入记录')
         sources = [{k: v for k, v in available[d].items() if k != 'path'} for d in keys]
-        if supplement is None:
+        destination = folder
+        if memo is not None:
+            destination = folder.parent / '财务事项'
+            destination.mkdir(mode=0o700, exist_ok=True)
+            payload = dict(version=1, processedAt=datetime.now(ZONE).isoformat(timespec='seconds'),
+                           sources=sources, **memo)
+        elif supplement is None:
             if not any(s['kind'] == 'image' for s in sources):
                 raise ValueError('文字仅作图片提示，保留至对应图片到达后一起处理')
             payload = dict(version=2, sources=sources, rows=_transactions(rows))
@@ -288,15 +299,15 @@ def _save(digests, rows, supplement=None, note=''):
                 if len(note) > 80 or re.search(r'[\x00-\x1f]|(?:\d[ -]?){9,}', note):
                     raise ValueError('请提供不含个人标识的简短用途说明')
                 payload['note'] = note
-        # Publish hashes and transactions atomically on the same volume without replacing existing records.
-        with tempfile.NamedTemporaryFile(dir=folder, encoding='utf-8', mode='w', delete=False) as tmp:
+        # Publish hashes and content atomically on the same volume without replacing existing records.
+        with tempfile.NamedTemporaryFile(dir=destination, encoding='utf-8', mode='w', delete=False) as tmp:
             temp = Path(tmp.name)
             try:
                 json.dump(payload, tmp, ensure_ascii=False, indent=2)
                 tmp.write('\n')
                 tmp.flush()
                 os.fsync(tmp.fileno())
-                os.link(temp, folder / (keys[0] + '.json'))
+                os.link(temp, destination / (keys[0] + '.json'))
             finally:
                 temp.unlink()
 
@@ -311,6 +322,23 @@ def attach(original, digests, note=''):
     _save(digests, [], supplement=original, note=note)
 
 
+def note(digests, item):
+    """Archive a reviewed non-payment. Text alone is allowed only outside the ledger."""
+    _private_only()
+    if not isinstance(item, dict) or set(item) != {'分类', '摘要'}:
+        raise ValueError('财务事项只接受分类和摘要')
+    memo = {}
+    for field, limit in [('分类', 20), ('摘要', 160)]:
+        text = item[field]
+        if not isinstance(text, str) or not 1 <= len(text.strip()) <= limit:
+            raise ValueError(f'{field}须为 1 至 {limit} 字')
+        if re.search(r'[\x00-\x1f\x7f<>@]|https?://|www\.|(?:\d[ .()+_-]*){9}|'
+                     r'密码|验证码|卡号|账号|帐号|订单号|身份证|手机号|姓名|尾号|CVV|CVC|SSN', text, re.I):
+            raise ValueError('请删除个人标识、长数字和链接后再归档')
+        memo[field] = text.strip()
+    _save([digests] if isinstance(digests, str) else digests, [], memo=memo)
+
+
 def main(args):
     if args == ['rates']:
         exchange_rates.main()
@@ -323,6 +351,9 @@ def main(args):
         print(json.dumps(list(inbox_items()), ensure_ascii=False, indent=2))
     elif args[:1] == ['add'] and len(args) > 1:
         add(args[1:], json.load(sys.stdin))
+    elif args[:1] == ['note'] and len(args) > 1:
+        _private_only()
+        note(args[1:], json.load(sys.stdin))
     elif args[:1] == ['attach'] and len(args) > 2:
         if args[-1] == '--note':
             attach(args[1], args[2:-1], sys.stdin.read().strip())
@@ -339,7 +370,8 @@ def main(args):
                 print('汇率参考', current['source'], current['date'], '1 USD =', current['rates']['CNY'], 'CNY')
         subprocess.run([sys.executable, str(base / 'build.py')], check=True)
     else:
-        sys.exit('list | inbox | add SHA256 [...] < 交易数组.json | attach 流水ID 补充SHA256 [...] [--note] | '
+        sys.exit('list | inbox | add SHA256 [...] < 交易数组.json | note SHA256 [...] < 财务事项.json | '
+                 'attach 流水ID 补充SHA256 [...] [--note] | '
                  'lookup 流水ID或批次或来源摘要 | lookup YYYY-MM-DD CNY 金额 | status 流水ID | rates | sync | build')
 
 
