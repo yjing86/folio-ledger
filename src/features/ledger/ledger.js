@@ -215,7 +215,11 @@ const finance = (() => {
   /* @include features/rewards/rewards.js */
   /* @include features/ledger/categories.js */
   merge()
-  const ledger=createLedgerUI({transferLabels:pack.transfers,categoryGroup,settle,yearOf,bucket,signed,zone:()=>config.book,rows:()=>rows,save,today,fmt,cents,openBackup,fx,rateBar,paintRate})
+  const deviceRow=r=>{
+    const type=['expense','income'].includes(bucket(r))?reportingKind(r):''
+    return type===r.类型?r:{...r,类型:type}
+  }
+  const ledger=createLedgerUI({deviceAction:r=>devices.action(deviceRow(r)),transferLabels:pack.transfers,categoryGroup,settle,yearOf,bucket,signed,zone:()=>config.book,rows:()=>rows,save,today,fmt,cents,openBackup,fx,rateBar,paintRate})
   function view(f={},create=false){
     inbound={base:combined?currency:'CNY',...f};startNew=create
     if(location.hash==='#ledger')show('#ledger')
@@ -258,7 +262,7 @@ const finance = (() => {
   /* @include features/reports/monthly.js */
   /* @include features/reports/report.js */
   /* @include features/dashboard/dashboard.js */
-  const devices=createInventory({rows:()=>rows,fmt,cents,fx,today,iso,esc,view,rateBar,paintRate,codes})
+  const devices=createInventory({rows:()=>rows.map(deviceRow),fmt,cents,fx,today,iso,esc,view,rateBar,paintRate,codes})
   function show(hash,refreshing=false){
     page=hash
     if(page!=='#ledger'){ledger.close();document.querySelector('.fn-backup')?.close()}

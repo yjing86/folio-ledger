@@ -130,6 +130,7 @@ function createLedgerUI(api) {
       <datalist id="ld-iso"></datalist><datalist id="ld-cats"></datalist><datalist id="ld-zones"></datalist>
       <button type="button" id="ld-restore"></button>
       <p id="ld-provenance"></p>
+      <button type="button" class="ld-btn" id="ld-device" hidden></button>
       <p id="ld-hint"></p>
       <div class="ld-actions"><button type="button" id="ld-ignore"></button>
         <button type="button" class="ld-btn" id="ld-cancel">取消</button>
@@ -523,6 +524,12 @@ function createLedgerUI(api) {
     }
     get('edit-title').textContent=row?'编辑明细':'记一笔'
     get('provenance').textContent=[editing.来源,editing.定位,editing.奖励说明].filter(Boolean).join(' · ')
+    const action=row&&api.deviceAction?.(row)
+    const device=get('device')
+    device.hidden=!action
+    device.disabled=false
+    device.textContent=action?.label||''
+    device.onclick=action?()=>{close();action.open()}:null
     get('restore').hidden=!changed(editing)
     get('restore').textContent='恢复原分类「'+(editing.原分类||'')+'」'
     get('ignore').hidden=!row
@@ -552,6 +559,7 @@ function createLedgerUI(api) {
     }
   }
   form.oninput=e=>{
+    get('device').disabled=true
     if(e.target.name)e.target.setCustomValidity('')
     if(e.target.name==='分类'){
       const label=e.target.value.trim()

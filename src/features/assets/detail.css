@@ -118,3 +118,8 @@
   #assets .as-controls .as-btn[data-as=manage] svg{display:none}
   #assets .as-controls select{max-width:31%}
 }
+
+#as-dialog [data-as=from-bill]{width:100%;margin-top:18px;color:var(--accent)}
+.as-attach{display:flex;gap:8px;margin-top:12px}
+.as-attach select{flex:1;background:var(--soft);border-radius:var(--control-radius);padding-inline:10px;color:var(--ink)}
+.as-attach button:disabled{opacity:.5}

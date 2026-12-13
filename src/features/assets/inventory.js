@@ -125,6 +125,57 @@ function createInventory({rows,fmt,cents,fx,today,iso,esc,view,rateBar,paintRate
       `<div class="as-empty">${store.all().length?'没有符合条件的设备。':'还没有设备。'} ${store.all().length?pill('reset','清空筛选'):pill('new','添加设备','plus')}</div>`
     if(animate)reveal($('items').querySelectorAll('.as-item'),24,7)
   }
+  let pending
+  function go(request){
+    pending=request
+    location.hash='assets'
+  }
+  function action(r){
+    const owned=store.all().find(a=>assetLinks(a).includes(r.id))
+    if(owned)return {label:'查看设备 · '+owned.name,open:()=>go({id:owned.id})}
+    if(r.状态!=='已入账'||!['支出','收入'].includes(r.类型)||r.日期>today()||
+      ['历史补充','年度结算'].includes(r.来源)||r.奖励说明)return null
+    const sale=r.类型==='收入'
+    if(sale&&!eligible(r).length)return null
+    return {label:sale?'关联设备转卖':'登记设备或追加费用',open:()=>go({row:r})}
+  }
+  function eligible(r){
+    return store.all().filter(a=>a.date<=r.日期&&(r.类型==='收入'?
+      !a.end&&a.extras.every(e=>!e.date||e.date<=r.日期):!a.end||a.end>=r.日期))
+  }
+  function attach(r){
+    const sale=r.类型==='收入'
+    const name=(r.备注||r.商户||'').slice(0,80)
+    const charge={amount:Number(r.金额),date:r.日期,currency:r.币种,rate:r.汇率||'',sync:true,links:[r.id]}
+    const choices=eligible(r)
+    popup(sale?'关联转卖回款':'关联设备',`<p>${esc(r.日期)} · ${money(cents(r),r.币种)} · ${esc(name||r.分类)}</p>
+      <small>在设备编辑页保存后生效。金额跟随这笔明细，不会重复记账。</small>
+      ${!sale?pill('from-bill','登记为新设备','plus'):''}
+      ${choices.length?`<div class="as-attach"><select aria-label="选择已有设备"><option value="">选择已有设备</option>${choices.map(a=>opt(a.id,a.name+' · '+a.date,'')).join('')}</select>
+      ${pill('attach',sale?'确认并退役':'追加费用','link','disabled')}</div>`:''}`,'manage')
+    const add=dialog.querySelector('[data-as=from-bill]')
+    if(add)add.onclick=()=>{
+      close()
+      const {amount,...source}=charge
+      editor.open({...source,name,category:'',price:amount,extras:[],saleLinks:[]})
+    }
+    const pick=dialog.querySelector('select')
+    if(!pick)return
+    const attach=dialog.querySelector('[data-as=attach]')
+    pick.onchange=()=>{attach.disabled=!pick.value}
+    attach.onclick=()=>{
+      const draft=structuredClone(store.get(pick.value))
+      if(sale)Object.assign(draft,{end:charge.date,sale:charge.amount,saleRate:charge.rate,saleCurrency:charge.currency,saleLinks:charge.links,saleSync:true})
+      else draft.extras.push({...charge,name:name||'附加费用',included:false})
+      close()
+      editor.open(draft)
+      if(!sale){
+        const section=document.querySelector('#ae-additions')
+        section.open=true
+        section.querySelector('.ae-extra:last-child [data-label]')?.focus()
+      }
+    }
+  }
   function show(){
     read()
     root.innerHTML=`<div class="as-top">
@@ -155,6 +206,12 @@ function createInventory({rows,fmt,cents,fx,today,iso,esc,view,rateBar,paintRate
     $('unit').onchange=e=>{base=e.target.value;remember();read();render()}
     render(true)
     paintRate()
+    if(pending){
+      const {id,row}=pending
+      pending=null
+      if(id)detail(id)
+      else if(row)attach(row)
+    }
   }
   function popup(title,html,kind='detail'){
     dialog.dataset.kind=kind
@@ -212,5 +269,5 @@ function createInventory({rows,fmt,cents,fx,today,iso,esc,view,rateBar,paintRate
   bookStore.watch(e=>{
     if(!e.key||e.key===store.key){store.read();refresh()}
   })
-  return {show,close,refresh,store,read,detail,art}
+  return {show,close,refresh,action}
 }
