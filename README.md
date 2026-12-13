@@ -4,6 +4,8 @@ Folio Ledger is a local-first personal finance dashboard with a Simplified Chine
 
 A Python build script combines your data with HTML, CSS, and vanilla JavaScript. Open the resulting page directly in a browser. No application server, database, or account is required.
 
+[iPhone shortcuts](shortcuts/README.md) · [Daily review skill](skills/folio-daily-review/SKILL.md) · [Monthly reports](#monthly-reports)
+
 ## Quick start
 
 Use Python 3.10 or later with an IANA time zone database. From the repository root, run the following command.
@@ -14,7 +16,7 @@ python3 scripts/build.py --demo
 
 Open `demo.html`. On the first build, Folio creates fictional transactions, cards, and accounts in `data/demo/`. Later builds reuse the same dataset. The demo has separate browser storage and cannot read the private receipt inbox.
 
-To explore the reports, open **银行奖励** (Bank rewards), select a bank, and open a payment. Then find the same payment under **统计 → 历年汇总** (Reports → Annual summary). The reward is already part of the year's income.
+To explore the reports, open **银行奖励** (Bank rewards), select a bank, and open a payment. Then find the same payment under **统计 → 年度 → 历年汇总** (Reports → Annual summary). The reward is already part of the year's income.
 
 You can also run `npm run demo`. There are no third-party packages to install. The dashboard works offline with saved data. Refreshing exchange rates requires a connection.
 
@@ -58,15 +60,33 @@ Before changing browsers, moving the page, or clearing site data, open **明细 
 
 The dashboard, ledger, and annual reports use the same calculation.
 
-**Net cash flow = ordinary income − net spending + net investment income**
+**Personal surplus = ordinary income − net spending + net investment income**
 
-Refunds reduce spending. Cumulative cash flow is the sum of recorded activity. It does not measure the current balance of a bank account.
+Refunds reduce spending. The cumulative surplus tracks personal results. Bank balances and cash movements can differ from it.
+
+### Monthly reports
+
+Open **统计 → 月度**. By default the baseline is the mean of the preceding three months. Select one, three, six or twelve months. The current month compares the same elapsed days in the ledger time zone, capped at each month’s end. Completed months compare full calendar months. A missing period or exchange rate suppresses comparisons. Priced rows remain visible.
+
+- Review income, spending after refunds and surplus. Select **怎么算** beside a month to see purchases, refunds, tuition when applicable, average spending per calendar day, and transfers in each direction.
+- Move along the cumulative spending chart to inspect a day. Switch the category table between expenses and income. Select a category or its baseline to inspect the contributing transactions. The baseline drill-down lists all matching records and their sum before averaging.
+- Use the 12-month chart to compare spending, ordinary income and surplus. All reports include tuition in spending. Stripes mark the current month. A dash marks missing data. Select a bar to open that month.
+- Select a date in the net spending calendar to see that day's purchases and refunds. Transfers show money in, money out and their difference separately.
+- Choose a row in the yearly month list to reopen its report. The home chart's **月报** link opens the highlighted month. **年度** retains investment settlement, annual trends and historical reconciliation. Annual adjustments never get assigned to an arbitrary month.
+
+### Transfers and gifts
+
+A stored transaction has a direction and a category. **资金往来** (transfers) appear separately with their original amounts and signs. They affect neither income nor personal surplus. Choose **家庭支持** for family support and **公积金提取** for withdrawals from an existing housing fund. Refundable deposits, reimbursements and explicit prepaid top-ups use the same reporting rule. A prepayment should be followed by one expense for the actual purchase. Historical gift card purchases retain their original category unless identified as a top-up.
+
+The build computes historical adjustments in the original statement categories before separating transfers. This keeps original reconciliation entries intact. Add the signed transfer net to personal surplus to recover the net movement of all recorded rows.
+
+A **给对象** (partner gift) is one expense within **礼物** (gifts). Use the matching shortcut in the editor or choose **明细 → 给对象 → 从普通礼物中标记** to review existing gifts individually. Unmarked gifts stay out of the partner subtotal. Use the same category on a partner gift refund.
 
 ### Category groups
 
-The overview groups spending into ten broad categories and ordinary income into five. In **明细** (Transactions), choose a group to reveal its subcategories. For example, **旅行** includes flights, hotels, travel documents, and other travel costs. Search accepts both levels. CSV exports include the group, current category, and original category.
+The overview separates housing, daily supplies, tuition, subscriptions and other expenses. Income groups include pay, side work, grants, rewards, gifts, rebates, resale and other receipts. In **明细** (Transactions), choose a group to reveal its subcategories. For example, **旅行** includes flights, hotels, travel documents, and other travel costs. Search accepts both levels. CSV exports include the group, current category, and original category.
 
-Grouping changes the presentation without altering the imported records. Tuition and housing deposits retain their own treatment in spending estimates. Investment settlements and historical adjustments remain separate. Custom categories keep their original labels under the relevant group.
+Grouping changes the presentation without altering the imported records. Tuition is separate from learning supplies and office costs. Investment settlements and historical adjustments remain separate. Custom categories keep their original labels under the relevant group.
 
 ### Bank rewards and cashback
 
@@ -81,9 +101,9 @@ Each receipt's `关联流水` must identify a different retained income record i
 
 ### Historical reconciliation and investment settlements
 
-Open **统计 → 历史对账与补充项** to compare imported transactions with the original annual statements. Folio records differences as read-only, year-level adjustments. These adjustments have no invented transaction day and do not affect monthly totals, spending categories, or median purchase size. Later edits and additional transactions change the working totals without rewriting the original export.
+Open **统计 → 年度 → 历史对账与补充项** to compare imported transactions with the original annual statements. Folio records differences as read-only, year-level adjustments. These adjustments have no invented transaction day and do not affect monthly totals, spending categories, or median purchase size. Later edits and additional transactions change the working totals without rewriting the original export.
 
-For years from 2026 onward, use **统计 → 年度投资结算** to enter the full year's net investment result in CNY. Use a negative amount for a loss or zero for a flat year. Until settlement, only posted investment transactions count. After settlement, Folio adds the difference between the entered result and the recorded net amount. It recalculates that difference when transactions or rates change. You can revise or undo the settlement without deleting the underlying transactions.
+For years from 2026 onward, use **统计 → 年度 → 年度投资结算** to enter the full year's net investment result in CNY. Use a negative amount for a loss or zero for a flat year. Until settlement, only posted investment transactions count. After settlement, Folio adds the difference between the entered result and the recorded net amount. It recalculates that difference when transactions or rates change. You can revise or undo the settlement without deleting the underlying transactions.
 
 ### Transaction dates and exchange rates
 
@@ -102,7 +122,7 @@ Use `单笔修正` in `设置.json` for exceptions keyed by transaction ID. Set 
 
 ## Import screenshots and notes from iCloud
 
-The optional macOS workflow uses an iPhone Shortcut to save files and a local task to interpret them. The CLI accepts structured transactions and keeps the original evidence in iCloud.
+Download the signed [Folio Capture](shortcuts/Folio%20Capture.shortcut) and [Folio Note](shortcuts/Folio%20Note.shortcut) workflows. Follow the [setup guide](shortcuts/README.md) to select your own iCloud folder. The optional macOS workflow uses an iPhone Shortcut to save files and a local task to interpret them. The CLI accepts structured transactions and keeps the original evidence in iCloud.
 
 By default, the inbox is **iCloud Drive → 快捷指令 → 记账待导入**. If the repository is directly under `~/Desktop/Finance/`, Folio checks the sibling `记账待导入/` directory first, then the Shortcuts inbox. With Desktop syncing enabled, the former is accessible from **iCloud Drive → 桌面 → Finance**. Files are deduplicated by content across both locations.
 
@@ -131,6 +151,14 @@ Each object passed to `add` requires the following string fields. The optional `
 ]
 ```
 
+## Daily review
+
+The [Folio daily review skill](skills/folio-daily-review/SKILL.md) covers transaction matching, non-payment updates, exchange rates, verification and a private daily summary. To use it locally, point a Codex task in this checkout to that file or install the entire skill folder in your Codex skills directory. Schedule the task separately for the desired time. Cloning this repository never schedules a job or shares an inbox.
+
+A standalone note about a card, deadline or loyalty account may be filed without a transaction. After confirming the relevant local update, run `python3 scripts/transactions.py note HASH1 [HASH2 ...]` with a JSON object on standard input, such as `{"分类":"积分","摘要":"已更新有效期"}`. This archives the source digests in `日常记账/财务事项/` and shares the same deduplication checks as payments. Leave incomplete hints in the inbox for a later match.
+
+The task reports changes, totals by currency, pending decisions and verification results. Local copies belong in `日常记账/每日总结/` inside the private data folder. A quiet day still receives a short report.
+
 ## AI insights
 
 Run `python3 scripts/insights.py` to generate a summary of posted file records with identifying fields removed. The summary still contains financial figures. A separately configured Codex task can use it to write suggestions when the data changes.
@@ -149,6 +177,7 @@ The build expands `@include` directives under `src/`, then injects data. Edit th
 | `src/features/` | Dashboard, transaction editor, reports, rewards, wallet, card planner, loyalty accounts, and reminders |
 | `src/lib/`, `src/styles/` | Time zones, exchange rates, preferences, motion, themes, and layout |
 | `scripts/build.py`, `scripts/folio/` | Static build, data selection, classification, reconciliation, and report calculations |
+| `shortcuts/`, `skills/` | Portable Apple workflows, generator and daily review instructions |
 | `tests/` | Ledger, bank reward, receipt import, insight, and annual settlement tests |
 
-With Node.js 18 or later, run `npm test` to build and verify the demo and run the JavaScript tests. Use `python3 scripts/check_release.py` to check the Git index against the source allowlist and rebuild the demo from staged files in a temporary directory. Review the staged diff before pushing. Never force-add personal data, generated pages, or media.
+With Node.js 18 or later, run `npm test` to build and verify the demo and run the JavaScript tests. Use `python3 scripts/check_release.py` to check the Git index against the source allowlist and rebuild the demo from staged files in a temporary directory. Review the staged diff before pushing. The release check pins the two reviewed shortcut archives by SHA-256. Never force-add personal data, generated pages, receipts, reports or other media.

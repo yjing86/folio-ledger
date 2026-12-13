@@ -1,0 +1,4 @@
+interface:
+  display_name: "Folio Daily Review"
+  short_description: "Review new receipts, financial updates and open items"
+  default_prompt: "Use $folio-daily-review to review my Folio inbox, update the local ledger and summarize today's results."

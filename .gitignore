@@ -18,3 +18,13 @@
 __pycache__/
 node_modules/
 .env*
+!/shortcuts/
+!/shortcuts/README.md
+!/shortcuts/build.py
+!/shortcuts/Folio Capture.shortcut
+!/shortcuts/Folio Note.shortcut
+!/skills/
+!/skills/folio-daily-review/
+!/skills/folio-daily-review/SKILL.md
+!/skills/folio-daily-review/agents/
+!/skills/folio-daily-review/agents/openai.yaml

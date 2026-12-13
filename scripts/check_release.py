@@ -2,12 +2,18 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import os
+from hashlib import sha256
 import re
 import shutil
 import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+# Exact, reviewed, unbound Apple archives. A new signing run requires a fresh review.
+SHORTCUTS = {
+    'shortcuts/Folio Capture.shortcut': 'b348e40c331f5672d0fd87e49c7b1170f227753bcd677e7c109393043e7bdfbd',
+    'shortcuts/Folio Note.shortcut': '42606919c294e8f3136c890404a2afa006783c1cf39e5ac52c0d9edc7154430d',
+}
 ALLOWED = set('''
 .gitignore
 README.md
@@ -42,6 +48,12 @@ src/features/reminders/reminders.css
 src/features/reminders/reminders.js
 src/features/reports/annual.js
 src/features/reports/index.html
+src/features/reports/month-data.js
+src/features/reports/monthly.js
+src/features/reports/monthly.css
+src/features/reports/trends.js
+src/features/reports/calendar.js
+src/features/reports/calendar.css
 src/features/reports/report.js
 src/features/reports/settlement-state.js
 src/features/reports/settlement.css
@@ -65,10 +77,17 @@ src/styles/base.css
 src/styles/motion.css
 src/styles/navigation.css
 src/styles/theme.css
+tests/month-data.test.js
+tests/trends.test.js
 tests/rewards.test.js
 tests/settlement.test.js
 tests/test_ledger.py
-'''.split())
+tests/test_inbox_notes.py
+shortcuts/README.md
+shortcuts/build.py
+skills/folio-daily-review/SKILL.md
+skills/folio-daily-review/agents/openai.yaml
+'''.split()) | SHORTCUTS.keys()
 BLOCK = re.compile(r'/(?:Users|home)/[^/\s]+/|(?:github_pat_|gh[pousr]_|sk-proj-)[\w-]{10,}|(?:[\w.+-]+)@[\w-]+\.(?:com|cn|net|edu)\b|BEGIN [A-Z ]*PRIVATE KEY|data:image/[^;]+;base64,[\w/+]{40,}|(?:shark-|scan-)[a-f0-9]{16,}',re.I)
 
 
@@ -87,18 +106,21 @@ def main():
             mode,oid,stage=metadata.split()
             if name not in ALLOWED or mode not in ('100644','100755') or stage!='0':
                 sys.exit('阻止发布未审查的文件或链接 '+name)
-            text=git('cat-file','blob',oid).decode()
-            if BLOCK.search(text):
+            content=git('cat-file','blob',oid)
+            if name in SHORTCUTS:
+                if sha256(content).hexdigest()!=SHORTCUTS[name]:
+                    sys.exit('Unreviewed shortcut archive: '+name)
+            elif BLOCK.search(content.decode()):
                 sys.exit('请检查潜在的敏感字段 '+name)
             paths.add(name)
             target=root/name
             target.parent.mkdir(exist_ok=True,parents=True)
-            target.write_text(text,encoding='utf-8')
+            target.write_bytes(content)
         if paths!=ALLOWED:
             sys.exit('缺少预期源文件 '+str(ALLOWED-paths))
         print('代码清单通过，共',len(paths),'个文件',flush=True)
         env={**os.environ,'FOLIO_DEMO':'1','PYTHONPATH':''}
-        for args in [('scripts/build.py','--demo'), ('tests/test_ledger.py',)]:
+        for args in [('scripts/build.py','--demo'), ('tests/test_ledger.py',), ('tests/test_inbox_notes.py',)]:
             subprocess.run([sys.executable,*args],cwd=root,check=True,env=env)
         doc=(root/'demo.html').read_text()
         if '本地数据/' in doc or 'data/local/' in doc or '/*source-rows*/' in doc or '@include ' in doc or (root/'index.html').exists():
