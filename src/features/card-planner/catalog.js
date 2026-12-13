@@ -19,7 +19,12 @@ function createPlannerCatalog(products,types){
     high:p=>p.kind!=='debit'&&p.fee>100,
     monthly:p=>p.kind==='debit'&&p.fee>0
   }
-  const annual=p=>p.kind==='debit'?p.fee*12:p.fee
+  const annual=p=>Math.round(p.fee*100)*(p.kind==='debit'?12:1)/100
+  function costRange(rows){
+    const perYear=rows.map(annual)
+    const low=Math.min(...perYear),high=Math.max(...perYear)
+    return {low,high,spread:Math.round((high-low)*100)/100}
+  }
   const rank={applied:0,later:1,opened:2,declined:3}
   function query(cards,{scope='all',kind,issuer,category,cost,status,search='',order}={}){
     const terms=search.trim().split(/\s+/).map(compact).filter(Boolean)
@@ -49,5 +54,5 @@ function createPlannerCatalog(products,types){
     })
     return {rows:matches.map(m=>m.p),counts,inCatalog}
   }
-  return {query}
+  return {query,costRange,annual}
 }

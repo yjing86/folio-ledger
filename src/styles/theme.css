@@ -50,16 +50,16 @@ main :is(button,input,select,textarea){font-family:inherit}
   outline:2px solid var(--accent);outline-offset:3px
 }
 :is(#ledger .ld-row,#wallet nav button,#plan .product-open,#planTabs button,#ptFilters button):focus-visible{outline-offset:-3px}
-:is(.fn-tools button,.fn-tools select,.records-btn,.ptButton,#ptFirst button,#ld-changed,.views,
+:is(.fn-tools button,.fn-tools select,.ptButton,#ptFirst button,#ld-changed,.views,
     .months input,.months button,.memo,#wallet nav button,#ledger .ld-btn,#ledger .ld-tab,#ledger .ld-search,#ledger select,
     #plan #planSearch,#searchCards,#planTabs button,#ptFilters button,#ptMissing,#plan .primary,#planDialog .primary){
   border-radius:var(--control-radius)
 }
 :is(.fn-tools button,.fn-tools select,.months button,.months input,#ledger .ld-btn,#ledger .ld-search,#ledger .ld-tab,
-    #ledger .ld-scopes select,#ld-changed,.ptButton,.records-btn,#ptFilters button,#ptMissing,#wallet nav button,#planTabs button){min-height:40px}
-:is(.records-btn,.ptButton,#searchCards,#plan #planSearch){background:var(--panel);border:1px solid var(--line);color:var(--ink)}
-.records-btn,.ptButton{font-size:14px;padding:9px 14px}
-.records-btn svg,.ptButton svg{color:var(--accent)}
+    #ledger .ld-scopes select,#ld-changed,.ptButton,#ptFilters button,#ptMissing,#wallet nav button,#planTabs button){min-height:40px}
+:is(.ptButton,#searchCards,#plan #planSearch){background:var(--panel);border:1px solid var(--line);color:var(--ink)}
+.ptButton{font-size:14px;padding:9px 14px}
+.ptButton svg{color:var(--accent)}
 #ptBody .ptSave,#plan .primary,#planDialog .primary,.fn-tools .fn-main,#ledger .ld-btn.ld-primary,#ledger .ld-btn.ld-primary:hover{
   background:var(--action);border-color:transparent;color:white;box-shadow:0 2px 4px #174eb817;font-weight:590
 }
@@ -206,7 +206,7 @@ dialog #details a,.ptLinks a,.plan-links a{font-size:13px;text-underline-offset:
  .fx-info .fx-time{font-size:11px}
  #checks .entry>label input,#checks .checkTools input{width:21px;height:21px}
  #checks .months input,#checks .months button,#ptFilters button,#ptMissing,#planTabs button{min-height:42px}
- :is(.fn-tools button,.fn-tools select,.months button,.records-btn,.ptButton,#ledger .ld-btn){min-height:40px}
+ :is(.fn-tools button,.fn-tools select,.months button,.ptButton,#ledger .ld-btn){min-height:40px}
  #ledger .ld-search input,#plan input:not([type=checkbox]),#pointsDialog #ptBody input:not([type=checkbox]),#checks input:not([type=checkbox]){font-size:16px}
 }
 @media(max-width:440px){

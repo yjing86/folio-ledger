@@ -5,7 +5,7 @@
 #mode .slider{background:var(--panel);box-shadow:0 1px 4px #06142e1c;border-radius:8px}
 #wallet nav:has(.slider) button[aria-pressed=true],#mode:has(.slider) button[aria-pressed=true]{background:transparent;box-shadow:none}
 #home button,#ledger button,#checks button,#investments button,
-#wallet button:where(:not(.tile,.slot,.thumb)),.memo,#searchCards,#points .ptButton,#plan .records-btn{
+#wallet button:where(:not(.tile,.slot,.thumb)),.memo,#searchCards,#points .ptButton,#plan #planMore{
   transition:background-color .16s,color .16s,border-color .16s,box-shadow .18s,scale .16s var(--ease)
 }
 @media(prefers-reduced-motion:no-preference){

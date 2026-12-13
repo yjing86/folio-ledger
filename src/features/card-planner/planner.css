@@ -126,6 +126,10 @@ body:has(#plan:not([hidden])){--wash:#299cde}
 .detail-title>div:first-child{width:31%;flex:none}
 .detail-title h2{margin-top:4px!important}
 .detail-title b{color:var(--accent);font-size:16px}
+.plan-impact{font-size:13px;color:var(--muted);display:inline-block;margin-left:10px}
+#planDialog .plan-fit{border-block:1px solid var(--hair);margin-top:14px}
+#planDialog .plan-fit summary{color:var(--accent);font-weight:550;padding:11px 0;cursor:pointer}
+#planDialog .plan-fit[open] summary{padding-bottom:3px}
 #planForm{padding:16px;background:var(--soft);border:1px solid var(--hair);border-radius:17px}
 #planForm .fields,.memo-line{display:flex;gap:12px;align-items:center}
 .fields label{display:grid;gap:4px;flex:1;min-width:0;font-size:13px}
@@ -198,6 +202,7 @@ body:has(#plan:not([hidden])){--wash:#299cde}
   #plan #planSearch,#planDialog input:not([type=checkbox]){font-size:16px}
   #planDialog{border-radius:23px;padding:18px 16px;max-height:92dvh}
   .detail-title{gap:13px}
+  .plan-impact{display:block;margin:0;font-size:12px}
   #planDialog h2{font-size:19px}
   #planForm{padding:12px}
   #planForm .fields,#planForm .memo-line{gap:7px}

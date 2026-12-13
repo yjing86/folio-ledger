@@ -7,9 +7,9 @@ const planView = (() => {
   const $ = id => document.getElementById(id)
   const key = 'finance-us-plan-v1'
   const labels = {wish:'准备办',applied:'已提交',opened:'已获批',later:'暂缓',declined:'未获批'}
-  const types = {credit:'个人信用卡',debit:'借记账户',business:'商务信用卡'}
+  const types = {credit:'个人信用卡',debit:'借记卡',business:'商务信用卡'}
   const esc = value=>String(value??'').replace(/[&<>"']/g,s=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]))
-  const fmt = n=>'$'+n.toLocaleString('en-US')
+  const fmt = n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:Number.isInteger(n)?0:2,maximumFractionDigits:2})
   const price = p=>p.fee===0?(p.kind==='debit'?'免月费':'免年费'):fmt(p.fee)+(p.kind==='debit'?' / 月':' / 年')
   /* @include features/card-planner/schedule.js */
   /* @include features/card-planner/catalog.js */
@@ -241,13 +241,12 @@ const planView = (() => {
     updateTray()
   }
   function sources(p) {
-    return Object.entries({'官网详情':p.url,...p.sources}).map(([title,url])=>`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(title)} ↗</a>`).join('')
+    const entries=new Map(Object.entries(p.sources||{}).map(([label,url])=>[url,label]))
+    entries.delete(p.url)
+    return [[p.url,'官网详情'],...entries].map(([url,title])=>`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(title)} ↗</a>`).join('')
   }
-  function guide(p){
-    if (p.kind==='debit') return '借记账户不计入 5/24。开户赠金、免月费和免境外取现费各有独立条件。'
-    if (p.kind==='business') return '仅适用于真实经营用途。Chase 审批通常仍看 5/24，获批后一般不计入。若显示在个人信用报告中，请勾选计入。'
-    return (p.issuer==='Chase'?'Chase 通常参考 5/24。':'')+'获批开立的个人信用卡通常计入 5/24，申请未通过不计入。'
-  }
+  const guide=p=>p.kind==='debit'?'不计入 5/24':p.kind==='business'?'按个人信报判断 5/24':'开立后通常计入 5/24'
+  const checked=p=>config.demo&&!p.checked?'演示样例':'核对日期 '+esc(p.checked||catalogDate)
   function openModal(type,html){
     modal.dataset.mode=type
     content.innerHTML=html
@@ -265,12 +264,12 @@ const planView = (() => {
     if(lastButton?.isConnected) lastButton.focus({preventScroll:true})
   }
   const benefits=p=>'<ul>'+p.benefits.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul>'
-  const heading=(p)=>p.kind==='debit'?'开户与月费':'消费回报'
+  const heading=p=>p.kind!=='debit'?'消费回报':p.category==='返现'?'返现与门槛':'开户与月费'
   function detail(id){
     const p=byId.get(id), s=state.cards[id]||{}
     const selections=Object.entries({'':s.status?'移出计划':'未加入',...labels}).map(([value,text])=>`<option value="${value}" ${(s.status||'')===value?'selected':''}>${text}</option>`).join('')
     const body=`<div class="detail-title"><div>${art(p,false)}</div>
-      <div><small>${esc(p.issuer)} · ${types[p.kind]}</small><h2 id="planHeading">${esc(p.name)}</h2><b>${p.kind==='debit'?'标准月费':'常规年费'} ${fmt(p.fee)}</b></div></div>
+      <div><small>${esc(p.issuer)} · ${types[p.kind]}</small><h2 id="planHeading">${esc(p.name)}</h2><b>${price(p)}</b><span class="plan-impact">${guide(p)}</span></div></div>
       <form id="planForm">
         <div class="fields">
           <label>申请进度<select name="status">${selections}</select></label>
@@ -282,11 +281,11 @@ const planView = (() => {
         <small id="saveHint"></small>
       </form>
       <div class="intro"><h3>${heading(p)}</h3><p>${esc(p.earn)}</p>
-      <h3>${p.kind==='debit'?'账户与用卡':'主要权益'}</h3>${benefits(p)}
-      <h3>申请前核对</h3><p>${esc(p.watch)}</p><p>${guide(p)}</p>
-      <h3>适合谁</h3><p>${esc(p.fit)}</p>
+      <h3>申请前核对</h3><p>${esc(p.watch)}</p>
+      <h3>${p.kind==='debit'?'用卡与费用':'主要权益'}</h3>${benefits(p)}
+      <details class="plan-fit"><summary>适用场景</summary><p>${esc(p.fit)}</p></details>
       <div class="plan-links">${sources(p)}</div>
-      <small>${config.demo&&!p.checked?'演示数据仅供体验':'核对于 '+esc(p.checked||catalogDate)+' · 以申请页显示的个性化条款为准'}${p.art?'':' · 配图为账户示意'}</small></div>`
+      <small>${checked(p)}${p.art?'':' · 示意卡面'}</small></div>`
     openModal('detail',body)
     const form=$('planForm')
     const fields=form.elements
@@ -327,23 +326,22 @@ const planView = (() => {
   }
   function comparison(ids){
     const rows=ids.map(id=>byId.get(id))
-    let notice=''
-    if(ids.includes('brilliant') && ids.some(id=>['boundless','bold','bountiful'].includes(id))){
-      notice='这两家银行的万豪卡有交叉迎新限制。近期获批另一张卡通常要查 90 天窗口，拿过另一张的迎新或升级优惠还要查 24 个月窗口。两项分别判断，不能只等 90 天。'
-    }else if(ids.includes('csp')&&ids.includes('csr')){
-      notice='CSR 常规年费比 CSP 高 $700。先按自己原本就会发生的旅行、酒店和用餐支出算能用掉多少抵扣，再衡量休息室和保障。两款的迎新资格需分别核对。'
-    }
+    const kinds=new Set(rows.map(p=>p.kind))
+    const {spread}=catalog.costRange(rows)
+    const monthly=rows.some(p=>p.kind==='debit'&&p.fee)
+    const notice=spread?`每年固定费用相差${rows.length===3?'最多':''} ${fmt(spread)}。${monthly?'月费按 12 个月计算，':''}未扣除减免和抵扣。`:''
     const section=(heading,cell)=>`<div class="compare-label">${heading}</div><div class="compare-row">${rows.map(p=>`<div>${cell(p)}</div>`).join('')}</div>`
     openModal('compare',`<h2 id="planHeading">卡片对比</h2>${notice?'<p class="compare-note">'+notice+'</p>':''}
       <div class="comparison" tabindex="0" role="region" aria-label="卡片对比明细" style="--num:${rows.length}">
       <div class="compare-inner">
-      <div class="compare-row compare-titles">${rows.map(p=>`<div>${art(p,false)}<small>${esc(p.issuer)}</small><strong>${esc(p.name)}</strong><b>${price(p)}</b></div>`).join('')}</div>
-      ${section('适合谁',p=>esc(p.fit))}
-      ${section('申请与迎新限制',p=>esc(p.watch))}
+      <div class="compare-row compare-titles">${rows.map(p=>`<div>${art(p,false)}<small>${esc(p.issuer)} · ${types[p.kind]}</small><strong>${esc(p.name)}</strong><b>${price(p)}</b></div>`).join('')}</div>
+      ${monthly?section('标准费用折合每年',p=>fmt(catalog.annual(p))):''}
+      ${section('主要区别',p=>esc(p.pitch))}
+      ${kinds.size>1?section('5/24 影响',guide):''}
       ${section('消费回报与开户条件',p=>esc(p.earn))}
-      ${section('主要权益',benefits)}
-      ${section('5/24 影响',guide)}
-      ${section('核对来源',p=>'<div class="plan-links">'+sources(p)+'</div>')}
+      ${section('申请与迎新限制',p=>esc(p.watch))}
+      ${section('权益与费用',benefits)}
+      ${section('核对来源',p=>'<div class="plan-links">'+sources(p)+'</div><small>'+checked(p)+'</small>')}
       </div></div>`)
   }
   function records(){
@@ -364,12 +362,12 @@ const planView = (() => {
         <button type="button" id="addExtra">＋ 添加其他信用卡</button>
         <button class="primary" type="submit">保存并更新</button>
       </form>
-      <div class="intro"><h3>怎样安排 Chase 申请</h3>
-        <p>按照常见审批经验，过去 24 个月在各家银行新开并上报 5 张或更多信用卡时，申请多数 Chase 卡可能受限。若有明确需求，先比较想办的 Chase 卡，再安排其他银行的个人卡。</p>
-        <p>估算按开户满两年后的下月 1 日移出。例如 2025 年 4 月开户，按 2027 年 5 月 1 日移出。达到 5 张时，按第 5 笔最新开户记录计算何时回落至 5 张以下。</p>
+      <details class="plan-fit"><summary>5/24 怎么算</summary>
+        <p>按常见审批经验，过去 24 个月内新开并上报至少 5 张信用卡，申请多数 Chase 卡时可能受限。</p>
+        <p>这里按开户满两年后的下月 1 日移出。例如 2025 年 4 月开户，按 2027 年 5 月 1 日移出。</p>
         <p>附属卡和上报个人信用报告的商务卡也可能被计入。只在这里补录尚未列出的记录，避免重复。日期按${zoneName(config.us)}时间更新，结果仅供规划，最终以信用报告和银行审批为准。</p>
         <div class="plan-links"><a href="https://thepointsguy.com/credit-cards/ultimate-guide-chase-5-24-rule/" target="_blank" rel="noopener noreferrer">The Points Guy · 估算口径 ↗</a><a href="https://www.nerdwallet.com/travel/learn/chase-5-24-rule-explained" target="_blank" rel="noopener noreferrer">NerdWallet · 规则说明 ↗</a></div>
-      </div>`)
+      </details>`)
     $('addExtra').onclick=()=>{
       $('extraRows').insertAdjacentHTML('beforeend',extra({}))
       $('extraRows').lastElementChild.firstElementChild.focus()

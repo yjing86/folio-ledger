@@ -82,3 +82,9 @@ test('priority applies only in the default queue order and does not rewrite a pl
   assert.equal(first('fee'),'x-money')
   assert.equal(saved.csp.target,'2027-11')
 })
+
+test('mixed card comparisons use twelve monthly charges and round the cost gap to cents',()=>{
+  const {costRange}=createPlannerCatalog([],{})
+  const r=costRange([card('a',4.95,'debit'),card('b',95),card('c',70)])
+  assert.deepEqual([r.low,r.high,r.spread],[59.4,95,35.6])
+})
