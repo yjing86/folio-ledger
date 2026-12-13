@@ -75,3 +75,11 @@ test('later receipt imports survive local favourite edits, attachment edits and 
   assert.throws(()=>next.write(null,'test'))
   assert.equal(next.all().length,1)
 })
+
+test('small daily goals keep three decimals and do not move with display currency',()=>{
+  const a={...base,price:1.01,target:.005}
+  assert.equal(make()(a).required,202)
+  assert.equal(make([],'USD')(a).required,202)
+  const b={...base,price:3,target:.1,extras:[{name:'service',currency:'USD',amount:1,rate:'7.3',links:[]}]}
+  assert.equal(make([],'USD')(b).required,103)
+})

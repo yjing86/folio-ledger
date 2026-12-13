@@ -68,7 +68,9 @@ function assetModel({today,fx,rows,base}){
       const delta=native===null?null:native-Math.round(amount*100)
       const value=follow?total:(q?.value??null)
       const review=invalid||!ids.length||(!follow&&delta!==0)||!!(follow&&total===null)
-      const result={kind,name,amount,date,currency,rate,ids,follow,invalid,included,linked,candidates,
+      const basis=a.target&&base!==a.currency?convert(a.currency):null
+      const goalValue=basis?(follow?basis.total:(basis.q?.value??null)):value
+      const result={goalValue,kind,name,amount,date,currency,rate,ids,follow,invalid,included,linked,candidates,
         delta,total,value,native,estimated:follow?!!estimated:!!q?.estimated,review}
       parts.push(result)
       return result
@@ -82,8 +84,11 @@ function assetModel({today,fx,rows,base}){
     const recovered=sale?sale.value:0
     const cost=missing?null:invested-recovered
     const daily=cost===null||!days?null:cost/days
-    const target=a.target?project({日期:a.date,金额:String(a.target),币种:a.currency,汇率:a.rate},base)?.value:null
-    const required=target&&cost!==null?Math.max(1,Math.ceil(cost/target)):0
+    // Compare in the original currency and thousandths, independent of the display unit.
+    const target=Math.round((a.target||0)*1000)
+    const goalCost=counted.some(p=>p.goalValue===null)?null:
+      counted.reduce((n,p)=>n+(p.kind==='sale'?-1:1)*p.goalValue,0)
+    const required=target&&goalCost!==null?Math.max(1,Math.ceil(goalCost*10/target)):0
     const eta=required&&required<3000000?assetDate(a.date,required-1):null
     const warranty=a.warranty&&!ended?assetSpan(day,a.warranty):null
     const review=parts.some(p=>p.review)||missing

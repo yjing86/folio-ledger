@@ -17,7 +17,7 @@ function detail(id){
   if(!i){if(dialog.open)close();return}
   selected=id
   const a=i.a
-  const goal=a.target?money(a.target*100,a.currency):''
+  const goal=a.target?a.target.toLocaleString('zh-CN',{maximumFractionDigits:3})+' '+a.currency:''
   const progress=i.required?Math.min(100,Math.floor(100*i.days/i.required)):0
   const eta=progress===100?'已达标':i.ended?'退役时未达到目标':i.eta?`${i.eta} 预计达标 · 剩 ${num(i.required-i.days)} 天`:'需补汇率或调整目标'
   const warranty=a.warranty?`${a.warranty}${i.warranty===null?'':i.warranty<0?' · 已到期':i.warranty===0?' · 今日到期':' · 剩 '+i.warranty+' 天'}`:''
