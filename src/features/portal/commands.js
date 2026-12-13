@@ -1,0 +1,74 @@
+const folioCommands=(()=>{
+  const items=[
+    ['记一笔','新建收支明细',()=>finance.view({},true)],
+    ['记一餐','饮食与照片',()=>healthView.newMeal()],
+    ['今日','每日简报与待办','#today'],
+    ['财务总览','月度结余与财务建议','#home'],
+    ['交易明细','筛选、补录和导出','#ledger'],
+    ['收支统计','月报、年报、投资结算','#investments'],
+    ['健康总览','趋势和指标','#health'],
+    ['饮食记录','记餐、Google Drive 同步','#health/meals'],
+    ['检查记录','报告与日期对比','#health/records'],
+    ['用药时间线','健康档案','#health/meds'],
+    ['病理记录','健康档案','#health/archive'],
+    ['Apple 健康','手机配对与同步','#health/apple'],
+    ['设备资产','购入、转卖和保修','#assets'],
+    ['卡包','信用卡和借记卡','#cards'],
+    ['开卡计划','准备办与申请进度','#plan'],
+    ['航空与酒店积分','余额与到期日','#points'],
+    ['银行奖励','返现和开户奖励','#rewards'],
+    ['提醒与记录','还款与账户费用','#checks'],
+    ['迁移浏览器记录','旧页面的手动修改与勾选',()=>portalTransfer.open()]
+  ]
+  const popup=document.createElement('dialog')
+  popup.id='folio-commands'
+  popup.setAttribute('aria-label','查找功能')
+  popup.innerHTML=`<div><input type="search" placeholder="想要做什么？" aria-label="查找功能" autocomplete="off"><button type="button" title="关闭搜索">Esc</button></div><section></section>`
+  document.body.append(popup)
+  const input=popup.querySelector('input'),out=popup.querySelector('section')
+  const close=()=>popup.close()
+  const open=()=>{
+    if(document.querySelector('dialog[open]'))return
+    input.value=''
+    render()
+    popup.showModal()
+    input.focus()
+    out.scrollTop=0
+  }
+  function render(){
+    out.replaceChildren()
+    const q=input.value.trim().toLowerCase()
+    for(const [title,info,action] of items){
+      if(![title,info].join(' ').toLowerCase().includes(q))continue
+      const btn=document.createElement('button')
+      btn.innerHTML=`<span>${title}</span><small>${info}</small>`
+      btn.onclick=()=>{
+        close()
+        if(typeof action==='function')action()
+        else location.hash=action
+      }
+      out.append(btn)
+    }
+    if(!out.childElementCount)out.textContent='没有找到相关功能'
+    out.scrollTop=0
+  }
+  popup.querySelector('button').onclick=close
+  input.oninput=render
+  popup.addEventListener('keydown',e=>{
+    if(e.key==='Enter'&&e.target===input){e.preventDefault();out.firstElementChild?.click()}
+    if(!['ArrowUp','ArrowDown'].includes(e.key))return
+    e.preventDefault()
+    if(e.key==='ArrowUp')(e.target.previousElementSibling||input).focus()
+    else (e.target===input?out.firstElementChild:e.target.nextElementSibling)?.focus()
+  })
+  popup.onclick=e=>{if(e.target===popup)close()}
+  document.getElementById('folio-find').onclick=open
+  window.addEventListener('keydown',e=>{
+    if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){
+      e.preventDefault()
+      if(popup.open)close()
+      else open()
+    }
+  })
+  return {close,open}
+})()

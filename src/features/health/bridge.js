@@ -43,11 +43,24 @@ const healthView=(()=>{
   }
   window.addEventListener('keydown',escape)
 
+  let adding=false
+  function newMeal(){
+    adding=true
+    if(location.hash==='#health/meals')navigate()
+    else location.hash='health/meals'
+  }
   function navigate(){
     const journal=frame?.contentWindow
     if(!journal||!entry?.ready)return
     if(journal.location.hash!=='#'+requested)journal.location.replace('/health/?embedded=1#'+requested)
     frame.contentDocument.getElementById('folio-detach').href='/health/#'+requested
+    if(adding&&requested==='meals'){
+      adding=false
+      requestAnimationFrame(()=>{
+        if(active&&requested==='meals'&&!frame?.contentDocument?.querySelector('dialog[open]'))
+          frame?.contentDocument?.getElementById('newMeal')?.click()
+      })
+    }
     size()
   }
   function integrate(doc){
@@ -84,7 +97,14 @@ const healthView=(()=>{
       location.hash=route(key)
       journal.scrollTo(0,0)
     })
+    // The original section IDs double as hash anchors. Browsers can apply
+    // their anchor scroll after the journal's own navigation handler.
+    function resetScroll(){
+      journal.requestAnimationFrame(()=>journal.scrollTo(0,0))
+    }
+    resetScroll()
     journal.addEventListener('hashchange',()=>{
+      resetScroll()
       const key=section(journal.location.hash.slice(1))
       if(!active||requested===key)return
       requested=key
@@ -170,11 +190,12 @@ const healthView=(()=>{
   function hide(){
     if(!active)return
     active=false
+    adding=false
     if(expanded)expand(false)
     // End a temporary phone pairing when leaving the page. Keep unsaved
     // meal edits intact when the user visits another module.
     frame?.contentDocument?.querySelector('.pairCode')?.closest('dialog')?.close()
     if(!entry?.ready)disconnect()
   }
-  return {show,hide}
+  return {show,hide,newMeal}
 })()

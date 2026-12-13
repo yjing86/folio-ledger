@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,">
-<title>财务总览 · 个人金融</title>
+<title>今日 · Folio 个人助手</title>
 <meta name="color-scheme" content="light dark">
 <script>
 /* @include lib/preferences.js */
@@ -28,15 +28,18 @@
 /* @include features/reports/calendar.css */
 /* @include features/portal/transfer.css */
 /* @include features/health/health.css */
+/* @include features/portal/shell.css */
 </style>
 <main>
 <header id="appnav">
-<div class="brand"><svg aria-hidden="true" viewBox="0 0 32 32"><rect x="1" y="1" width="30" height="30" rx="10" fill="currentColor"/><path d="M8 21V11l9-3m-5 16V14l11-4m-6 13v-6l7-3" fill="none" stroke="white" stroke-width="2.35" stroke-linejoin="round" stroke-linecap="round"/></svg>Folio<small id="demoFlag" hidden>演示</small></div>
-<div class="pages" role="navigation" aria-label="主导航"><a href="#home" data-title="总览"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11V4h7v7zm11-3V4h7v4zM3 20v-5h7v5zm11 0v-8h7v8z"/></svg><span>总览</span></a><a href="#ledger" data-title="明细"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-3.5-2-3.5 2-3.5-2L5 21zM9 8h6M9 12h4"/></svg><span>明细</span></a><a href="#investments" data-title="统计"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10m6 10V4m6 16v-6m5 6H2"/></svg><span>统计</span></a><a href="#assets" data-title="设备"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="16" height="12" rx="2"/><rect x="14" y="9" width="8" height="12" rx="1.7" fill="var(--bg)"/><path d="M10 16v4M6 20h6m6-2h.1"/></svg><span>设备</span></a><a href="#cards" data-title="卡包"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 10h18M7 15h3"/></svg><span>卡包</span></a><a href="#plan" data-title="开卡计划"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v17l-7-4-7 4zM12 7v6m-3-3h6"/></svg><span>开卡计划</span></a><a href="#points" data-title="积分"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12 12 3l9 9-9 9zM8 12h8m-4-4v8"/></svg><span>积分</span></a><a href="#rewards" data-title="奖励"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16v11H4zM3 7h18v4H3zM12 21V7C7-3 1 7 9 7h6c8 0 2-10-3 0"/></svg><span>奖励</span></a><a href="#checks" data-title="提醒"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17h16l-2-3V9a6 6 0 0 0-12 0v5zM10 20q2 3 4 0"/></svg><span>提醒</span><span id="badge"></span></a></div>
-<div class="app-actions"><details id="clock"><summary aria-label="查看各地时间"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span id="clockText"></span></summary>
+<a href="#today" class="brand" aria-label="Folio 个人助手"><svg viewBox="0 0 36 36" aria-hidden="true"><defs><linearGradient id="folio-logo" x1="0" x2=".85" y2="1"><stop stop-color="#679bff"/><stop offset="1" stop-color="#2546cb"/></linearGradient></defs><rect width="36" height="36" rx="11" fill="url(#folio-logo)"/><g fill="white"><path d="M8.5 12 27 6v5l-13.5 4.4V27l-5 1.6Z"/><path d="M16 17.5 27 14v5l-11 3.6Z" opacity=".76"/><path d="M16 25.4 22 23.5v4L16 29.4Z" opacity=".54"/></g></svg>Folio<small id="demoFlag" hidden>演示</small></a>
+<div class="pages" role="navigation" aria-label="主导航"><a href="#today" data-title="今日"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13C10 12 11 9 12 3c1 6 3 9 9 10-6 1-8 4-9 9-1-5-3-8-8-9ZM4 2v6m-3-3h6"/></svg><span>今日</span></a><a href="#home" data-title="财务"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h16v14H3zM4 6l12-3v3M21 11h-6v4h6z"/></svg><span>财务</span></a><a href="#health" data-title="健康"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12C-2 3 8 0 12 7c5-7 15-3 8 6l-8 8-4-4M2 13h5l2-4 3 7 2-5 1 2h6"/></svg><span>健康</span></a><a href="#assets" data-title="设备"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="16" height="12" rx="2"/><rect x="14" y="9" width="8" height="12" rx="1.7" fill="var(--bg)"/><path d="M10 16v4M6 20h6m6-2h.1"/></svg><span>设备</span></a><a href="#checks" data-title="提醒"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17h16l-2-3V9a6 6 0 0 0-12 0v5zM10 20q2 3 4 0"/></svg><span>提醒</span><span id="badge"></span></a></div>
+<div class="app-actions"><button type="button" id="folio-find" aria-label="搜索功能" title="查找功能 ⌘ K"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.8"/><path d="m15.4 15.4 5.3 5.3"/></svg></button><details id="clock"><summary aria-label="查看各地时间"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span id="clockText"></span></summary>
 <div class="clock-pop"><b>各地时间</b><div id="worldTimes"></div><p>交易保留发生地日期，费用和还款按账户所在地检查。时区自动适配夏令时。</p></div></details>
 <div id="mode" role="group" aria-label="外观"><button data-mode="auto" title="跟随系统">自动</button><button data-mode="light" title="浅色">浅色</button><button data-mode="dark" title="深色">深色</button></div></div>
 </header>
+<div class="pages subpages" role="navigation" aria-label="财务导航" id="money-nav" hidden><a href="#home" data-title="财务总览"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11V4h7v7zm11-3V4h7v4zM3 20v-5h7v5zm11 0v-8h7v8z"/></svg><span>财务总览</span></a><a href="#ledger" data-title="明细"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-3.5-2-3.5 2-3.5-2L5 21zM9 8h6M9 12h4"/></svg><span>明细</span></a><a href="#investments" data-title="统计"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10m6 10V4m6 16v-6m5 6H2"/></svg><span>统计</span></a><a href="#cards" data-title="卡包"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 10h18M7 15h3"/></svg><span>卡包</span></a><a href="#plan" data-title="开卡计划"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v17l-7-4-7 4zM12 7v6m-3-3h6"/></svg><span>开卡计划</span></a><a href="#points" data-title="积分"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12 12 3l9 9-9 9zM8 12h8m-4-4v8"/></svg><span>积分</span></a><a href="#rewards" data-title="奖励"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16v11H4zM3 7h18v4H3zM12 21V7C7-3 1 7 9 7h6c8 0 2-10-3 0"/></svg><span>奖励</span></a></div>
+<div id="today" hidden></div>
 <div id="health" hidden></div>
 <div id="home" hidden></div>
 <div id="ledger" hidden></div>
@@ -78,6 +81,7 @@ const tasks = /*checks*/null
 /* @include features/card-planner/planner.js */
 /* @include features/portal/transfer.js */
 /* @include features/health/bridge.js */
+/* @include features/portal/commands.js */
 /* @include main.js */
 </script>
 </html>

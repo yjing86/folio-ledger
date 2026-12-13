@@ -78,7 +78,7 @@
   :root[data-folio] .shell{width:100%;padding:0}
   :root[data-folio] main.shell{padding-bottom:env(safe-area-inset-bottom)}
   :root[data-folio] .shell.top{display:flex;align-items:center;flex-direction:row;flex-wrap:nowrap;gap:8px;min-height:42px}
-  :root[data-folio] :is(.brand,.divider,.local,nav small,.profile .icon){display:none}
+  :root[data-folio] :where(.brand,.divider,.local,nav small,.profile .icon){display:none}
   :root[data-folio] nav{
     display:flex;flex-direction:row;position:static;width:auto;height:auto;gap:3px;
     justify-content:flex-start;margin:0;padding:4px;background:var(--soft);border-radius:14px;
@@ -106,7 +106,8 @@
   :root[data-folio] .user{gap:1px}
   :root[data-folio] .pagehead{padding:16px 0}
   :root[data-folio] .user .plain{width:32px;height:34px}
-  :root[data-folio] nav a[href="#apple"] span::before{content:none}
+  :root[data-folio] nav a[href="#apple"] span{font-size:0}
+  :root[data-folio] nav a[href="#apple"] span::before{content:"活动";font-size:13px}
 }
 @media screen and (max-width:730px) {
   :root[data-folio] .shell.top{flex-wrap:wrap;gap:6px}

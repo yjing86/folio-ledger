@@ -172,7 +172,7 @@
     const caption=(combined?'交易日折算':'仅原币')+' · '+currency+'　'+zoneName(config.book)+' '+today().replaceAll('-','.')
     const settlement=current.find(r=>r.来源==='年度结算')
     const notes=settlement?'<button class="adj-callout" data-flow="investment">已年结 · 年度差额 '+cash(signed(settlement))+'，不分摊到月度图 ↗</button>':adj.length?'<button class="adj-callout" data-go="adjustments">含 '+adj.length+' 项年度补充，结余影响 '+cash(sum(adj,signed))+' · 月度图不含补充 ↗</button>':''
-    root.innerHTML='<div class="fn-title"><div><h1>个人总览</h1><div class="fn-top-note"><small>'+caption+'</small>'+status+'</div></div><div class="fn-tools">'+
+    root.innerHTML='<div class="fn-title"><div><h1>财务总览</h1><div class="fn-top-note"><small>'+caption+'</small>'+status+'</div></div><div class="fn-tools">'+
       '<select aria-label="总览年份" id="fn-year">'+yearsList().map(y=>opt(y,y===early?'2018 年以前':y+' 年',year)).join('')+'</select>'+
       '<select aria-label="总览月份" id="fn-month">'+opt('','全年',month)+Array.from({length:12},(_,i)=>opt(pad(i+1),(i+1)+' 月',month)).join('')+'</select>'+unit()+'<button class="fn-main" data-go="new">＋ 记一笔</button></div></div>'+
       insights()+(combined?rateBar()+pendingNote(month?year+'-'+month:year):'')+

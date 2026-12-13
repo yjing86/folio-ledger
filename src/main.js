@@ -1,31 +1,41 @@
-function showPage() {
+const sectionsByHash={'#today':'today','#home':'home','#ledger':'ledger','#assets':'assets','#health':'health',
+  '#rewards':'rewards','#checks':'checks','#investments':'investments','#cards':'wallet','#plan':'plan','#points':'points'}
+function showPage(){
   dismissUndo()
-  if (dialog.open) dialog.close()
+  if(dialog.open)dialog.close()
   planView.close()
   pointsView.close()
-  const oldTab=document.querySelector('.pages [aria-current=page]')
-  const pages = {'#home':'home','#ledger':'ledger','#assets':'assets','#rewards':'rewards','#checks':'checks','#investments':'investments','#cards':'wallet','#plan':'plan','#points':'points'}
-  const current = pages[location.hash] ? location.hash : '#home'
-  for (const link of document.querySelectorAll('.pages a')) {
-    const active = link.hash === current
-    document.getElementById(pages[link.hash]).hidden = !active
-    link.setAttribute('aria-current',active ? 'page' : 'false')
-    if (active) document.title = link.dataset.title + ' · Folio'
-  }
-  const activeTab=document.querySelector('.pages [aria-current=page]')
-  if(oldTab&&activeTab!==oldTab&&!reduced.matches){
-    const a=oldTab.getBoundingClientRect(),b=activeTab.getBoundingClientRect()
-    activeTab.querySelector('svg')?.animate([{transform:'scale(.86)'},{transform:'scale(1.07)'},{transform:'none'}],{duration:240})
-    if(Math.abs(a.top-b.top)<3&&b.width)activeTab.animate([{transform:'translateX('+(a.left-b.left)+'px) scaleX('+(a.width/b.width)+')'},{transform:'none'}],{duration:250,easing:easeOut,pseudoElement:'::before'})
+  folioCommands.close()
+  const current=location.hash.startsWith('#health/')?'#health':sectionsByHash[location.hash]?location.hash:'#today'
+  const money=document.getElementById('money-nav')
+  const financial=[...money.children].some(link=>link.hash===current)
+  money.hidden=!financial
+  for(const [hash,id] of Object.entries(sectionsByHash))document.getElementById(id).hidden=hash!==current
+  for(const group of [document.querySelector('#appnav .pages'),money]){
+    const old=group.querySelector('[aria-current=page]')
+    const section=financial&&group!==money?'#home':current
+    for(const link of group.children){
+      const active=link.hash===section
+      link.setAttribute('aria-current',active?'page':'false')
+      if(active){
+        document.title=link.dataset.title+' · Folio'
+        if(group===money&&financial)money.scrollLeft=link.offsetLeft-(money.clientWidth-link.offsetWidth)/2
+        if(old!==link)motion(link.querySelector('svg'),[{transform:'translateY(2px) scale(.85)'},{transform:'translateY(-1px) scale(1.08)'},{transform:'none'}],260)
+      }
+    }
   }
   window.scrollTo(0,0)
   requestAnimationFrame(()=>window.scrollTo(0,0))
-
-  if (current === '#plan') planView.show()
-  if (current === '#points') pointsView.show()
+  if(current==='#plan')planView.show()
+  if(current==='#points')pointsView.show()
+  if(current==='#health')healthView.show(location.hash.split('/')[1])
+  else healthView.hide()
   finance.show(current)
-  enterPage(pages[current])
+  if(current==='#today')portal.show()
+  else portal.hide()
+  enterPage(sectionsByHash[current])
 }
 /* @include features/ledger/ledger.js */
-window.addEventListener('hashchange', showPage)
+/* @include features/portal/today.js */
+window.addEventListener('hashchange',showPage)
 showPage()
