@@ -4,7 +4,7 @@ function showPage() {
   planView.close()
   pointsView.close()
   const oldTab=document.querySelector('.pages [aria-current=page]')
-  const pages = {'#home':'home','#ledger':'ledger','#rewards':'rewards','#checks':'checks','#investments':'investments','#cards':'wallet','#plan':'plan','#points':'points'}
+  const pages = {'#home':'home','#ledger':'ledger','#assets':'assets','#rewards':'rewards','#checks':'checks','#investments':'investments','#cards':'wallet','#plan':'plan','#points':'points'}
   const current = pages[location.hash] ? location.hash : '#home'
   for (const link of document.querySelectorAll('.pages a')) {
     const active = link.hash === current

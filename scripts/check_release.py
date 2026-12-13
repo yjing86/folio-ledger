@@ -36,6 +36,11 @@ scripts/transactions.py
 src/features/assets/editor.css
 src/features/assets/editor.js
 src/features/assets/model.js
+src/features/assets/inventory.js
+src/features/assets/inventory.css
+src/features/assets/charts.js
+src/features/assets/detail.js
+src/features/assets/detail.css
 src/features/assets/store.js
 src/features/card-planner/backup.js
 src/features/card-planner/catalog.js

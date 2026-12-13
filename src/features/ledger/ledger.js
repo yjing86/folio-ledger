@@ -3,6 +3,7 @@ const finance = (() => {
   /* @include features/ledger/sort.js */
   /* @include features/ledger/sort-controls.js */
   /* @include features/ledger/editor.js */
+  /* @include features/assets/inventory.js */
   /* @include lib/exchange-rates.js */
   /* @include features/dashboard/insights.js */
   const pack = JSON.parse(document.getElementById('finance-source').textContent)
@@ -99,6 +100,7 @@ const finance = (() => {
     if(changed){
       const prev=report
       merge()
+      if(page==='#assets')devices.refresh()
       if(page==='#ledger')ledger.reprice()
       else if(page==='#rewards')rewardView()
       else if(page==='#home'||page==='#investments'){
@@ -256,6 +258,7 @@ const finance = (() => {
   /* @include features/reports/monthly.js */
   /* @include features/reports/report.js */
   /* @include features/dashboard/dashboard.js */
+  const devices=createInventory({rows:()=>rows,fmt,cents,fx,today,iso,esc,view,rateBar,paintRate,codes})
   function show(hash,refreshing=false){
     page=hash
     if(page!=='#ledger'){ledger.close();document.querySelector('.fn-backup')?.close()}
@@ -266,6 +269,10 @@ const finance = (() => {
       if(startNew)el('ld-new').click()
       inbound=null; startNew=false
     }
+    if(page==='#assets'){
+      if(refreshing)devices.refresh()
+      else devices.show()
+    }else devices.close()
     if(page==='#home')overview()
     if(page==='#investments')reportPage()
     if(page==='#rewards')rewardView()
