@@ -27,36 +27,40 @@ const planView = (() => {
   }
   let state = loadPlan()
   let scope=products.some(p=>state.cards[p.id]?.status==='wish')?'mine':'all'
-  function persist(){
+  function persist(next=state){
     try {
-      bookStore.setItem(key,JSON.stringify(state))
+      bookStore.setItem(key,JSON.stringify(next))
+      state=next
       $('planWarning').hidden=true
-    } catch { $('planWarning').hidden=false }
+      return true
+    } catch {
+      $('planWarning').hidden=false
+      if(modal.open){
+        let warning=$('planSaveError')
+        if(!warning){
+          warning=document.createElement('div')
+          warning.id='planSaveError'
+          warning.setAttribute('role','alert')
+          warning.className='loss'
+          content.prepend(warning)
+        }
+        warning.textContent='未能保存，请检查浏览器存储权限后重试。'
+        modal.scrollTop=0
+      }
+      return false
+    }
   }
   const ym = ()=>today(config.us).slice(0,7)
   const catalogDate=config.demo?'虚构样例':config.planDate||'日期待核对'
   if($('planCheckDate'))$('planCheckDate').textContent=config.demo?'个人记录为虚构样例。':'产品核对日期见各卡详情。'
-  const valid = v=>/^\d{4}-(0[1-9]|1[0-2])$/.test(v) && v>='1900-01' && v<=ym()
-  function agesOut(v){
-    // Use the month after the second anniversary to keep the estimate conservative.
-    const [y,m] = v.split('-').map(Number)
-    return String(y+2+(m===12?1:0))+'-'+String(m%12+1).padStart(2,'0')
-  }
+  /* @include features/card-planner/schedule.js */
+  const valid=v=>isMonth(v)&&v<=ym()
   function included(){
-    return held.concat(products.filter(p=>{
-      const s=state.cards[p.id]
-      return s?.status==='opened' && (p.kind==='credit'||(p.kind==='business'&&s.reports))
-    }).map(p=>({id:p.id,label:p.issuer+' · '+p.name})))
+    return held.concat(products.filter(p=>countedAccount(p,state.cards[p.id]))
+      .map(p=>({id:p.id,label:p.issuer+' · '+p.name})))
   }
   function assess(){
-    const rows = included().map(({id,label})=>({label,month:state.months[id]})).concat(state.extra)
-    const unknown=rows.filter(row=>!valid(row.month)).length
-    const active=rows.filter(row=>valid(row.month)).map(row=>agesOut(row.month)).filter(end=>end>ym()).sort()
-    const n=active.length
-    const left=Math.max(0,5-n)
-    let headline=unknown?'有 '+unknown+' 个开户月待补':n>=5?'已达到 5/24 参考线':'距 5/24 还差 '+left+' 张'
-    let note=unknown?'补全记录后估算可用名额':n>=5?'预计 '+active[n-5]+' 降到 5 张以下':n?'下次释放预计在 '+active[0]:'仅按已录入的开户记录估算'
-    return {n,left,unknown,active,headline,note}
+    return assessWindow([...included().map(({id})=>state.months[id]),...state.extra.map(row=>row.month)],ym())
   }
   const icon = (name)=>`<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${({
     arrow:'M4 12h15m-6-6 6 6-6 6',save:'M7 3h10a2 2 0 0 1 2 2v16l-7-4-7 4V5a2 2 0 0 1 2-2Z',
@@ -77,30 +81,26 @@ const planView = (() => {
     return `<span class="gauge"><svg viewBox="0 0 110 110" aria-hidden="true">${ring}</svg>
       <span>${a.unknown?(a.n?a.n+'+':'—'):a.n}<small>/24</small></span></span>`
   }
+  const monthLabel=v=>v.slice(0,4)+' 年 '+Number(v.slice(5))+' 月'
   function highlights(){
     lastMonth=ym()
     const a=assess()
-    const pending=products.filter(p=>['wish','applied'].includes(state.cards[p.id]?.status))
-    const chase=pending.filter(p=>p.issuer==='Chase').length
-    $('planSummary').textContent='美国 · '+pending.length+' 项待办'+(chase?' · Chase '+chase+' 项':'')+' · '+zoneName(config.us)+'时间'
-    const used=new Set()
-    function pair(ids,caption,title,style){
-      const preferred=ids.every(id=>byId.has(id)&&!used.has(id))
-      const rows=preferred?ids.map(id=>byId.get(id)):products.filter(p=>!used.has(p.id)).slice(0,2)
-      if(rows.length!==2)return ''
-      rows.forEach(p=>used.add(p.id))
-      if(!preferred){
-        caption='产品对比'
-        title=rows.map(p=>esc(p.name)).join(' 与 ')
-      }
-      return `<button class="plan-pair ${style}" data-plan="pair" data-id="${rows.map(p=>p.id).join(',')}">
-        <span class="fan">${rows.slice().reverse().map(p=>art(p,false)).join('')}</span>
-        <span><small>${caption}</small><b>${title}</b><span class="pair-go">查看对比 ${icon('arrow')}</span></span></button>`
-    }
-    $('planHighlights').innerHTML=`<button class="plan-meter" data-plan="records">
-      ${gauge(a)}<span><small>Chase 5/24 · 估算</small><b>${a.headline}</b><span>${a.note}</span></span>${icon('arrow')}</button>
-      ${pair(['csr','csp'],'Sapphire 系列','CSR 与 CSP','sapphire')}
-      ${pair(['boundless','brilliant'],'万豪迎新限制','Boundless 与 Brilliant','marriott')}`
+    const q=summarizeQueue(products,state.cards,lastMonth)
+    const chase=q.queue.filter(p=>p.issuer==='Chase'&&p.kind!=='debit').length
+    $('planSummary').textContent=monthLabel(lastMonth)+' · '+zoneName(config.us)+'时间'
+    const timing=q.overdue?q.overdue+' 项待调整':q.next?monthLabel(q.next):q.queue.length?'待安排':'暂无计划'
+    const hint=q.overdue?'计划月份已过':q.unscheduled?q.unscheduled+' 项未定月份':q.next?'查看或调整月份':'查看申请排期'
+    $('planHighlights').innerHTML=`
+      <button class="plan-meter" data-plan="records" aria-haspopup="dialog">
+        ${gauge(a)}<span><small>Chase 5/24 · 估算</small><b>${a.headline}</b><span>${a.note} ${icon('arrow')}</span></span>
+      </button>
+      <div class="plan-budget" role="group" aria-label="准备办的卡片，按标准费用估算">
+        <div><small>预计年费</small><b>${q.credit?fmt(q.annual):'—'}</b><span>${q.credit?'信用卡 '+q.credit+' 张'+(chase?' · Chase '+chase+' 张':''):'未计划办理'}</span></div>
+        <div><small>标准月费</small><b>${q.debit?fmt(q.monthly):'—'}</b><span>${q.debit?'借记卡 '+q.debit+' 项 · 减免前':'未计划办理'}</span></div>
+        <button data-plan="schedule" aria-haspopup="dialog">
+          <small>申请排期 ${icon('arrow')}</small><b>${timing}</b><span>${hint}</span>
+        </button>
+      </div>`
   }
   const tabs=[['mine','准备办'],['all','全部卡'],['progress','申请记录']]
   const kinds=[['','全部类型'],['credit','个人信用卡'],['debit','借记卡'],['business','商务卡']]
@@ -132,34 +132,41 @@ const planView = (() => {
     panel.hidden=!panel.hidden
     $('planMore').setAttribute('aria-expanded',!panel.hidden)
   }
-  function forecast(){
-    const panel=$('planForecast')
-    panel.hidden=scope!=='mine'
-    if(panel.hidden)return
-    const a=assess()
-    const pending=products.filter(p=>p.kind==='credit' && ['wish','applied'].includes(state.cards[p.id]?.status))
-    const grouped=new Map()
-    for(const card of pending){
-      const target=state.cards[card.id].target
-      if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(target)||target<ym())continue
-      if(!grouped.has(target))grouped.set(target,[])
-      grouped.get(target).push(card)
+  function schedule(){
+    const pending=products.filter(p=>['wish','applied'].includes(state.cards[p.id]?.status))
+    const current=ym(), a=assess()
+    openModal('schedule',`<h2 id="planHeading">申请排期</h2>
+      <p>按${esc(zoneName(config.us))}时间安排。年费和月费只统计「准备办」，未扣除抵扣或减免。</p>
+      ${pending.length?`<form id="planSchedule">
+        ${pending.map(p=>`<label class="report-row" data-key="${p.id}"><span>${esc(p.name)}
+          <small>${esc(p.issuer)} · ${labels[state.cards[p.id].status]} · ${price(p)}</small></span>
+          <input type="month" placeholder="YYYY-MM" pattern="[0-9]{4}-(0[1-9]|1[0-2])" min="1900-01" value="${esc(state.cards[p.id].target)}"></label>`).join('')}
+        <div id="planPreview" role="status"></div>
+        <button class="primary" type="submit">保存排期</button></form>`:'<p>在全部卡中加入准备办的卡，就可以安排申请月份。</p>'}`)
+    if(!pending.length)return
+    const form=$('planSchedule')
+    const draft={...state.cards}
+    const preview=()=>{
+      for(const row of form.querySelectorAll('[data-key]')){
+        const id=row.dataset.key
+        const target=row.querySelector('input').value
+        draft[id]={...draft[id],target}
+        row.classList.toggle('past',isMonth(target)&&target<current)
+      }
+      const rows=projectWindow(pending,draft,current,a)
+      $('planPreview').innerHTML=`<h3>5/24 试算</h3>${rows.map(r=>`<div class="forecast-row">
+        <b>${r.month}</b><span>${r.batch.map(p=>esc(p.name)).join('、')}</span><strong class="${r.caution?'loss':''}">${r.label}${r.caution?' · '+r.caution:''}</strong></div>`).join('')}
+        <small>${rows.length?'按准备办和已提交的个人信用卡当月全部获批估算，实际记录以开户月为准。':'填入本月或未来月份后，预览对应的 5/24 变化。'}${a.unknown?'还有 '+a.unknown+' 个开户月待补。':''}</small>`
     }
-    const ends=[...a.active]
-    const rows=[...grouped.keys()].sort().map(month=>{
-      const batch=grouped.get(month)
-      const before=ends.filter(end=>end>month).length
-      ends.push(...batch.map(()=>agesOut(month)))
-      const after=before+batch.length
-      const count=a.unknown?'待补开户月':before+'/24 → '+after+'/24'
-      const caution=before>=5?'月初已到参考线':after>5?'同月顺序有影响':after===5?'达到参考线':''
-      return '<div class="forecast-row"><b>'+month+'</b><span>'+batch.map(p=>esc(p.name)).join('、')+'</span><strong class="'+(caution?'loss':'')+'">'+count+(caution?' · '+caution:'')+'</strong></div>'
-    })
-    const chase=pending.filter(p=>p.issuer==='Chase').length
-    const total=pending.reduce((sum,p)=>sum+p.fee,0)
-    const intro=pending.length+' 张个人卡待办'+(chase?'，其中 Chase '+chase+' 张':'')+'。合计年费 '+fmt(total)+'，未扣除抵扣。'
-    panel.innerHTML='<b>5/24 试算</b><span>'+intro+'</span>'+rows.join('')+'<p>'+
-      (rows.length?'按计划当月全部获批估算，只含填了本月或未来月份的待办个人卡。实际 5/24 仍以开卡记录为准。':'在卡片详情里填写计划申请月，即可预览各月 5/24 变化。')+'</p>'
+    preview()
+    form.oninput=preview
+    form.onsubmit=e=>{
+      e.preventDefault()
+      preview()
+      if(!persist({...state,cards:draft}))return
+      close()
+      refresh()
+    }
   }
   function makeCard(p){
     const saved=state.cards[p.id]||{}
@@ -195,7 +202,6 @@ const planView = (() => {
     $('planMore').querySelector('span').textContent=more?' · '+more:''
     $('planCount').textContent=rows.length+' 项'
     $('planReset').hidden=!(more||search.value||kind||order.value)
-    forecast()
     let empty='没有符合条件的卡片。<button data-plan="reset">清除筛选</button>'
     if(scope!=='all'&&inCatalog){
       const message=counts[scope]?'当前范围没有匹配项。':scope==='mine'?'还没有准备办的卡。':'还没有申请记录。'
@@ -360,13 +366,13 @@ const planView = (() => {
         field.oninput=()=>field.setCustomValidity('')
         if(!field.reportValidity())return
       }
-      state.extra=[]
+      const next={...state,months:{...state.months},extra:[]}
       for(const row of rows){
         const month=row.querySelector('[type=month]').value
-        if(row.dataset.key)state.months[row.dataset.key]=month
-        else state.extra.push({label:row.querySelector('[type=text]').value.trim(),month})
+        if(row.dataset.key)next.months[row.dataset.key]=month
+        else next.extra.push({label:row.querySelector('[type=text]').value.trim(),month})
       }
-      persist()
+      if(!persist(next))return
       close()
       refresh()
     }
@@ -399,7 +405,7 @@ const planView = (() => {
         syncSelections()
         break
       case 'compare':comparison([...compare]);break
-      case 'pair':comparison(id.split(','));break
+      case 'schedule':schedule();break
       case 'clear':compare.clear();syncSelections();break
       case 'browse':setScope('all');renderProducts();break
       case 'reset':resetFilters();renderProducts();break
@@ -423,7 +429,7 @@ const planView = (() => {
     }
   })
   function updateMonth(){
-    if(!root.hidden && !modal.open && lastMonth!==ym()){highlights();forecast()}
+    if(!root.hidden && !modal.open && lastMonth!==ym())refresh()
   }
   window.addEventListener('focus',updateMonth)
   setInterval(updateMonth,60000)

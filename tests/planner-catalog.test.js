@@ -37,3 +37,39 @@ test('annual cost ordering normalizes monthly fees and separates free products f
   assert.deepEqual(ids({order:'month'}).slice(0,2),['x-money','csp'])
   assert.equal(products[0].id,'csp')
 })
+
+const {assessWindow,projectWindow,summarizeQueue,countedAccount}=runInNewContext(
+  read('src/features/card-planner/schedule.js')+'\n;({assessWindow,projectWindow,summarizeQueue,countedAccount})')
+
+test('a budget is for planned products only and keeps standard debit fees separate from annual fees',()=>{
+  const saved={...cards,checking:{status:'wish',target:'2026-03'},company:{status:'wish'}}
+  const v=summarizeQueue(products,saved,'2027-01')
+  assert.deepEqual([v.annual,v.monthly,v.credit,v.debit,v.next,v.unscheduled,v.overdue],[95,10,2,2,'2027-02',1,1])
+})
+
+test('window handles December rollover, missing records, five or more cards, and reported business accounts',()=>{
+  const v=assessWindow(['2024-11','2024-12','2025-01','2025-01','2025-02','2025-06','2026-02'],'2026-12')
+  assert.equal(v.n,6)
+  assert.equal(v.active[0],'2027-01')
+  assert.match(v.note,/2027-02/)
+  assert.equal(assessWindow(['','2099-10',undefined],'2026-12').unknown,3)
+  assert.equal(countedAccount(products[3],{status:'opened',reports:true}),false)
+  assert.equal(countedAccount(products[4],{status:'opened',reports:true}),true)
+  assert.equal(countedAccount(products[4],{status:'opened'}),false)
+  assert.equal(countedAccount(products[0],{status:'applied'}),false)
+})
+
+test('schedule accounts for expiring and proposed credit accounts without projecting unknown or debit openings',()=>{
+  const saved={...cards,boundless:{status:'applied',target:'2027-11'},premium:{status:'later',target:'2027-10'},
+    company:{status:'wish',target:'2026-11'}}
+  const a=assessWindow(['2024-12','2026-02','2026-03','2026-03'],'2026-12')
+  const rows=projectWindow(products,saved,'2026-12',a)
+  assert.equal(rows.length,2)
+  assert.equal(rows[0].label,'借记卡不计入')
+  assert.equal(rows[1].label,'3/24 → 5/24')
+  assert.ok(rows[1].caution)
+  const incomplete=projectWindow(products,saved,'2026-12',{...a,unknown:1})
+  assert.equal(incomplete[1].label,'待补开户月')
+  assert.equal(incomplete[1].caution,'')
+  assert.equal(a.active.length,4)
+})

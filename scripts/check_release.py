@@ -35,6 +35,7 @@ src/features/card-planner/catalog.js
 src/features/card-planner/index.html
 src/features/card-planner/planner.css
 src/features/card-planner/planner.js
+src/features/card-planner/schedule.js
 src/features/dashboard/dashboard.css
 src/features/dashboard/dashboard.js
 src/features/dashboard/insights.js
