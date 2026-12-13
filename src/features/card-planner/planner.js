@@ -70,7 +70,7 @@ const planView = (() => {
   })[name]}"/></svg>`
   function art(p, lazy=true){
     if(p.art){
-      if(['fidelity-cma','hsbc-us-premier-checking','wells-everyday'].includes(p.id)){
+      if(['fidelity-cma','hsbc-us-premier-checking','wells-everyday','venmo-debit','cash-app-card'].includes(p.id)){
         return `<span class="product-art crop crop-${p.id}" style="background-image:url('${p.art}')" aria-hidden="true"></span>`
       }
       return `<img class="product-art" alt="" src="${esc(p.art)}" ${lazy?'loading="lazy"':''} decoding="async">`
@@ -81,7 +81,7 @@ const planView = (() => {
   function gauge(a){
     const ring = Array.from({length:5},(_,i)=>`<circle class="${i<a.n?'used':a.unknown?'pending':''}" cx="55" cy="55" r="47" pathLength="100" stroke-dasharray="16.8 83.2" transform="rotate(${i*72-84} 55 55)"/>`).join('')
     return `<span class="gauge"><svg viewBox="0 0 110 110" aria-hidden="true">${ring}</svg>
-      <span>${a.unknown?(a.n?a.n+'+':'—'):a.n}<small>/24</small></span></span>`
+      <span>${a.unknown&&!a.n?'<small>待补</small>':a.n+(a.unknown?'+':'')+'<small>/24</small>'}</span></span>`
   }
   const monthLabel=v=>v.slice(0,4)+' 年 '+Number(v.slice(5))+' 月'
   function highlights(){
@@ -97,8 +97,8 @@ const planView = (() => {
         ${gauge(a)}<span><small>Chase 5/24 · 估算</small><b>${a.headline}</b><span>${a.note} ${icon('arrow')}</span></span>
       </button>
       <div class="plan-budget" role="group" aria-label="准备办的卡片，按标准费用估算">
-        <div><small>预计年费</small><b>${q.credit?fmt(q.annual):'—'}</b><span>${q.credit?'信用卡 '+q.credit+' 张'+(chase?' · Chase '+chase+' 张':''):'未计划办理'}</span></div>
-        <div><small>标准月费</small><b>${q.debit?fmt(q.monthly):'—'}</b><span>${q.debit?'借记卡 '+q.debit+' 项 · 减免前':'未计划办理'}</span></div>
+        <div><small>计划年费</small><b>${q.credit?fmt(q.annual):'—'}</b><span>${q.credit?q.credit+' 张'+(chase?' · Chase '+chase:'信用卡'):'未选信用卡'}</span></div>
+        <div><small>计划月费</small><b>${q.debit?fmt(q.monthly):'—'}</b><span>${q.debit?q.debit+' 项 · 减免前':'未选借记卡'}</span></div>
         <button data-plan="schedule" aria-haspopup="dialog">
           <small>申请排期 ${icon('arrow')}</small><b>${timing}</b><span>${hint}</span>
         </button>
