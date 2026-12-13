@@ -1,14 +1,16 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createPortal} from '../scripts/portal.mjs'
-import {mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync} from 'node:fs'
+import {mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync,
+  existsSync, statSync, readFileSync, readdirSync, linkSync} from 'node:fs'
 import {dirname,join} from 'node:path'
 import {tmpdir} from 'node:os'
 
 // Synthetic files only. Dispatch to the actual server listener without requiring a network port.
 function fixture(t) {
-  const root = mkdtempSync(join(realpathSync(tmpdir()),'folio-route-test-'))
-  t.after(()=>rmSync(root,{recursive:true,force:true}))
+  const workspace = mkdtempSync(join(realpathSync(tmpdir()),'folio-route-test-'))
+  const root = join(workspace,'app')
+  t.after(()=>rmSync(workspace,{recursive:true,force:true}))
   function put(name,value) {
     const path=join(root,name)
     mkdirSync(dirname(path),{recursive:true})
@@ -50,21 +52,23 @@ async function host(t,opts) {
   t.after(()=>server.close())
   server.address=()=>({port:4829})
   const [handler]=server.listeners('request')
-  return async (url,headers={},method='GET')=>{
+  return async (url,headers={},method='GET',body='')=>{
     const response={
       statusCode:200, headers:{},
       setHeader(k,v){this.headers[k]=v},
       end(value){this.body=value.toString()},
       json(){return JSON.parse(this.body)}
     }
-    await handler({url,method,headers:{host:'127.0.0.1:4829',...headers}},response)
+    await handler({url,method,headers:{host:'127.0.0.1:4829',...headers},
+      async *[Symbol.asyncIterator](){yield Buffer.from(body)}
+    },response)
     return response
   }
 }
 
 test('loopback host, origins, navigation restrictions and cache policy are enforced',async t=>{
   const get=await host(t,fixture(t))
-  for(const path of ['/','/health/','/api/health','/portal/briefings','/portal/health-summary']){
+  for(const path of ['/','/health/','/api/health','/portal/briefings','/portal/health-summary','/portal/focus']){
     for(const headers of [{host:'other'},{origin:'null'},{origin:'http://127.0.0.1:4828'},{'sec-fetch-site':'same-site'}]) {
       assert.equal((await get(path,headers)).statusCode,403)
     }
@@ -133,4 +137,87 @@ test('a missing health app or broken briefing cannot take down the finance page'
   assert.equal((await get('/portal/briefings')).statusCode,500)
   assert.equal((await get('/')).statusCode,200)
   assert.equal((await get(encodeURI('/data/local/卡面/card.png'))).body,'local-image')
+})
+
+const focusURL='/portal/focus'
+const jsonHeaders={origin:'http://127.0.0.1:4829','content-type':'application/json; charset=UTF-8'}
+const edit=(request,text,previous='')=>request(focusURL,jsonHeaders,'PUT',JSON.stringify({text,previous}))
+
+test('focus is plain text, private to the user, atomic and checked for conflicting edits',async t=>{
+  const inputs=fixture(t),request=await host(t,inputs)
+  const dir=join(inputs.root,'../Folio/preferences')
+  const file=join(dir,'focus.json')
+  assert.deepEqual((await request(focusURL)).json(),{text:''})
+  assert.equal(existsSync(dir),false)
+  const text='早上的安排\n<em>纯文本</em> 💡'
+  const result=await edit(request,text)
+  assert.equal(result.statusCode,200)
+  assert.deepEqual(result.json(),{text})
+  assert.equal(statSync(dir).mode & 0o777,0o700)
+  assert.equal(statSync(file).mode & 0o777,0o600)
+  assert.deepEqual(JSON.parse(readFileSync(file,'utf8')),{text})
+  const fresh=await host(t,inputs)
+  assert.deepEqual((await fresh(focusURL)).json(),{text})
+  const oldInode=statSync(file).ino
+  const outcomes=await Promise.all([edit(request,'one',text),edit(fresh,'two',text)])
+  assert.deepEqual(outcomes.map(r=>r.statusCode).sort(),[200,409])
+  assert.notEqual(statSync(file).ino,oldInode)
+  assert.deepEqual(readdirSync(dir),['focus.json'])
+  const next=(await fresh(focusURL)).json().text
+  assert.equal((await edit(request,'',next)).statusCode,200)
+  assert.equal((await edit(request,'old',text)).statusCode,409)
+  assert.deepEqual((await fresh(focusURL)).json(),{text:''})
+})
+
+test('focus rejects invalid origins, non-JSON, invalid UTF-8 and oversized requests',async t=>{
+  const request=await host(t,fixture(t))
+  const put=(headers,body)=>request(focusURL,headers,'PUT',body)
+  const body=JSON.stringify({text:'entry',previous:''})
+  assert.equal((await put({'content-type':'application/json'},body)).statusCode,403)
+  assert.equal((await put({...jsonHeaders,origin:'http://localhost:4829'},body)).statusCode,403)
+  assert.equal((await put({...jsonHeaders,'sec-fetch-site':'cross-site'},body)).statusCode,403)
+  assert.equal((await put({...jsonHeaders,'content-type':'text/plain'},body)).statusCode,415)
+  assert.equal((await put(jsonHeaders,'a'.repeat(16385))).statusCode,413)
+  for(const invalid of ['bad','null','{}','{"text":"missing previous"}',Buffer.from([255]),
+    '{"text":"","previous":"","unknown":true}','{"text":[],"previous":""}']){
+    assert.equal((await put(jsonHeaders,invalid)).statusCode,400)
+  }
+  assert.equal((await edit(request,'💡'.repeat(501))).statusCode,400)
+  assert.equal((await edit(request,'\ud800')).statusCode,400)
+  assert.equal((await edit(request,'💡'.repeat(500))).statusCode,200)
+})
+
+test('focus storage refuses linked files, linked folders and damaged preferences',async t=>{
+  for(const kind of ['file','folder','home','hardlink','damaged']){
+    const inputs=fixture(t),request=await host(t,inputs)
+    const home=join(inputs.root,'../Folio'),dir=join(home,'preferences'),file=join(dir,'focus.json')
+    inputs.put('outside/preferences/focus.json',{text:'outside'})
+    const outside=join(inputs.root,'outside'),target=join(outside,'preferences/focus.json')
+    if(kind==='home')symlinkSync(outside,home)
+    else if(kind==='folder'){
+      mkdirSync(home)
+      symlinkSync(join(outside,'preferences'),dir)
+    }else{
+      mkdirSync(dir,{recursive:true})
+      if(kind==='hardlink')linkSync(target,file)
+      else if(kind==='damaged')writeFileSync(file,'not json')
+      else symlinkSync(target,file)
+    }
+    assert.equal((await request(focusURL)).statusCode,500)
+    assert.equal((await edit(request,'replacement')).statusCode,500)
+    assert.deepEqual(JSON.parse(readFileSync(target,'utf8')),{text:'outside'})
+  }
+})
+
+test('demo focus remains ephemeral even with existing personal preferences',async t=>{
+  const inputs=fixture(t)
+  const personal=await host(t,inputs)
+  await edit(personal,'personal')
+  const demo=await host(t,{...inputs,demo:true})
+  assert.deepEqual((await demo(focusURL)).json(),{text:''})
+  assert.deepEqual((await edit(demo,'only in this session')).json(),{text:'only in this session'})
+  assert.deepEqual((await demo(focusURL)).json(),{text:'only in this session'})
+  assert.deepEqual((await personal(focusURL)).json(),{text:'personal'})
+  const reopened=await host(t,{...inputs,demo:true})
+  assert.deepEqual((await reopened(focusURL)).json(),{text:''})
 })

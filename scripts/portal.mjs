@@ -1,12 +1,13 @@
 // One loopback origin. The finance build, daily briefs and health store remain independent.
 import { createServer } from 'node:http'
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { execFile } from 'node:child_process'
 import { promisify, parseArgs } from 'node:util'
 import { extname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { tmpdir } from 'node:os'
-import { mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync,
+  mkdirSync, lstatSync, renameSync, openSync, closeSync, constants } from 'node:fs'
 
 const project = fileURLToPath(new URL('../', import.meta.url))
 const run = promisify(execFile)
@@ -52,6 +53,81 @@ function regular(path) {
   // A symlink is not an invitation to serve a file from somewhere else.
   if (realpathSync(path) !== path || !statSync(path).isFile()) throw Object.assign(Error(), {code:'ENOENT'})
   return path
+}
+
+// Personal priorities are plain text for local review. Never put them in the
+// generated HTML, a subprocess argument, a health record or the ledger.
+const focusText = v => typeof v === 'string' && [...v].length <= 500 &&
+  !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ud800-\udfff]/u.test(v)
+
+function focusStore(root,demo) {
+  const home = resolve(root,'../Folio')
+  const dir = join(home,'preferences')
+  const path = join(dir,'focus.json')
+  let memory = ''
+  function directories(create) {
+    for (const folder of [home,dir]) {
+      const info = lstatSync(folder,{throwIfNoEntry:false})
+      if (!info) {
+        if (!create) return false
+        mkdirSync(folder,{mode:0o700})
+      } else if (!info.isDirectory()) throw Error('Unsafe preferences directory')
+    }
+    return true
+  }
+  function get() {
+    if (demo) return memory
+    if (!directories(false)) return ''
+    const info = lstatSync(path,{throwIfNoEntry:false})
+    if (!info) return ''
+    if (!info.isFile() || info.nlink !== 1 || info.size > 16384) throw Error('Unsafe preferences file')
+    const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW)
+    try {
+      const data = JSON.parse(readFileSync(fd,'utf8'))
+      if (!focusText(data?.text)) throw Error('Invalid preferences')
+      return data.text
+    } finally { closeSync(fd) }
+  }
+  function update(text,previous) {
+    // No await between the comparison and atomic commit, including across tabs.
+    if (get() !== previous) return false
+    if (demo) { memory = text; return true }
+    directories(true)
+    const temp = join(dir,'.focus-'+randomUUID())
+    const fd = openSync(temp,'wx',0o600)
+    try {
+      try { writeFileSync(fd, JSON.stringify({text})+'\n',{flush:true}) }
+      finally { closeSync(fd) }
+      renameSync(temp,path)
+    } catch (error) {
+      rmSync(temp,{force:true})
+      throw error
+    }
+    return true
+  }
+  return {get,update}
+}
+
+async function focusRequest(req,store,send,fail) {
+  if (req.method === 'GET') return send(JSON.stringify({text:store.get()}))
+  if (req.method !== 'PUT') return fail(405)
+  if (req.headers.origin !== 'http://'+req.headers.host) return fail(403)
+  if (!/^application\/json(?:\s*;\s*charset\s*=\s*"?utf-8"?)?$/i.test(req.headers['content-type'] || '')) {
+    return fail(415)
+  }
+  const chunks = []
+  let size = 0
+  for await (const chunk of req) {
+    size += chunk.length
+    if (size > 16384) return fail(413)
+    chunks.push(chunk)
+  }
+  let data
+  try { data = JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks))) }
+  catch { return fail(400) }
+  if (!focusText(data?.text) || !focusText(data?.previous) || Object.keys(data).length !== 2) return fail(400)
+  if (!store.update(data.text,data.previous)) return fail(409)
+  return send(JSON.stringify({text:data.text}))
 }
 
 function dashboard(root, demo) {
@@ -133,6 +209,7 @@ export async function createPortal({
   const health = await attachHealth(appDir,dataDir,demo)
   const server = health?.server ?? createServer()
   const page = dashboard(root,demo)
+  const focus = focusStore(root,demo)
   const filename = demo ? '/demo.html' : '/index.html'
   const status = {app:'folio',demo,health:!!health}
   let brief
@@ -159,7 +236,9 @@ export async function createPortal({
       res.end(data)
     }
     function fail(code) {
-      return send(JSON.stringify({error:code===403?'仅允许本机访问':code===404?'没有此资源':'本机服务暂不可用'}),undefined,code)
+      const message = {400:'请检查输入内容与长度',403:'仅允许本机同源访问',404:'没有此资源',405:'不支持此操作',
+        409:'关注点已在其他页面更新，请刷新后重试',413:'内容过长',415:'只支持 JSON'}
+      return send(JSON.stringify({error:message[code] || '本机服务暂不可用'}),undefined,code)
     }
     try {
       if (!authorized(req,server.address().port)) return fail(403)
@@ -169,6 +248,7 @@ export async function createPortal({
         if (!health) return fail(503)
         return await health.handle.call(server,req,res)
       }
+      if (path === '/portal/focus') return await focusRequest(req,focus,send,fail)
       if (req.method !== 'GET') return fail(405)
       if (path === '/portal/status') return send(JSON.stringify(status))
       if (path === '/portal/health-summary') {
