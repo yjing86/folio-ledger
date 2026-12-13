@@ -94,11 +94,13 @@ function createInventory({rows,categoryGroup,fmt,cents,fx,today,iso,esc,view,rat
   function star(a){
     return `<button type="button" class="as-star" data-as="favorite" aria-label="收藏 ${esc(a.name)}" aria-pressed="${!!a.favorite}">${icon('star')}</button>`
   }
+  function productName(name){
+    const variant=/^(.+?)（([^（）]+)）$/.exec(name)
+    return variant?[variant[1],variant[2].replace(/，/g,' · ')]:[name]
+  }
   function card(i){
     const a=i.a
-    const variant=/^(.+?)（([^（）]+)）$/.exec(a.name)
-    const title=variant?variant[1]:a.name
-    const subtitle=variant?variant[2].replace(/，/g,' · '):a.category
+    const [title,subtitle=a.category]=productName(a.name)
     const flag=i.missing?'缺汇率':i.parts.some(p=>p.invalid)?'关联已变更':!i.buy.ids.length&&!i.buy.standalone?'待关联':
       i.warranty!==null&&i.warranty>=0&&i.warranty<=30?'保修将到期':scope==='review'?
         (i.buy.review?'购入价差':i.sale?.review?'回款待核':'附加费待核'):''
@@ -246,7 +248,8 @@ function createInventory({rows,categoryGroup,fmt,cents,fx,today,iso,esc,view,rat
   }
   function popup(title,html,kind='detail'){
     dialog.dataset.kind=kind
-    dialog.innerHTML=`<div class="as-modal-head"><h2 id="as-title">${esc(title)}</h2><button data-as="close" aria-label="关闭">${icon('close')}</button></div>${html}`
+    const [name,variant]=productName(title)
+    dialog.innerHTML=`<div class="as-modal-head"><h2 id="as-title">${esc(name)}${variant?`<small>${esc(variant)}</small>`:''}</h2><button data-as="close" aria-label="关闭">${icon('close')}</button></div>${html}`
     if(!dialog.open)dialog.showModal()
     dialog.scrollTop=0
     bindChart(dialog)

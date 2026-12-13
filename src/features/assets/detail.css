@@ -1,6 +1,8 @@
 #as-dialog{width:min(620px,95vw);max-height:91dvh;overflow:auto;overscroll-behavior:contain;padding:0 var(--pad) var(--pad);color:var(--ink);line-height:1.5;scrollbar-width:thin}
 #as-dialog[data-kind=manage]{width:min(498px,94vw)}
 .as-modal-head{position:sticky;top:0;padding:17px 0;background:var(--panel);z-index:2}
+#as-title{text-wrap:balance;overflow-wrap:anywhere;letter-spacing:-.02em}
+#as-dialog #as-title small{display:block;color:var(--muted);font-weight:480;letter-spacing:0;font-size:13px}
 .as-modal-head button{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--soft);flex:none}
 .as-profile{display:grid;grid-template-columns:1.2fr 1fr;gap:24px;align-items:center}
 #as-dialog .as-profile h3{font-size:27px;margin:7px 0 1px;letter-spacing:-.025em}
