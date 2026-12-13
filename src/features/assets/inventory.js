@@ -1,4 +1,4 @@
-function createInventory({rows,fmt,cents,fx,today,iso,esc,view,rateBar,paintRate,codes}){
+function createInventory({rows,categoryGroup,fmt,cents,fx,today,iso,esc,view,rateBar,paintRate,codes}){
   /* @include features/assets/model.js */
   /* @include features/assets/store.js */
   /* @include features/assets/editor.js */
@@ -95,7 +95,9 @@ function createInventory({rows,fmt,cents,fx,today,iso,esc,view,rateBar,paintRate
   }
   function card(i){
     const a=i.a
-    const flag=i.missing?'缺汇率':i.buy.invalid?'关联已变更':!i.buy.ids.length?'待关联':i.warranty!==null&&i.warranty>=0&&i.warranty<=30?'保修将到期':''
+    const flag=i.missing?'缺汇率':i.parts.some(p=>p.invalid)?'关联已变更':!i.buy.ids.length&&!i.buy.standalone?'待关联':
+      i.warranty!==null&&i.warranty>=0&&i.warranty<=30?'保修将到期':scope==='review'?
+        (i.buy.review?'购入价差':i.sale?.review?'回款待核':'附加费待核'):''
     return `<div class="as-item" data-device="${a.id}">
       <button class="as-open" data-as="detail" aria-haspopup="dialog">
         <span class="as-stage">${art(a)}</span>
@@ -131,7 +133,7 @@ function createInventory({rows,fmt,cents,fx,today,iso,esc,view,rateBar,paintRate
     const active=owned.filter(a=>!a.idle).length
     const expiring=owned.filter(a=>a.warranty>=day&&assetSpan(day,a.warranty)<=30)
       .sort((a,b)=>a.warranty.localeCompare(b.warranty))
-    return {active,expiring,unlinked:store.all().filter(a=>!a.links.length).length}
+    return {active,expiring,unlinked:store.all().filter(a=>!a.links.length&&!a.standalone).length}
   }
   function notice(){
     const box=document.getElementById('equipmentChecks')

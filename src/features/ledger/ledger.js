@@ -263,7 +263,7 @@ const finance = (() => {
   /* @include features/reports/monthly.js */
   /* @include features/reports/report.js */
   /* @include features/dashboard/dashboard.js */
-  const devices=createInventory({rows:()=>rows.map(deviceRow),fmt,cents,fx,today,iso,esc,view,rateBar,paintRate,codes})
+  const devices=createInventory({rows:()=>rows.map(deviceRow),categoryGroup,fmt,cents,fx,today,iso,esc,view,rateBar,paintRate,codes})
   function show(hash,refreshing=false){
     page=hash
     if(page!=='#assets')devices.notice()

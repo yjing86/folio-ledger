@@ -4,12 +4,14 @@ function trace(ids,label){
 function transaction(p){
   const amount=money(p.follow&&p.native!==null?p.native:Math.round(p.amount*100),p.currency)
   const subtitle=[p.date||'日期待补',p.included?'已含在总价':p.kind==='extra'?'另计费用':'',
-    p.invalid?'原明细已变更':p.follow?'随明细同步':p.ids.length?'保留原价':'未关联'].filter(Boolean)
+    p.standalone?'单独记录 · 无需关联':p.invalid?'原明细已变更':p.follow?'随明细同步':p.ids.length?'保留原价':'未关联'].filter(Boolean)
   const diff=!p.follow&&p.delta!=null&&p.delta!==0?`账单${p.delta>0?'多':'少'} ${money(Math.abs(p.delta),p.currency)}`:''
+  const groups=[...new Set(p.linked.filter(Boolean).map(r=>[...new Set([categoryGroup(r),r.分类].filter(Boolean))].join(' › ')))]
   const hints=p.candidates.filter(id=>model.index.has(id)&&!p.ids.includes(id))
   return `<div class="as-charge">
     <div><b>${esc(p.name)}</b><strong>${p.kind==='sale'?'−':''}${amount}</strong></div>
     <div><small>${subtitle.join(' · ')}</small>${p.currency!==base?`<small>${p.value==null?'缺汇率':'折合 '+money(p.value)}</small>`:''}</div>
+    ${groups.length?`<small>账单分类 · ${esc(groups.join('、'))}</small>`:''}
     <div>${trace(p.ids,'查看 '+p.ids.length+' 笔明细')||trace(hints,'核对 '+hints.length+' 笔候选')}${diff?`<span class="as-alert">${diff}</span>`:''}</div></div>`
 }
 function detail(id){

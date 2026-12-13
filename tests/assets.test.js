@@ -83,3 +83,11 @@ test('small daily goals keep three decimals and do not move with display currenc
   const b={...base,price:3,target:.1,extras:[{name:'service',currency:'USD',amount:1,rate:'7.3',links:[]}]}
   assert.equal(make([],'USD')(b).required,103)
 })
+
+test('standalone purchases skip only the purchase link check',()=>{
+  const separate={...base,standalone:true}
+  assert.equal(make()(separate).review,false)
+  assert.equal(make()({...separate,extras:[{name:'repair',amount:2,links:[]}]}).review,true)
+  assert.equal(make()({...separate,links:['missing']}).review,true)
+  assert.equal(make()({...separate,currency:'XYZ'}).review,true)
+})

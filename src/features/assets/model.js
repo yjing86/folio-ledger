@@ -67,10 +67,11 @@ function assetModel({today,fx,rows,base}){
       const native=currency===base?total:convert(currency).total
       const delta=native===null?null:native-Math.round(amount*100)
       const value=follow?total:(q?.value??null)
-      const review=invalid||!ids.length||(!follow&&delta!==0)||!!(follow&&total===null)
+      const standalone=kind==='buy'&&a.standalone===true&&!ids.length
+      const review=!standalone&&(invalid||!ids.length||(!follow&&delta!==0)||!!(follow&&total===null))
       const basis=a.target&&base!==a.currency?convert(a.currency):null
       const goalValue=basis?(follow?basis.total:(basis.q?.value??null)):value
-      const result={goalValue,kind,name,amount,date,currency,rate,ids,follow,invalid,included,linked,candidates,
+      const result={standalone,goalValue,kind,name,amount,date,currency,rate,ids,follow,invalid,included,linked,candidates,
         delta,total,value,native,estimated:follow?!!estimated:!!q?.estimated,review}
       parts.push(result)
       return result

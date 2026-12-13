@@ -171,6 +171,7 @@ function createAssetEditor(api){
           <small></small>
         </div>
         <div class="ae-refs"></div>
+        ${kind==='purchase'?`<label class="ae-check" data-separate><input type="checkbox" data-standalone ${raw.standalone?'checked':''}>购价单独记录，无需关联流水</label>`:''}
         <label class="ae-check" data-sync-label><input type="checkbox" data-sync ${raw.sync?'checked':''}>以关联流水的金额计算</label>`
       const find=s=>container.querySelector(s)
       const amount=find('[data-amount]'),currency=find('[data-code]'),date=find('[data-date]')
@@ -206,6 +207,7 @@ function createAssetEditor(api){
         find('.ae-association small').textContent=[ids.length?'已关联 '+ids.length+' 笔':'',suggested?suggested+' 笔候选':''].filter(Boolean).join(' · ')
         find('[data-sync-label]').hidden=!ids.length
         if(!ids.length)sync.checked=false
+        if(kind==='purchase')find('[data-separate]').hidden=!!ids.length
       }
       const entry={container,sale,ids:()=>ids,read(){
         const text=amount.value.trim()
@@ -219,6 +221,7 @@ function createAssetEditor(api){
         if(actual&&!fx.validRate(actual))return fail('请填写有效汇率，或留空自动取价。',rate)
         if(sync.checked&&ids.some(id=>!valid(bills.get(id),sale)))return fail('请先解除不可用的流水，或取消金额同步。',sync)
         const data={...raw,amount:value,date:date.value,currency:code(),rate:actual,links:[...ids],sync:sync.checked}
+        if(kind==='purchase')data.standalone=!ids.length&&find('[data-standalone]').checked
         if(extra)Object.assign(data,{name:label.value.trim(),included:find('[data-included]').checked})
         return data
       }}
@@ -310,7 +313,7 @@ function createAssetEditor(api){
         if(!data)return
         extras.push(data)
       }
-      const next={...a,name:title,category,price:buy.amount,currency:buy.currency,date:buy.date,rate:buy.rate,links:buy.links,sync:buy.sync,
+      const next={...a,name:title,category,price:buy.amount,currency:buy.currency,date:buy.date,rate:buy.rate,links:buy.links,sync:buy.sync,standalone:buy.standalone,
         end:sell?.date||'',sale:sell?.amount||0,saleCurrency:sell?.currency||'',saleRate:sell?.rate||'',saleLinks:sell?.links||[],
         saleSync:sell?.sync||false,extras,warranty,target:Number(goal),favorite:favorite.getAttribute('aria-pressed')==='true',
         idle:status.value==='idle',note:field('note').value.trim(),tags:[...new Set(field('tags').value.split(/[,，、]/).map(t=>t.trim()).filter(Boolean))]}
