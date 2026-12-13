@@ -175,3 +175,12 @@
   #today #fl-more{display:none}
   #fl-focus textarea{font-size:16px}
 }
+
+.fl-review{padding-block:7px 14px}
+.fl-review .fl-row{font-size:14px;color:var(--muted)}
+.fl-review b{font-size:17px;color:var(--ink)}
+.fl-review progress{display:block;appearance:none;background:var(--line);border:none;border-radius:6px;height:6px;width:100%;margin:10px 0 6px;overflow:hidden}
+.fl-review progress::-webkit-progress-bar{background:transparent}
+.fl-review progress::-webkit-progress-value{background:var(--accent)}
+.fl-review progress::-moz-progress-bar{background:var(--accent)}
+.fl-review small{font-size:12px}

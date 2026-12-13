@@ -144,10 +144,16 @@ const portal=(()=>{
   history.onclick=e=>{if(e.target===history||e.target.closest('a'))history.close()}
 
   function todo(){
-    const counts={payments:0,fees:0}
+    const counts={payments:0,fees:0},review={total:0,complete:0}
     for(const task of tasks){
       const date=today(task[8])
-      if(+date.slice(-2)>=6&&!taskState(task,date.slice(0,7)).done)counts[task[0]==='还款'?'payments':'fees']++
+      if(+date.slice(-2)<6)continue
+      const state=taskState(task,date.slice(0,7))
+      if(!state.done)counts[task[0]==='还款'?'payments':'fees']++
+      if(!state.reason||!state.done){
+        review.total++
+        if(state.done)review.complete++
+      }
     }
     const work=[
       ['meals','饮食同步冲突',health?.conflicts,'health/meals'],
@@ -160,6 +166,14 @@ const portal=(()=>{
     ].filter(row=>row[2]>0)
     const box=find('list')
     box.replaceChildren()
+    if(review.total&&work.length<=3){
+      const info=document.createElement('div')
+      info.className='fl-review'
+      info.innerHTML=`<div class="fl-row"><span>本期账户核对</span><b>${review.complete} / ${review.total}</b></div>
+        <progress aria-label="本期账户核对进度" value="${review.complete}" max="${review.total}"></progress>
+        <small>按账户所在地计算，已豁免的费用除外</small>`
+      box.append(info)
+    }
     for(const [kind,title,n,target] of work){
       const btn=document.createElement('button')
       btn.innerHTML=`<span class="fl-chip fl-${kind}">${svg(actionIcons[kind])}</span>${title}<b>${n}</b>${next}`
@@ -173,7 +187,7 @@ const portal=(()=>{
       }
       box.append(btn)
     }
-    if(!work.length)box.innerHTML=`<div class="fl-clear">${svg('M21 12a9 9 0 1 1-4-7M8 11l4 4L22 4')}<b>暂时没有待核对项</b><small>${health?'可以继续查看今日近况':'健康数据尚未接入本页'}</small></div>`
+    if(!work.length)box.innerHTML+=`<div class="fl-clear">${svg('M21 12a9 9 0 1 1-4-7M8 11l4 4L22 4')}<b>暂时没有待核对项</b><small>${health?'可以继续查看今日近况':'健康数据尚未接入本页'}</small></div>`
   }
   const heading=(name,label)=>`<span class="fl-row"><span class="fl-chip">${icon(name)}</span>${label}${next}</span>`
   function spark(points){
