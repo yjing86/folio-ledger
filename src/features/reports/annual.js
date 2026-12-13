@@ -1,5 +1,5 @@
 const historicYears = /*history*/null
-function printAnnual(records,cash) {
+function printAnnual(records,cash,cumulative) {
 const area = document.querySelector('#annual-view')
 for(const item of area.querySelectorAll('.stats, .plot, .readout, #bars, #breakdown, #audit, #year-rows, #total, #year, #profit'))item.replaceChildren()
 area.querySelector('.overview').hidden=!records.length
@@ -125,7 +125,7 @@ function drawChart(id, rows, series, step, columns) {
     }
   }
   rows.forEach((row,i)=>{
-    const group = add('g',{class:'mark',tabindex:0,role:'img','aria-label':row.年度+' '+series.map(s=>s.label+netFormat(row,s.key)).join(' ')})
+    const group = add('g',{class:'mark',tabindex:0,role:'button','aria-label':row.年度+' '+series.map(s=>s.label+netFormat(row,s.key)).join(' ')+'，查看明细'})
     const position = x(i)
     add('rect',{class:'hit',x:position-width/2,y:0,width,height:220,rx:7,fill:'transparent'},group)
     series.forEach((item,j)=>{
@@ -140,7 +140,8 @@ function drawChart(id, rows, series, step, columns) {
     group.onpointerenter = group.onfocus = () => highlightYear(row)
     group.onclick = () => {
       highlightYear(row)
-      if (invested.includes(row)) selectYear(row)
+      if(columns)finance.yearView(row.年份)
+      else cumulative(row,false)
     }
     group.onkeydown = event => {
       if (event.key === 'Enter' || event.key === ' ') {
@@ -204,7 +205,15 @@ records.forEach(row => {
         reward.onclick=()=>finance.view({ids:new Set(row.奖励编号),base:row.币种})
         cell.append(reward)
       }
-    }else cell.textContent = format(row[key])
+    }else{
+      const btn=document.createElement('button')
+      btn.className='year-jump'
+      btn.textContent=format(row[key])
+      const investment=key==='投资总计'
+      btn.setAttribute('aria-label','截至 '+row.年度+' '+(investment?'累计投资收益':'累计结余')+' '+btn.textContent+'，查看明细')
+      btn.onclick=()=>cumulative(row,investment)
+      cell.append(btn)
+    }
     if (key.startsWith('投资')) cell.className = tone(row[key])
   }
 

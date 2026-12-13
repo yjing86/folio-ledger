@@ -54,6 +54,11 @@
     bindRates(el('annual-fx'))
     el('year-rows').closest('.scroll').hidden=!listed.length
     el('year-rows').closest('.scroll').previousElementSibling.hidden=!listed.length
-    printAnnual(listed,cash)
+    function cumulative(row,investment){
+      const items=report.filter(r=>yearOf(r)<=row.年份&&(investment?bucket(r)==='investment':bucket(r)!=='transfer'))
+      const comparison='截至 '+row.年度+' · '+(investment?'累计投资收益':'累计结余')
+      view({...yearFilters(''),ids:new Set(items.map(r=>r.id)),comparison})
+    }
+    printAnnual(listed,cash,cumulative)
     reconciliation(listed)
   }

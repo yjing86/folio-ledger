@@ -184,7 +184,8 @@
       months.push('<tr class="mr-summary'+(m===data.period?' selected':'')+'"><td><button class="fn-link" data-period-open="'+m+'">'+
         i+' 月'+(m===last?'至今':'')+(flagged?' *':'')+' ↗</button></td>'+
         values.map((value,j)=>'<td data-caption="'+headings[j+1]+'" class="'+(j!==2?'':value<0?'loss':'gain')+'">'+
-          (list.length?cash(value):'—')+'</td>').join('')+'<td>'+(list.length?toggle:'')+'</td></tr>'+
+          (list.length?'<button class="year-jump" data-explain="'+['income','expense','net'][j]+'" data-key="'+m+
+            '" aria-label="'+m+' '+headings[j+1]+' '+cash(value)+'，查看明细">'+cash(value)+'</button>':'—')+'</td>').join('')+'<td>'+(list.length?toggle:'')+'</td></tr>'+
         (list.length?'<tr id="'+detail+'" hidden class="mr-details"><td colspan="5">'+monthExplanation(m,list,f)+'</td></tr>':''))
     }
     return '<section class="mr-table"><h2>'+y+' 年逐月对账</h2><p>支出已扣除退款。结余 = 收入 − 支出'+
