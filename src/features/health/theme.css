@@ -1,0 +1,148 @@
+/* Applied by Folio's loopback service, after the original journal styles.
+   The standalone view keeps its own rail and all of its print rules. */
+@media screen {
+  :root{
+    color-scheme:light dark;
+    --canvas:light-dark(#f4f6fa,#0e1219);
+    --surface:light-dark(#fff,#181e28);
+    --ink:light-dark(#162031,#f4f6fb);
+    --text:light-dark(#35455c,#d5deec);
+    --muted:light-dark(#5c687d,#a9b4c6);
+    --line:light-dark(#2034561a,#cad8f11b);
+    --soft:light-dark(#213f730c,#c2d6fa0f);
+    --accent:light-dark(#087563,#67d8b7);
+    --action:#087563;
+    --tint-active:color-mix(in srgb,var(--accent) 11%,transparent);
+    --warn:light-dark(#935508,#ffc072);
+    --warm:color-mix(in srgb,var(--warn) 11%,transparent);
+    --purple:light-dark(#684bbb,#c1aeff);
+    --violet-tint:color-mix(in srgb,var(--purple) 13%,var(--surface));
+    --shadow:0 1px 2px #142c4910,0 4px 15px #142c4904;
+    --journal-radius:20px;
+    --journal-control:11px;
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    font-optical-sizing:auto;
+  }
+  :root[data-mode=light]{color-scheme:light}
+  :root[data-mode=dark]{color-scheme:dark}
+  body,#cover::backdrop{background:var(--canvas)}
+  body,header,.btn,.panel,.metric,dialog{transition:background-color .2s,color .16s,border-color .18s,box-shadow .2s}
+  header,nav,.menu,.panel,.metric,dialog,.modalHead,.segments button[aria-pressed=true],#today a{background:var(--surface)}
+  .panel,.metric,#today a,dialog{border-radius:var(--journal-radius)}
+  #today a{box-shadow:var(--shadow)}
+  h1{font-weight:680;letter-spacing:-.032em;line-height:1.22}
+  h2{font-weight:640;letter-spacing:-.018em}
+  .heading,.metric,.reading,.filters .search{min-width:0}
+  .reading strong,.nutrition strong,.watch .result{letter-spacing:-.035em}
+  .brand,.brand svg,.local,.local .icon{color:var(--accent)}
+  .local{color:var(--muted)}
+  .plain,.menu button,.segments button,nav a,.tile,.mealThumb,.upload img{border-radius:9px}
+  .plain:hover,.profile:hover,.menu button:hover,nav a:hover,tr[data-date]:hover td,.segments,.tag{background:var(--soft)}
+  nav a[aria-current]{background:var(--tint-active);color:var(--accent)}
+  .plain:hover,.profile:hover,.menu button:hover,.link:hover{color:var(--accent)}
+  .mealThumb,.avatar{background:var(--tint-active);color:var(--accent)}
+  .metric .tile{background:color-mix(in srgb,var(--tone) 12%,var(--surface));color:color-mix(in srgb,var(--tone) 80%,var(--ink))}
+  .metric[aria-pressed=true]{background:color-mix(in srgb,var(--tone) 4%,var(--surface));box-shadow:inset 0 0 0 .5px var(--tone)}
+  .tag.warn{background:var(--warm)}
+  .tag{border-radius:8px}
+  .segments,.menu{border-radius:12px}
+  .btn,.filters select,.search,.compare select,.daybar select,.daybar input,#apple select,#mealForm :is(input:not([type=checkbox]),textarea,select),.week button,.picker{
+    border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:var(--journal-control)
+  }
+  .btn.primary,.week [aria-pressed=true]{color:white;background:var(--action);border-color:var(--action)}
+  .btn.primary:hover{background:#065e50}
+  .week button:hover,.picker:hover,.btn:not(.primary):hover{border-color:var(--accent)}
+  .picker{max-width:100%}
+  .segments button[aria-pressed=true]{color:var(--accent)}
+  .watch:hover,.link:hover,.eventTitle{color:var(--accent)}
+  .event::before{background:var(--accent);box-shadow:0 0 0 4px var(--tint-active)}
+  .event:not(:last-child),#stats,.watch,.details>div,td,th{border-color:var(--line)}
+  td{color:var(--text)}
+  th{background:color-mix(in srgb,var(--ink) 4%,var(--surface))}
+  #chart line[stroke="#e4eaf3"]{stroke:var(--line)}
+  #chart .dot:not(.last):not(:hover){fill:var(--surface)}
+  .medMark,.medMark small{background:var(--violet-tint);color:var(--purple)}
+  .medMark:hover{background:var(--purple);color:var(--surface)}
+  #markers[aria-pressed=true],#markers:hover{color:var(--purple)}
+  #reference{color:var(--warn)}
+  .danger,#formError,#reviewError{color:light-dark(#ba343d,#ff928b)}
+  .upload{background:var(--tint-active);border-color:color-mix(in srgb,var(--accent) 40%,transparent)}
+  .pairCode img{background:white;border-radius:5px}
+  dialog::backdrop{background:#03091480}
+  :focus-visible,.picker:focus-within,.search:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+
+  /* In the app the global navigation already provides an identity and title. */
+  :root[data-folio] body{padding-left:0;overscroll-behavior-y:contain}
+  :root[data-folio] header{position:static;width:auto;overflow:visible;border:none;background:none}
+  :root[data-folio] .shell{width:100%;padding:0}
+  :root[data-folio] main.shell{padding-bottom:env(safe-area-inset-bottom)}
+  :root[data-folio] .shell.top{display:flex;align-items:center;flex-direction:row;flex-wrap:nowrap;gap:8px;min-height:42px}
+  :root[data-folio] :is(.brand,.divider,.local,nav small,.profile .icon){display:none}
+  :root[data-folio] nav{
+    display:flex;flex-direction:row;position:static;width:auto;height:auto;gap:3px;
+    justify-content:flex-start;margin:0;padding:4px;background:var(--soft);border-radius:14px;
+    border:0;box-shadow:none;order:0;align-self:center
+  }
+  :root[data-folio] nav a{
+    width:auto;height:35px;display:flex;flex-direction:row;align-items:center;gap:6px;
+    font-size:14px;padding:0 clamp(9px,1.2vw,16px);margin:0;color:var(--muted);
+    border-radius:10px;font-weight:540;justify-content:center
+  }
+  :root[data-folio] nav a span::before,:root[data-folio] nav a span::after{content:none}
+  :root[data-folio] nav a .icon{width:17px;height:17px}
+  :root[data-folio] nav a[aria-current]{font-weight:610;background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+  :root[data-folio] nav a[href="#apple"] span::before{content:"Apple "}
+  :root[data-folio] .user{padding:0;margin:0 0 0 auto;border:0;gap:4px;flex-direction:row}
+  :root[data-folio] .user .icon{width:18px;height:18px}
+  :root[data-folio] #profile{font-size:0;padding:0;gap:0}
+  :root[data-folio] .avatar{width:32px;height:32px;font-size:14px}
+  :root[data-folio] .pagehead{padding:23px 0 18px}
+  :root[data-folio] h1{font-size:clamp(26px,2.5vw,32px)}
+}
+@media screen and (max-width:900px){
+  :root{--journal-radius:16px}
+  :root[data-folio] nav a{font-size:13px;padding-inline:8px;gap:4px}
+  :root[data-folio] .user{gap:1px}
+  :root[data-folio] .pagehead{padding:16px 0}
+  :root[data-folio] .user .plain{width:32px;height:34px}
+  :root[data-folio] nav a[href="#apple"] span::before{content:none}
+}
+@media screen and (max-width:730px) {
+  :root[data-folio] .shell.top{flex-wrap:wrap;gap:6px}
+  :root[data-folio] header .local{display:flex;font-size:12px;gap:5px;margin:0}
+  :root[data-folio] nav{order:2;width:100%;gap:2px;padding:3px;justify-content:space-between;border-radius:12px}
+  :root[data-folio] nav a{flex:1;height:34px;padding:0;font-size:13px;border-radius:9px}
+  :root[data-folio] nav a .icon{display:none}
+  :root[data-folio] h1{font-size:23px}
+  .tablepanel .bar,.daybar,.rowTitle{flex-wrap:wrap}
+  .daybar select{margin-left:0}
+  .week{gap:5px}
+  .pagehead{gap:7px}
+  .sheetBar,.pair .meta,.bar,.sheetOption{overflow-wrap:anywhere}
+  .pending{max-height:none}
+}
+@media screen and (max-width:370px) {
+  .chartHead,.actions{flex-wrap:wrap}
+  .chartHead h2{font-size:14px}
+  .actions{justify-content:flex-end}
+  .subhead{line-height:1.5}
+  .pagehead{align-items:flex-start}
+  .watch strong{font-size:13px}
+  .watch .result{font-size:15px}
+  .actions .btn{width:32px;min-height:32px}
+  #stats{flex-wrap:wrap;padding-block:8px}
+  #stats span{font-size:10px}
+  .plot{min-height:192px}
+  #today a{flex-wrap:wrap}
+  .filters,.filters select{min-width:0}
+}
+@media screen and (hover:hover) and (prefers-reduced-motion:no-preference){
+  .metric,#today a{transition:transform .22s cubic-bezier(.2,.8,.3,1),border-color .2s,background-color .2s}
+  .metric:hover,#today a:hover{transform:translateY(-2px)}
+}
+@media screen and (prefers-reduced-motion:no-preference) {
+  .view:not([hidden]){animation:journal-enter .24s cubic-bezier(.22,.7,.3,1)}
+  @keyframes journal-enter {from{opacity:.32;translate:0 4px}to{opacity:1;translate:0 0}}
+}
+@media (prefers-reduced-motion:reduce){*,::after,::before{transition:none!important;animation:none!important}}

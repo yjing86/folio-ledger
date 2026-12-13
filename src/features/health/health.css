@@ -1,0 +1,22 @@
+/* The embedded page owns its own scrolling, modal focus and print layout. */
+main:has(>#health:not([hidden])){padding-bottom:0}
+#health{position:relative;min-width:0;color:var(--ink)}
+#health iframe{display:block;border:0;width:100%;height:max(312px,calc(100dvh - var(--health-offset,100px)));visibility:hidden}
+#health iframe.health-ready{visibility:visible}
+#health.health-expanded{position:fixed;inset:0;width:100%;height:100dvh;z-index:9999;padding:0 max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left));background:var(--bg)}
+#health.health-expanded iframe{height:100%;max-width:1500px;margin:auto}
+body:has(#health.health-expanded){overflow:hidden}
+.health-loading,.health-offline{display:flex;align-items:center;justify-content:center;min-height:260px;min-width:0;color:var(--muted)}
+.health-loading:has(+ iframe){position:absolute;inset:0}
+.health-offline{flex-direction:column;gap:12px;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);box-shadow:var(--shadow);padding:36px 18px;text-align:center}
+.health-offline svg{height:42px;width:42px;fill:none;stroke:var(--green);stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+.health-offline h1{font-size:24px;color:var(--ink);letter-spacing:-.02em}
+.health-offline p{max-width:32em;line-height:1.75;margin:0 0 7px;font-size:14px}
+.health-offline>div{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.health-offline :is(a,button){padding:9px 15px;text-decoration:none;color:var(--ink);border-radius:var(--control-radius);background:var(--soft);font-weight:560}
+.health-offline :is(a,button):first-child{color:#fff;background:var(--action)}
+.health-offline :is(a,button):focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@media(prefers-reduced-motion:no-preference){
+  #health iframe.health-ready{animation:journal-reveal .2s ease-out}
+  @keyframes journal-reveal{from{opacity:0}to{opacity:1}}
+}

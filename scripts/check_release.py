@@ -44,6 +44,9 @@ src/features/assets/editor.js
 src/features/assets/model.js
 src/features/portal/transfer.css
 src/features/portal/transfer.js
+src/features/health/bridge.js
+src/features/health/health.css
+src/features/health/theme.css
 src/features/assets/inventory.js
 src/features/assets/inventory.css
 src/features/assets/charts.js

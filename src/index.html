@@ -27,6 +27,7 @@
 /* @include features/reports/monthly.css */
 /* @include features/reports/calendar.css */
 /* @include features/portal/transfer.css */
+/* @include features/health/health.css */
 </style>
 <main>
 <header id="appnav">
@@ -36,6 +37,7 @@
 <div class="clock-pop"><b>各地时间</b><div id="worldTimes"></div><p>交易保留发生地日期，费用和还款按账户所在地检查。时区自动适配夏令时。</p></div></details>
 <div id="mode" role="group" aria-label="外观"><button data-mode="auto" title="跟随系统">自动</button><button data-mode="light" title="浅色">浅色</button><button data-mode="dark" title="深色">深色</button></div></div>
 </header>
+<div id="health" hidden></div>
 <div id="home" hidden></div>
 <div id="ledger" hidden></div>
 <div id="assets" hidden></div>
@@ -75,6 +77,7 @@ const tasks = /*checks*/null
 /* @include features/reminders/reminders.js */
 /* @include features/card-planner/planner.js */
 /* @include features/portal/transfer.js */
+/* @include features/health/bridge.js */
 /* @include main.js */
 </script>
 </html>
