@@ -189,44 +189,7 @@ def recalculate(rows):
                '原始资产总计': row['资产总计'], '资产总计': assets}
 
 
-def reward_summary():
-    rewards = json.loads((DATA / '薅羊毛/银行奖励.json').read_text(), parse_float=Decimal)
-    estimated = confirmed = withheld = Decimal(0)
-    rows = []
-    for reward in rewards:
-        gross = reward.get('税前', reward.get('预计税前'))
-        rate = reward['扣税百分比']
-        received = reward['确认到账']
-        tax = None
-        note = '税前金额与扣税情况未提供'
-        if gross is not None and rate is not None:
-            tax = (Decimal(gross) * rate / 100).quantize(Decimal('0.01'))
-            withheld += tax
-            note = f'税前 ${gross:,.2f} · 扣税 {rate}%（${tax:,.2f}）'
-        if received is None:
-            if tax is None:
-                raise ValueError(f"{reward['银行']} 缺少推算到账所需的数据")
-            amount = gross - tax
-            estimated += amount
-            status = '推算到账'
-        else:
-            amount = received
-            confirmed += amount
-            status = '确认到账'
-        if reward.get('预扣税状态'):
-            note += ' · ' + escape(reward['预扣税状态'])
-        date = escape(reward.get('到账日期', ''))
-        rows.append(f'<div class="bonusRow" data-amount="{amount}" data-confirmed="{str(received is not None).lower()}"><div><strong>{escape(reward["银行"])}</strong><p>{date}</p><p>{note}</p></div>'
-                    f'<div><b class="gain">${amount:,.2f}</b><small>{status}</small></div></div>')
-    totals = [('已到账合计', confirmed), ('已知预扣税', withheld)]
-    if estimated:
-        totals.append(('推算到账', estimated))
-    boxes = ''.join(f'<div class="box"><small>{name}</small><b>${value:,.2f}</b></div>' for name,value in totals)
-    return '<div class="stats" style="grid-template-columns:1fr 1fr">' + boxes + '</div><div class="box">' + ''.join(rows) + '</div>'
-
-
 from 账本 import embed
-template = template.replace('<!--rewards-->', reward_summary())
 original = json.loads((DATA / '投资/年度数据.json').read_text(), parse_float=Decimal)
 history = list(recalculate(original))
 data = json.dumps(history, ensure_ascii=False, default=float, indent=2)

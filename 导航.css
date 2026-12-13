@@ -35,7 +35,7 @@
 .fn-summary b{font-size:clamp(19px,1.8vw,24px);letter-spacing:-.028em;font-weight:630;overflow-wrap:anywhere}
 #home .fn-summary small,#home .fn-advice small{font-size:12px}
 #home .fn-bottom{margin-block:var(--gap)}
-.fn-advice{grid-row:span 2}
+#home .fn-bottom:not(:has(.fn-advice)) .fn-months{grid-column:1/-1}
 .fn-advice h2,.ai-entry b,.ai-mark{display:flex;align-items:center}
 .ai-mark{width:27px;height:27px;color:var(--accent);margin-right:8px;background:var(--selection);justify-content:center;border-radius:9px}
 .ai-mark svg{height:19px;width:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
@@ -82,7 +82,6 @@
  #home .fn-duo b{font-size:clamp(13px,3.8vw,18px)}
  #home .fn-duo span{font-size:12px}
  #home .fn-title .fn-tools{display:grid;grid-template-columns:1fr .8fr 1.26fr 1fr}
- #home .fn-advice{grid-row:auto}
  .ai-entry{padding:14px 0}
  #home .fn-top-note{gap:6px;flex-wrap:wrap}
  #home .fn-top-note .fn-link{margin-top:5px}

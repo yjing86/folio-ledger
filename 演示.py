@@ -170,7 +170,8 @@ def transactions(directory, today):
                             投资年度=float(gain), 投资={'模拟基金': float(gain)},
                             投资总计=float(gains), 资产总计=float(cumulative)))
 
-    add(today, '银行奖励', 70000, 'Example Bank', '收入', note='Example Bank')
+    add(latest['USD'], '银行奖励', 10000, 'Example Bank', '收入', currency='USD')
+    reward_id=rows[-1]['id']
     add(latest['USD'], '餐饮', 825, '路口咖啡', currency='USD')
     add(today, '日用品', 3400, '社区超市')
     add(today, '日用品', 650, '社区超市', '退款')
@@ -179,7 +180,8 @@ def transactions(directory, today):
     save(directory, '投资/年度数据.json', history)
     save(directory, '日常记账/历史流水.json', rows)
     save(directory, '薅羊毛/银行奖励.json', [
-        dict(银行='Example Bank', 到账日期=today.isoformat(), 税前=100, 扣税百分比=0, 确认到账=100)
+        dict(银行='Example Bank', 项目='开户奖励', 到账日期=latest['USD'].isoformat(), 币种='USD', 税前=100,
+             扣税百分比=0, 确认到账=100, 关联流水=reward_id, 汇率='7')
     ])
 
 

@@ -28,12 +28,37 @@ def test_corrections():
             patch.dict(book.CORRECTIONS, edits, clear=True):
         original = Path(folder) / '历史流水.json'
         original.write_text(json.dumps(rows))
-        fixed = list(book.history_rows())
+        fixed = list(book.history_rows({}))
         assert json.loads(original.read_text()) == rows
     assert [r['分类'] for r in fixed] == ['银行奖励', '其他收入', '理财']
     assert fixed[0]['商户'] == '示例银行' and fixed[1]['原分类'] == '理财'
     totals, _ = summarize(fixed)
     assert totals['收入年度'] == 2 and totals['投资年度'] == 1
+
+
+def test_rewards():
+    original = dict(日期='2026-01-10', 类型='收入', 分类='银行奖励', 备注='sample', 金额='50.00',
+                    币种='CNY', 状态='已入账')
+    rows = [dict(original, id=k) for k in ('old','payment','scheduled','unconfirmed')]
+    edits = {'old': {'重复于':'payment'}, 'scheduled': {'到期入账':True}}
+    link = dict(银行='示例', 到账日期='2026-01-02', 币种='USD', 确认到账='10.25')
+    with tempfile.TemporaryDirectory() as folder, patch.object(book, 'BOOK', Path(folder)), \
+            patch.dict(book.CORRECTIONS, edits, clear=True), patch.dict(book.SETTINGS, {'导出日期':'2026-01-01'}):
+        (book.BOOK/'历史流水.json').write_text(json.dumps(rows))
+        fixed = list(book.history_rows({'payment':link}))
+        assert [r['id'] for r in fixed] == ['payment','scheduled','unconfirmed']
+        assert fixed[-1]['状态'] == '预记'
+        rates = {'2026-01-02':{'rates':{'USD':'1','CNY':'6.50'}}}
+        before, pending = book.consolidated(fixed,rates,'2026-01-09')
+        assert not pending and [r['金额'] for r in before] == ['66.63']
+        after, _ = book.consolidated(fixed,rates,'2026-01-10')
+        assert [r['金额'] for r in after] == ['66.63','50.00']
+        try:
+            list(book.history_rows({'old':link}))
+        except ValueError:
+            pass
+        else:
+            raise AssertionError('不能把奖励挂到已移除的重复流水')
 
 
 def test_fx():
@@ -122,13 +147,16 @@ def test_scan():
 
 
 def test_data():
+    original = data('日常记账/历史流水.json')
     source = list(book.history_rows())
-    assert len(source) == len({r['id'] for r in source})
+    excluded = {k for k,v in book.CORRECTIONS.items() if v.get('重复于')}
+    assert len(source) == len({r['id'] for r in source}) == len(original)-len(excluded)
+    assert {r['id'] for r in source} == {r['id'] for r in original}-excluded
     if (DATA/'日常记账/导入核对.json').is_file():
         raw = data('日常记账/导入核对.json')['导入合计']
-        assert len(source) == raw['笔数']
+        assert len(original) == raw['笔数']
         for kind in ('收入','支出'):
-            assert sum(Decimal(r['金额']) for r in source if r['类型'] == kind) == Decimal(raw[kind])
+            assert sum(Decimal(r['金额']) for r in original if r['类型'] == kind) == Decimal(raw[kind])
     refs = data('投资/年度数据.json')
     adjustments, audit = reconcile(source,refs)
     assert data('投资/历史补充.json') == adjustments
@@ -144,6 +172,12 @@ def test_data():
     rows = list(book.ledger_rows())
     assert payload['rows'] == [[r.get(k,'') for k in payload['fields']] for r in rows]
     assert payload['adjustments'] == adjustments and payload['audit'] == audit
+    assert payload['rewards'] == book.reward_links() and set(payload['retired']) == excluded
+    indexed = {r['id']:r for r in rows}
+    for key,receipt in payload['rewards'].items():
+        linked = indexed[key]
+        assert linked['日期']==receipt['到账日期'] and linked['币种']==receipt['币种']
+        assert linked['状态']=='已入账' and Decimal(linked['金额'])==Decimal(str(receipt['确认到账']))
     assert payload['fx'] == book.汇率.load()
     today = datetime.now(ZONE).date().isoformat()
     projected, pending = book.consolidated(rows + adjustments, payload['fx'], today)
@@ -159,6 +193,7 @@ def test_data():
 
 if __name__ == '__main__':
     test_corrections()
+    test_rewards()
     test_fx()
     test_reconciliation()
     test_scan()

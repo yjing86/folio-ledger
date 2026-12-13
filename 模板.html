@@ -229,11 +229,12 @@ progress::-webkit-progress-value{background:var(--tint);border-radius:12px}
 #investments .scroll{scroll-snap-type:x proximity}
 #investments td,#investments th{scroll-snap-align:end}
 }
-.bonusRow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:18px 0;font-variant-numeric:tabular-nums}
+.bonusRow{display:flex;width:100%;justify-content:space-between;align-items:center;gap:12px;padding:15px 0;text-align:left;font-variant-numeric:tabular-nums}
 .bonusRow+.bonusRow{border-top:1px solid var(--line)}
-.bonusRow div:last-child{text-align:right;white-space:nowrap}
+.bonusRow>span:last-child{text-align:right;white-space:nowrap}
 .bonusRow b{display:block;font-size:21px}
-.bonusRow p{margin:4px 0 0}
+.bonusRow small{display:block;margin-top:4px;color:var(--muted);font-size:13px;line-height:1.5}
+.bonusRow:hover strong,.bonusRow:focus-visible strong{color:var(--accent)}
 #rewards .stats .box:first-child{color:var(--green)}
 @media(max-width:600px){.bonusRow strong,.bonusRow b{font-size:16px}.pages{gap:10px}}
 /*motion-css*/
@@ -296,9 +297,8 @@ progress::-webkit-progress-value{background:var(--tint);border-radius:12px}
 
 </div>
 <div id="rewards" hidden>
-<div class="top"><h1>银行奖励</h1><small>美元到账凭证 · USD</small></div>
-<!--rewards-->
-<div id="bonus-match"></div>
+<div class="top"><h1>银行奖励</h1><small>按到账日折算 · 点击奖励查看明细</small></div>
+<div id="reward-body"></div>
 </div>
 <div id="checks" hidden>
 <div id="expiryChecks" hidden></div>
@@ -935,8 +935,6 @@ function showPage() {
   finance.show(current)
   enterPage(pages[current])
 }
-const rewardRows = [...document.querySelectorAll('.bonusRow')]
-buildRewardDial(rewardRows)
 /*finance-js*/
 window.addEventListener('hashchange', showPage)
 showPage()

@@ -36,14 +36,14 @@ main :is(button,input,select,textarea){font-family:inherit}
   margin:0 0 20px;gap:12px
 }
 .fn-title h1+small{display:block;margin-top:5px}
-:is(.box,.checkHead,.fn-box,#bonus-match) h2{font-size:18px;letter-spacing:-.018em;font-weight:640;line-height:1.45}
+:is(.box,.checkHead,.fn-box) h2{font-size:18px;letter-spacing:-.018em;font-weight:640;line-height:1.45}
 :is(.box,.checkHead,.ld-metric,.fn-value,.product,.ptPass,.ptCard,.scroll,.rewardLayout,.months,dialog){font-variant-numeric:tabular-nums}
 :is(.box,.scroll,.checkPanel,.fn-analysis,.fn-quick,.tile,.product,.ptCard,.ptPass,dialog),#home .fn-layout>.box,
-#ledger :is(.ld-board,.ld-summary),#planHighlights button,#bonus-match,#expiryChecks,#ledger #ld-editor{border-radius:var(--radius)}
+#ledger :is(.ld-board,.ld-summary),#planHighlights button,#expiryChecks,#ledger #ld-editor{border-radius:var(--radius)}
 :is(.stats,.overview,.charts,#wallet .grid,#home .fn-layout,#checklist,#planHighlights,#planList,#ptGrid){gap:var(--gap)}
 .stats,.overview,.charts,.fx-bar{margin-bottom:var(--gap)}
 .fn-quick{margin-block:var(--gap)}
-#home .fn-layout>.box,#bonus-match,.box{padding:var(--pad)}
+#home .fn-layout>.box,.box{padding:var(--pad)}
 #ledger{--ld-pad:var(--pad)}
 :where(.box,.tile,.product,.ptCard,.ld-board,.ld-summary,.checkPanel,.scroll,dialog){transition:background-color .2s,border-color .2s,box-shadow .22s}
 :where(#wallet,#ledger,#home,#checks,#investments,#points,#plan,#rewards,dialog) :is(button,a,summary,input,select,textarea,[tabindex]):focus-visible{
@@ -117,12 +117,33 @@ tbody tr:last-child td{border-bottom:none}
 tbody tr:not(.selected):hover td{background-color:color-mix(in srgb,var(--panel),var(--ink) 3%)}
 tr.selected td{background:color-mix(in srgb,var(--accent) 7%,var(--panel))}
 #investments .mark:focus-visible{outline:none}
-#bonus-match h2{margin-bottom:8px}
-#bonus-match button:last-child,.fn-events button:last-child,.fn-incomes button:last-child{border-bottom:none}
-#bonus-match button b{font-weight:580}
+.fn-events button:last-child,.fn-incomes button:last-child{border-bottom:none}
 #rewards .wheelPanel{padding:14px}
+#rewards .stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+#rewards .stats button{text-align:left;transition:border-color .2s}
+#rewards .stats button:enabled:hover{border-color:var(--accent)}
+#rewards .stats small{display:block;color:var(--muted);font-size:13px}
+#rewards .stats b+small{margin-top:5px}
+#rewards .reward-list{padding-block:var(--pad) 8px;min-width:0}
+#rewards .reward-list header{display:flex;flex-wrap:wrap;align-items:center;gap:5px;justify-content:space-between;padding-bottom:9px;border-bottom:1px solid var(--line)}
+#rewards .reward-list h2{margin:0}
+#rewards .reward-list header small{color:var(--muted);font-size:13px}
+#reward-body>.reward-list+.reward-list,#reward-body>.rewardLayout+.reward-list{margin-top:var(--gap)}
+#rewards .bonusRow>span:first-child small{padding-left:19px}
+#rewards .bonusRow strong:before{align-self:flex-start;margin-top:.41em}
+#rewards .bonusRow:last-child{padding-bottom:10px}
+@media(max-width:690px){
+ #rewards .top{flex-wrap:wrap}
+ #rewards .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #rewards .stats button:first-child{grid-column:1/-1}
+ #rewards .stats button:first-child b{font-size:28px}
+ #rewards .stats small,#rewards .bonusRow small{font-size:12px}
+ #rewards .stats button:not(:first-child) b{font-size:clamp(16px,4.8vw,22px)}
+ #rewards .bonusRow>span:first-child small{padding-left:0}
+ #rewards .bonusRow strong:before{display:none}
+}
 #rewards .bonusRow{gap:10px;overflow-wrap:anywhere}
-#rewards .bonusRow strong{font-size:16px;line-height:1.4}
+#rewards .bonusRow strong{font-size:16px;line-height:1.4;min-width:0;text-wrap:balance}
 #rewards .bonusRow b{font-size:clamp(17px,2vw,22px);letter-spacing:-.02em}
 
 /* 卡包和规划共用边框、卡片层级与悬停状态。 */
@@ -199,7 +220,7 @@ dialog #details a,.ptLinks a,.plan-links a{font-size:13px;text-underline-offset:
  :root{--gap:13px;--pad:17px;--radius:18px}
  main{padding-top:14px;width:min(100% - 30px,1230px)}
  :is(#home,#investments,#ledger,#wallet,#plan,#checks,#points,#rewards) > :is(.top,.planner-title,.fn-title,.ld-title){margin-bottom:15px}
- :is(.box,.checkHead,.fn-box,#bonus-match) h2{font-size:17px}
+ :is(.box,.checkHead,.fn-box) h2{font-size:17px}
  #checks .checkHead h2{font-size:17px}
  #points .top h1{font-size:26px}
  #ledger .ld-title .ld-actions{gap:6px}
@@ -221,7 +242,6 @@ dialog #details a,.ptLinks a,.plan-links a{font-size:13px;text-underline-offset:
  #ledger .ld-search input,#plan input:not([type=checkbox]),#pointsDialog #ptBody input:not([type=checkbox]),#checks input:not([type=checkbox]){font-size:16px}
  #rewards .wheelPanel{padding:10px}
  #rewards .bonusRow strong{font-size:15px}
- .bonusRow p{font-size:12px}
 }
 @media(max-width:440px){
  .fn-title .fn-tools{grid-template-columns:repeat(2,minmax(0,1fr))}

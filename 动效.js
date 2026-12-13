@@ -88,7 +88,7 @@ function enterPage(id) {
   } else if (id === 'points') {
     reveal(page.querySelectorAll('.ptPass'))
   } else if (id !== 'plan') {
-    reveal(page.querySelectorAll('.box,.fn-quick,#bonus-match'))
+    reveal(page.querySelectorAll('.box,.fn-quick'))
   }
   if (reduced.matches) return
   page.querySelectorAll('.plot,.trend,#bars,.rewardWheel').forEach(el=>chartObserver.observe(el))
@@ -154,7 +154,7 @@ function addTrend(box,rows,key) {
 }
 
 function buildRewardDial(rows) {
-  const confirmedRows = rows.filter(row=>row.dataset.confirmed==='true' && Number(row.dataset.amount)>0)
+  const confirmedRows = rows.filter(row=>Number(row.dataset.amount)>0)
   const total = confirmedRows.reduce((sum,row)=>sum+Number(row.dataset.amount),0)
   if (!total) return
   const list = rows[0].parentElement
@@ -179,7 +179,7 @@ function buildRewardDial(rows) {
     selected = index
     const row = confirmedRows[index]
     const value = row ? Number(row.dataset.amount) : total
-    bank.textContent = row ? row.querySelector('strong').textContent : '已到账合计'
+    bank.textContent = row ? row.dataset.bank : '美元到账'
     amount.textContent = '$'+value.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})
     fraction.textContent = row ? '占比 '+(value/total*100).toFixed(1)+'%' : confirmedRows.length+' 笔奖励'
     rings.forEach((ring,i)=>{
@@ -191,7 +191,6 @@ function buildRewardDial(rows) {
   }
   function pin(i){
     pinned=pinned===i?-1:i
-    confirmedRows.forEach((row,index)=>row.setAttribute('aria-pressed',String(index===pinned)))
     emphasize(pinned)
   }
   let start = 0
@@ -206,16 +205,10 @@ function buildRewardDial(rows) {
     chart.append(ring)
     rings.push(ring)
     row.style.setProperty('--bank-color',colors[i%colors.length])
-    row.tabIndex = 0
-    row.setAttribute('role','button')
-    row.setAttribute('aria-label',row.textContent.trim()+' · 占比 '+share.toFixed(1)+'%')
     row.onfocus = row.onpointerenter = ring.onpointerenter = () => emphasize(i)
     row.onblur = row.onpointerleave = ring.onpointerleave = () => emphasize(pinned)
-    row.onclick = ring.onclick = () => pin(i)
-    row.onkeydown = e => {
-      if(e.key==='Enter'||e.key===' '){e.preventDefault();pin(i)}
-      if(e.key==='Escape')pin(-1)
-    }
+    ring.onclick = () => pin(i)
+    row.onkeydown = e => {if(e.key==='Escape')pin(-1)}
   })
   pin(-1)
 }

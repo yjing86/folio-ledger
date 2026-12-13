@@ -1,6 +1,6 @@
 """从同一份原币流水和独立的历史补充项生成明细与各年报表。"""
 from collections import defaultdict
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal, ROUND_HALF_UP, localcontext
 from pathlib import Path
 import json
@@ -13,20 +13,57 @@ from 日常记账 import 汇率
 ROOT = Path(__file__).resolve().parent
 BOOK = DATA / '日常记账'
 UI = ROOT / '日常记账'
-FIELDS = 'id 日期 类型 分类 备注 金额 币种 渠道 商户 状态 来源 定位 原分类 汇率 时区'.split()
+FIELDS = 'id 日期 类型 分类 备注 金额 币种 渠道 商户 状态 来源 定位 原分类 汇率 时区 到期入账 奖励说明'.split()
 
 
-def history_rows():
-    """只取导出底稿。导出时的未来款项须人工确认，不按日期自动记为实付。"""
+def reward_links():
+    path = DATA / '薅羊毛/银行奖励.json'
+    receipts = json.loads(path.read_text()) if path.is_file() else []
+    links = {}
+    for item in receipts:
+        key = item.get('关联流水')
+        if not key or key in links:
+            raise ValueError('每笔奖励须关联一个唯一的流水编号')
+        links[key] = item
+    return links
+
+
+def history_rows(rewards=None):
+    """导出底稿保持不变。先去重，再用到账凭证覆盖同一笔流水的日期、币种和金额。"""
     cutoff = SETTINGS.get('导出日期')
-    for r in json.loads((BOOK / '历史流水.json').read_text()):
+    source = json.loads((BOOK / '历史流水.json').read_text())
+    linked = reward_links() if rewards is None else rewards
+    ids = {r['id'] for r in source}
+    duplicates = {key: edit['重复于'] for key,edit in CORRECTIONS.items() if edit.get('重复于')}
+    kept = ids - duplicates.keys()
+    if not set(duplicates) <= ids or not set(duplicates.values()) <= kept or not linked.keys() <= kept:
+        raise ValueError('重复项或奖励关联的流水不存在，请核对流水编号')
+    for r in source:
+        if r['id'] in duplicates:
+            continue
+        edit = CORRECTIONS.get(r['id'], {})
         suggestion = classify(r)
         if suggestion != r['分类']:
             r.update(原分类=r['分类'], 分类=suggestion)
-        merchant = CORRECTIONS.get(r['id'], {}).get('商户')
+        merchant = edit.get('商户')
         if merchant:
             r['商户'] = merchant
-        if cutoff and r['日期'] > cutoff and r['状态'] == '已入账':
+        reward = linked.get(r['id'])
+        if reward:
+            received = amount(reward['确认到账'])
+            currency = reward['币种']
+            if (r['类型'] != '收入' or r['分类'] not in ('银行奖励','返现奖励') or
+                    not received.is_finite() or received <= 0 or received != received.quantize(Decimal('.01')) or
+                    currency not in ('USD','CNY','HKD')):
+                raise ValueError('请核对奖励的收入分类、原币和到账金额')
+            r.update(币种=currency, 金额=format(received,'.2f'), 状态='已入账',
+                     日期=date.fromisoformat(reward['到账日期']).isoformat(),
+                     商户=' · '.join(filter(None,[reward['银行'],reward.get('项目')])),
+                     汇率=reward.get('汇率',''), 奖励说明=reward.get('奖励说明',''))
+        elif edit.get('到期入账') and r['类型'] == '收入':
+            # 汇总使用交易日期做截止，未来收入仅到期后纳入。
+            r.update(到期入账='是', 状态='已入账')
+        elif cutoff and r['日期'] > cutoff and r['状态'] == '已入账':
             r['状态'] = '预记'
         yield r
 
@@ -97,7 +134,8 @@ def consolidated(rows, quotes, today):
 
 
 def embed(template, historical):
-    source = list(history_rows())
+    rewards = reward_links()
+    source = list(history_rows(rewards))
     rows = source + list(scan_rows())
     adjustments, audit = reconcile(source, historical)
     all_rows = rows + adjustments
@@ -123,7 +161,7 @@ def embed(template, historical):
     advice = BOOK / '建议.json'
     bundle = dict(fields=FIELDS, rows=[[r.get(k,'') for k in FIELDS] for r in rows], investment=INVESTMENTS, fx=quotes,
                   adjustments=adjustments, audit=audit, advice=json.loads(advice.read_text()) if advice.is_file() else {},
-                  rewards=json.loads((DATA/'薅羊毛/银行奖励.json').read_text()))
+                  retired=[k for k,v in CORRECTIONS.items() if v.get('重复于')], rewards=rewards)
     compact = json.dumps(bundle,ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c')
     css = '\n'.join((UI / name).read_text() for name in ('总览.css','明细.css'))
     js = (UI / '账本.js').read_text()

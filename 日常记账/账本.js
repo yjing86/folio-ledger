@@ -33,10 +33,13 @@ const finance = (() => {
     r.来源=src?.来源||'手动'
     r.定位=src?.定位||''
     r.原分类=src?.原分类||src?.分类||''
+    r.到期入账=src?.到期入账||''
+    r.奖励说明=src?.奖励说明&&r.币种===src.币种&&cents(r)===cents(src)?src.奖励说明:''
     return r
   }
+  const currentEdits=items=>items.filter(r=>!pack.retired.includes(r.id)).map(checked)
   function read(){
-    try{return new Map(JSON.parse(bookStore.getItem(storageKey)||'[]').map(checked).map(r=>[r.id,r]))}
+    try{return new Map(currentEdits(JSON.parse(bookStore.getItem(storageKey)||'[]')).map(r=>[r.id,r]))}
     catch{ return null }
   }
   let edits=read(), rows=[], active=[], report=[], missing=[], combined=true, currency='CNY', year=today().slice(0,4),month='', page='', inbound=null, startNew=false
@@ -79,6 +82,7 @@ const finance = (() => {
       const prev=report
       project()
       if(page==='#ledger')ledger.reprice()
+      else if(page==='#rewards')rewardView()
       else if((page==='#home'||page==='#investments')&&combined&&
           (prev.length!==report.length||prev.some((r,i)=>r.id!==report[i].id||r.金额!==report[i].金额))){
         const opened=[...document.querySelectorAll(page+' details')].map(el=>el.open)
@@ -133,7 +137,8 @@ const finance = (() => {
   function save(row){
     const r={...row}
     if(!r.id)r.id='manual-'+crypto.randomUUID()
-    if(r.状态==='计划'||r.状态==='已入账'&&r.日期>today(r.时区||config.book))r.状态='预记'
+    const auto=r.到期入账==='是'&&r.类型==='收入'
+    if(r.状态==='计划'||r.状态==='已入账'&&r.日期>today(r.时区||config.book))r.状态=auto?'已入账':'预记'
     if(r.状态==='已入账'&&active.some(x=>x.id!==r.id&&x.日期===r.日期&&x.类型===r.类型&&x.币种===r.币种&&cents(x)===cents(r))){
       if(!confirm('同一天已有同币种、同方向、同金额的记录。确定是另一笔交易吗？'))return false
     }
@@ -159,7 +164,7 @@ const finance = (() => {
         const data=JSON.parse(await f.text())
         if(!!data.demo!==config.demo)throw Error('正式账本和演示账本不能互相恢复。')
         if(data.version!==2||!Array.isArray(data.changes))throw Error('请选择本页下载的更改备份')
-        const changes=data.changes.map(checked)
+        const changes=currentEdits(data.changes)
         if(confirm('合并 '+changes.length+' 笔本机更改？相同编号会以备份为准。')&&commit(changes)){if(fx.ingest(data.quotes)){fx.persist();project()}d.close();ledger.refresh();paintRate()}
       }catch(e){alert('无法恢复。'+e.message)}
       file.value=''
@@ -241,29 +246,66 @@ const finance = (() => {
     printAnnual(listed)
     reconciliation(listed)
   }
-  function matches(){
-    const box=el('bonus-match')
-    box.innerHTML='<h2>人民币奖励流水</h2><p>收入只统计已入账的明细。美元凭证仅供核对，按银行匹配的人民币流水可能涉及不同期次。</p>'
-    const filters={currency:'CNY',base:'CNY',type:'收入',category:'银行奖励'}
-    const rewards=rows.filter(r=>r.币种==='CNY'&&r.类型==='收入'&&r.分类==='银行奖励')
-    const linked=new Set()
-    for(const item of pack.rewards){
-      const bank=item.银行==='Bank of America'?'BOA':item.银行==='U.S. Bank'?'usbank':item.银行
-      const list=rewards.filter(r=>(r.商户+' '+r.备注).toLowerCase().includes(bank.toLowerCase()))
-      list.forEach(r=>linked.add(r.id))
-      const booked=list.filter(r=>r.状态==='已入账')
-      const b=document.createElement('button')
-      b.innerHTML='<b>'+esc(item.银行)+'</b><span>'+booked.length+' 笔已记 · '+fmt(sum(booked))+'　'+(list.length>booked.length?'另 '+(list.length-booked.length)+' 笔未计入':'')+' ↗</span>'
-      b.onclick=()=>view({...filters,q:bank})
-      box.append(b)
+  function rewardView(){
+    const root=el('reward-body')
+    const paid=active.filter(r=>r.类型==='收入'&&(r.分类==='银行奖励'||(r.分类==='返现奖励'&&pack.rewards[r.id])))
+      .sort((a,b)=>b.日期.localeCompare(a.日期))
+    const usd=paid.filter(r=>r.币种==='USD'),other=paid.filter(r=>r.币种!=='USD')
+    const quoted=new Map(paid.map(r=>[r.id,fx.quote(r,'CNY')]))
+    const missingRate=paid.filter(r=>!quoted.get(r.id))
+    const converted=list=>sum(list,r=>quoted.get(r.id)?.value||0)
+    const open=list=>view({ids:new Set(list.map(r=>r.id)),base:'CNY'})
+    const estimated=usd.filter(r=>r.奖励说明?.includes('估算')).length
+    const taxed=usd.filter(r=>pack.rewards[r.id]?.扣税百分比>0)
+    const withheld=r=>{
+      const receipt=pack.rewards[r.id]
+      const grossCents=Math.round(receipt.税前*100)
+      return Math.round(grossCents*receipt.扣税百分比/100)
     }
-    for(const r of rewards){
-      if(linked.has(r.id)||r.状态!=='已入账')continue
-      const b=document.createElement('button')
-      b.innerHTML='<b>'+esc(r.商户||r.备注||r.分类)+'</b><span>'+esc(r.日期)+' · '+fmt(cents(r))+' ↗</span>'
-      b.onclick=()=>view({...filters,status:'已入账',q:r.日期+' '+(r.商户||r.备注)})
-      box.append(b)
+    const stat=(title,value,caption)=>'<button class="box"><small>'+title+'</small><b>'+value+'</b><small>'+caption+'</small></button>'
+    root.innerHTML='<div class="stats">'+
+      stat('美元到账',fmt(sum(usd),'USD'),usd.length+' 笔'+(estimated?' · 含 '+estimated+' 笔估算':''))+
+      stat('全部奖励折合人民币',paid.length>0&&paid.length===missingRate.length?'待折算':fmt(converted(paid)),
+        missingRate.length?missingRate.length+' 笔缺汇率，暂未计入':'含全部币种 · '+paid.length+' 笔')+
+      stat('已知预扣税',taxed.length?fmt(sum(taxed,withheld),'USD'):'—',taxed.length?'按原凭证 · 已扣除':'暂无预扣税记录')+'</div>'
+    root.querySelectorAll('.stats button').forEach((b,i)=>{
+      const list=[usd,paid,taxed][i]
+      b.disabled=!list.length
+      b.onclick=()=>open(list)
+    })
+    if(!paid.length){root.insertAdjacentHTML('beforeend',empty('暂无已到账奖励'));return}
+    function addList(list,title){
+      const box=document.createElement('section')
+      box.className='box reward-list'
+      const missing=list.some(r=>!quoted.get(r.id))
+      box.innerHTML='<header><h2>'+title+'</h2><small>'+(missing?'部分待折算':'折合 '+fmt(converted(list)))+'</small></header>'
+      for(const r of list){
+        const q=quoted.get(r.id),receipt=pack.rewards[r.id]
+        const b=document.createElement('button')
+        b.className='bonusRow'
+        b.dataset.bank=receipt?.银行||r.商户||r.备注||r.分类
+        b.dataset.amount=r.金额
+        const note=[r.日期]
+        if(r.币种!=='CNY')note.push(q?'1 '+r.币种+' ≈ ¥'+q.rate+(q.date!==r.日期?'（'+q.date+'）':q.source==='手填'?'（手填）':''):'待折算')
+        const detail=[]
+        if(taxed.includes(r)){
+          detail.push('税前 '+fmt(Math.round(receipt.税前*100),'USD')+' · 预扣 '+receipt.扣税百分比+'%（'+fmt(withheld(r),'USD')+'）')
+          if(receipt.预扣税状态)detail.push(receipt.预扣税状态)
+          if(cents(r)!==Math.round(receipt.确认到账*100))detail.push('到账额已修改，税款沿用原凭证')
+        }
+        if(r.奖励说明)detail.push(r.奖励说明)
+        b.innerHTML='<span><strong>'+esc(r.商户||r.备注||r.分类)+'</strong><small>'+esc(note.join(' · '))+'</small>'+
+          (detail.length?'<small>'+esc(detail.join(' · '))+'</small>':'')+'</span>'+
+          '<span><b class="gain">'+(r.奖励说明?.includes('估算')?'≈ ':'')+fmt(cents(r),r.币种)+'</b><small>'+
+          (r.币种!=='CNY'&&q?fmt(q.value)+' · ':'')+'已到账 ↗</small></span>'
+        b.onclick=()=>open([r])
+        box.append(b)
+      }
+      root.append(box)
+      return [...box.querySelectorAll('.bonusRow')]
     }
+    if(usd.length)buildRewardDial(addList(usd,'美元奖励与返现'))
+    if(other.length)addList(other,other.every(r=>r.币种==='CNY')?'人民币奖励':'其他币种奖励')
   }
   const colors=['#4976f4','#21bca8','#a384fa','#ffac5c','#fc7f91','#86afd2','#8190aa']
   const pad=i=>String(i).padStart(2,'0')
@@ -338,13 +380,10 @@ const finance = (() => {
     const income=list.filter(r=>bucket(r)==='income'),t=sum(income,signed)
     const inc=group(income,'分类',signed)
     const byIncome=inc.map(([k,v])=>'<button data-revenue="'+esc(k)+'"><span>'+esc(k)+'</span><i><i style="width:'+(Math.min(100,Math.max(0,v/Math.max(1,t)*100)))+'%"></i></i><b>'+cash(v)+'</b></button>').join('')
-    const planned=rows.filter(r=>r.状态==='计划'&&(combined||r.币种===currency)).sort((a,b)=>a.日期.localeCompare(b.日期))
-    const upcoming=planned.slice(0,6).map(r=>'<button data-plan="'+r.日期+'"><small>'+r.日期+'</small><span>'+esc(r.商户||r.备注||r.分类)+'</span><b class="'+(r.类型==='支出'?'':'gain')+'">'+fmt(signed(r),r.币种)+'</b></button>').join('')
     const top=list.filter(spending).sort((a,b)=>cents(b)-cents(a)).slice(0,5)
     const major=top.map(r=>'<button data-day="'+r.日期+'" data-which="'+esc(r.分类)+'"><small>'+r.日期.slice(5)+'</small><span>'+esc(r.备注||r.商户||r.分类)+'</span><em>'+esc(r.分类)+'</em><b>'+cash(cents(r))+'</b></button>').join('')
     return section('收入来源',link('income','查看收入'),'<div class="fn-incomes">'+(byIncome||empty('暂无收入'))+'</div>')+
-      section('大额支出 · 前五笔',link('out','全部支出'),'<div class="fn-events">'+(major||empty('暂无支出'))+'</div>')+
-      section('未来收支',link('plans','全部计划'),'<div class="fn-events">'+(upcoming||empty('暂无计划'))+'</div><small>未来计划展示原币，到期后待确认。</small>')
+      section('大额支出 · 前五笔',link('out','全部支出'),'<div class="fn-events">'+(major||empty('暂无支出'))+'</div>')
   }
   function breakdown(){
     const thisYear=report.filter(r=>r.日期.startsWith(year+'-'))
@@ -482,17 +521,16 @@ const finance = (() => {
         root.querySelector('.fn-composition').hidden=!all.hidden
       }
     }
-    for(const b of root.querySelectorAll('[data-go],[data-flow],[data-revenue],[data-filter],[data-plan],[data-day]')){
+    for(const b of root.querySelectorAll('[data-go],[data-flow],[data-revenue],[data-filter],[data-day]')){
       const d=b.dataset
       b.onclick=()=>{
         if(d.go==='#checks'){el('now').click();location.hash='checks';return}
         if(d.go==='new')return view({currency:detailCurrency()},true)
-        if(d.plan)return view({currency:detailCurrency(),status:'计划',q:d.plan})
         if(d.day)return view({...filters,q:d.day,category:d.which,type:'支出',flow:'expense'})
         if(d.go==='adjustments')return view({...filters,source:'历史补充'})
         if(d.revenue||d.filter)return view({...filters,flow:d.revenue?'income':'expense',type:d.revenue?'':'支出',category:d.revenue||d.filter})
         if(d.flow)return view({...filters,flow:d.flow})
-        view(({plans:{status:'计划'},changes:{changed:true},review:{status:'待确认'},income:{...filters,flow:'income'},out:{...filters,type:'支出',flow:'expense'}})[d.go]||filters)
+        view(({changes:{changed:true},review:{status:'待确认'},income:{...filters,flow:'income'},out:{...filters,type:'支出',flow:'expense'}})[d.go]||filters)
       }
     }
   }
@@ -508,7 +546,7 @@ const finance = (() => {
     }
     if(page==='#home')overview()
     if(page==='#investments')yearReport()
-    if(page==='#rewards')matches()
+    if(page==='#rewards')rewardView()
   }
   let previousYear=today().slice(0,4)
   function refresh(){

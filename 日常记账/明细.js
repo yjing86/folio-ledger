@@ -231,6 +231,7 @@ function createLedgerUI(api) {
       button.onclick=()=>{clear();apply();get('type').focus({preventScroll:true})}
       box.append(button)
     }
+    if(filters.ids)chip('奖励关联 · '+filters.ids.size+' 笔',()=>{delete filters.ids})
     if(filters.flow&&filters.type)chip(flows[filters.flow],()=>{delete filters.flow})
     if(filters.mode==='priced')chip('可计入 '+base()+' 合计',()=>{delete filters.mode})
     if(filters.missing)chip('缺少 '+filters.missing+' 汇率',()=>{
@@ -247,6 +248,7 @@ function createLedgerUI(api) {
     showContext()
     const counts=new Map()
     matched=rows.filter(r=>{
+      if(filters.ids&&!filters.ids.has(r.id))return false
       if(filters.changed&&!changed(r)) return false
       if(active.some(k=>mapped[k](r)!==filters[k])) return false
       if(filters.flow&&api.bucket(r)!==filters.flow)return false
@@ -264,7 +266,7 @@ function createLedgerUI(api) {
       b.setAttribute('aria-pressed',String(b.dataset.status===(filters.status||'')))
     }
     get('changed').setAttribute('aria-pressed',String(Boolean(filters.changed)))
-    get('reset').disabled=!filters.missing&&!filters.flow&&!filters.mode&&!filters.changed&&!active.length&&!terms.length&&!filters.status
+    get('reset').disabled=!filters.ids&&!filters.missing&&!filters.flow&&!filters.mode&&!filters.changed&&!active.length&&!terms.length&&!filters.status
     const byDate=(a,b)=>dateOf(b).localeCompare(dateOf(a))
     if(sort==='new'||sort==='old')matched.sort(sort==='new'?byDate:(a,b)=>byDate(b,a))
     else{
@@ -317,7 +319,8 @@ function createLedgerUI(api) {
       merchant.append(symbol,info)
       const amount=node('span','amount')
       const price=r.金额&&r.币种 ? format(api.cents(r),r.币种):'—'
-      amount.append(node('b','',price==='—'?price:(api.signed(r)<0?'−':'+')+price),node('small','', [r.币种,extra?'只读':r.类型].filter(Boolean).join(' · ')))
+      const estimate=r.奖励说明?.includes('估算')?'估算':''
+      amount.append(node('b','',price==='—'?price:(api.signed(r)<0?'−':'+')+price),node('small','', [r.币种,extra?'只读':r.类型,estimate].filter(Boolean).join(' · ')))
       if(r.币种&&r.金额&&r.币种!==base()&&r.状态==='已入账'){
         const q=api.fx.quote(r,base())
         amount.append(node('small','quote',q?'≈ '+format(q.value,base()):'待折算'))
@@ -381,6 +384,7 @@ function createLedgerUI(api) {
   function hint(){
     const booked=field('状态').value==='已入账'
     const date=field('日期').value
+    const auto=booked&&editing.到期入账==='是'&&field('类型').value==='收入'
     let localDay=api.today()
     try{localDay=api.today(field('时区').value.trim()||api.zone())}catch{}
     const code=field('币种').value.trim().toUpperCase()
@@ -391,13 +395,13 @@ function createLedgerUI(api) {
       const amount=field('金额').value.trim()
       const q=api.fx.quote({日期:date,时区:field('时区').value.trim(),币种:code,金额:amount||'1',汇率:manual})
       get('rate-label').textContent='结算汇率（可选） · 1 '+code+' 对应人民币金额'
-      get('rate-preview').textContent=date>localDay?'计划保留原币，确认交易后折算。':
+      get('rate-preview').textContent=date>localDay?(auto?'计划保留原币，到期按交易日汇率折算。':'计划保留原币，确认交易后折算。'):
         manual&&!api.fx.validRate(manual)?'请输入大于零的汇率。':
         q?(Number(amount)>0?'折合 '+format(q.value,'CNY')+' · ':'')+'1 '+code+' ≈ ¥'+q.rate+' · '+api.fx.label(q):
         '暂缺报价，原币照常保存，待取得汇率后计入折算报表。'
     }
     get('hint').textContent= !booked?'此记录暂不计入收支，之后可重新编辑。':
-      date>localDay?'未来交易先列入计划，到期转待确认，确认后计入。':
+      date>localDay?(auto?'此笔收入先列入计划，到期自动入账。':'未来交易先列入计划，到期转待确认，确认后计入。'):
       date&&date<'2026-01-01'?'修改会更新历史收支与年度合计。已有历史补充项保持不变。':
       field('类型').value==='退款'?'退款会抵扣原币种的支出。':'保留原币金额，按交易日汇率汇总。'
     for(const k of ['金额','日期','币种','分类'])field(k).required=booked
@@ -411,7 +415,7 @@ function createLedgerUI(api) {
       el.value=el.name==='状态'&&editing.状态==='计划'?'已入账':editing[el.name]||''
     }
     get('edit-title').textContent=row?'编辑明细':'记一笔'
-    get('provenance').textContent=[editing.来源,editing.定位].filter(Boolean).join(' · ')
+    get('provenance').textContent=[editing.来源,editing.定位,editing.奖励说明].filter(Boolean).join(' · ')
     get('restore').hidden=!changed(editing)
     get('restore').textContent='恢复原分类「'+(editing.原分类||'')+'」'
     get('ignore').hidden=!row
