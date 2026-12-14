@@ -59,7 +59,26 @@
 #fl-refresh .fl-i{height:16px;width:16px}
 #fl-refresh[aria-busy] svg{animation:fl-turn 1s linear infinite}
 @keyframes fl-turn{to{transform:rotate(1turn)}}
-.fl-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.fl-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+#fl-offline{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 var(--gap);padding:12px 16px;border-radius:14px;background:var(--selection);font-size:14px}
+#fl-offline a{font-weight:600}
+.fl-file .fl-grid{grid-template-columns:1fr}
+.fl-file #fl-finance,.fl-file .fl-tools{display:none}
+.fl-file #fl-gear{min-height:155px}
+#fl-career,.fl-career{--tone:var(--fn-blue)}
+.fl-hiring{margin-top:auto;display:grid;grid-template-columns:repeat(3,1fr);width:100%;font-size:12px;color:var(--muted)}
+#fl-finance>small{display:flex;flex-wrap:wrap;gap:1px 12px}
+#fl-finance>small span{white-space:nowrap}
+.fl-hiring b{display:block;color:var(--ink);font-weight:630;font-size:18px}
+.fl-hiring>span+span{padding-left:18px;border-left:1px solid var(--line)}
+.fl-job{display:grid;min-width:0}
+.fl-job>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fl-job small{color:var(--accent);font-size:12px;line-height:1.4}
+#fl-expand{text-align:center;color:var(--accent);font-size:13px;padding:8px}
+#fl-expand:hover{text-decoration:underline}
+#fl-list:has(+ #fl-expand:not([hidden])) button{padding-block:6px;min-height:46px}
+#today .fl-grid .fl-tile{min-height:210px}
+@media(min-width:881px) and (max-width:1080px){.fl-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .fl-tile{position:relative;display:flex;flex-direction:column;text-align:left;overflow:hidden;min-height:217px;transition:box-shadow .2s,transform .23s,border-color .2s}
 .fl-tile .fl-row{width:100%;justify-content:flex-start;font-size:16px;font-weight:600;gap:10px}
 .fl-tile .fl-row>.fl-i{margin-left:auto}
@@ -94,8 +113,7 @@
 @media(max-width:880px){
   .fl-top{grid-template-columns:1fr}
   .fl-grid{grid-template-columns:1fr 1fr}
-  #fl-gear{grid-column:1/-1;min-height:155px}
-  #fl-gear .fl-images{height:63%;right:8%;bottom:17%;max-width:45%}
+  #fl-gear .fl-images{height:33%;right:8%;bottom:9%;max-width:65%}
   #fl-list button{min-height:57px}
   #fl-list{margin-top:6px}
   .fl-clear{padding:5px 0}
@@ -119,7 +137,7 @@
   .fl-tools{gap:10px;font-size:12px}
   #fl-pager{gap:5px}
   .fl-label{margin:21px 0 11px}
-  .fl-tile{min-height:183px}
+  #today .fl-grid .fl-tile{min-height:183px}
   #fl-gear .fl-images{right:6%}
   .fl-meta{gap:13px;align-items:flex-start}
 }

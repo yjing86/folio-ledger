@@ -8,8 +8,9 @@ const portal=(()=>{
   const icon=name=>document.querySelector(`.pages a[href="#${name}"] svg`).outerHTML
   const dateLabel=day=>`${+day.slice(5,7)} 月 ${+day.slice(-2)} 日`
   const time=t=>new Intl.DateTimeFormat('zh-CN',{timeZone:config.book,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(t))
-  const area={life:'生活',finance:'财务',health:'健康'}
+  const area={life:'生活',finance:'财务',health:'健康',career:'求职'}
   const actionIcons={
+    career:'M3 6h18v15H3ZM8 6V3h8v3M3 11q9 5 18 0M12 12v3',
     payments:'M2 6h20v13H2zM2 10h20M6 15h4',
     fees:'M6 3h12v18l-3-2-3 2-3-2-3 2ZM9 8h6M9 12h4',
     pending:'M4 20h16V4H4ZM8 9h8m-8 5h4',
@@ -17,7 +18,7 @@ const portal=(()=>{
     points:'m2 10 5-6h10l5 6-10 11ZM2 10h20M12 4l-4 6 4 11 4-11Z',
     warranty:'M12 2 4 5v6q0 7 8 11 8-4 8-11V5ZM9 12l2 2 4-5'
   }
-  let visible=false,health,ledger,editions,position=0,request=0,lastDay='',lastRead=0
+  let visible=false,health,jobs,ledger,editions,position=0,request=0,lastDay='',lastRead=0
   root.innerHTML=`
     <div class="fl-head">
       <div><h1 id="fl-hello"></h1><span id="fl-date"></span></div>
@@ -26,9 +27,10 @@ const portal=(()=>{
         <button id="fl-add">${svg('M5 12h14M12 5v14')}记一笔</button>
       </div>
     </div>
+    <div id="fl-offline" hidden><span>当前打开的是离线文件。双击「启动 Folio.command」即可查看求职、健康和每日简报。</span><a href="http://127.0.0.1:${config.demo?4821:4820}/">打开完整版 ${arrow}</a></div>
     <div class="fl-top">
       <div class="fl-brief">
-        <div class="fl-brow">${icon('today')}AI 每日简报<span id="fl-stamp"></span></div>
+        <div class="fl-brow">${icon('today')}${local?'AI 每日简报':'本月收支'}<span id="fl-stamp"></span></div>
         <div id="fl-story" aria-live="polite"></div>
         <div class="fl-tools">
           <button id="fl-archive">${svg('M3 12a9 9 0 1 0 3-6L3 9m0-6v6h6m3-2v5l3 2')}近七日</button>
@@ -38,13 +40,14 @@ const portal=(()=>{
         </div>
       </div>
       <div class="fl-panel fl-tasks">
-        <div class="fl-row"><h2>待核对</h2><a href="#checks">查看提醒 ${next}</a></div>
-        <div id="fl-list"></div>
+        <div class="fl-row"><h2>优先处理</h2><a href="#checks">账户提醒 ${next}</a></div>
+        <div id="fl-list"></div><button id="fl-expand" hidden></button>
       </div>
     </div>
     <div class="fl-row fl-label"><h2>我的近况</h2><div class="fl-utils"><button id="fl-edit">${svg('M4 6h4m5 0h7M4 18h7m5 0h4M8 4h5v4H8zM11 16h5v4h-5z')}我想关注</button><button id="fl-refresh" title="重新读取本机数据">${svg('M20 11a8 8 0 1 0-1 5M20 4v7h-7')}刷新</button></div></div>
     <div class="fl-grid">
       <button class="fl-panel fl-tile" id="fl-finance"></button>
+      <button class="fl-panel fl-tile" id="fl-career"></button>
       <button class="fl-panel fl-tile" id="fl-journal"></button>
       <button class="fl-panel fl-tile" id="fl-gear"></button>
     </div>
@@ -63,6 +66,10 @@ const portal=(()=>{
   find('meal').onclick=()=>healthView.newMeal()
   find('transfer').onclick=()=>portalTransfer.open()
   find('finance').onclick=()=>finance.view({year:ledger.period.slice(0,4),month:ledger.period.slice(-2),status:'已入账',base:'CNY',mode:'priced'})
+  for(const name of ['meal','journal','career'])find(name).hidden=!local
+  find('offline').hidden=local
+  root.classList.toggle('fl-file',!local)
+  find('career').onclick=()=>location.hash='career'
   find('journal').onclick=()=>location.hash='health'
   find('gear').onclick=()=>location.hash='assets'
   find('refresh').onclick=()=>{finance.refresh();show()}
@@ -106,9 +113,9 @@ const portal=(()=>{
       body=item.body
       cta=`${link(item)}<span>${area[item.area]} · ${esc(item.source)}</span>`
     }else if(!local){
-      title='在 Folio 中查看每日简报'
-      body='双击「启动 Folio.command」就能打开本机助手。这里仍可管理财务、设备和提醒。'
-      cta=`<a href="http://127.0.0.1:${config.demo?4821:4820}/">打开本机助手 ${arrow}</a>`
+      title=ledger.count?'本月结余 '+finance.fmt(ledger.net):'本月还没有已入账明细'
+      body=ledger.count?`本月收入 ${finance.fmt(ledger.income)}，净支出 ${finance.fmt(ledger.expense)}。${ledger.unpriced?ledger.unpriced+' 笔缺少汇率，未计入。':''}`:'可以先记一笔收支，或查看过去的月报。'
+      cta=`<a href="#investments">查看月报 ${arrow}</a>`
     }else if(edition){
       title='今天没有需要特别关注的变化'
       body='已检查的来源中没有重要新事项。日常核对仍可在提醒里处理。'
@@ -143,6 +150,8 @@ const portal=(()=>{
   history.querySelector('button').onclick=()=>history.close()
   history.onclick=e=>{if(e.target===history||e.target.closest('a'))history.close()}
 
+  let expanded=false
+  find('expand').onclick=()=>{expanded=!expanded;todo()}
   function todo(){
     const counts={payments:0,fees:0},review={total:0,complete:0}
     for(const task of tasks){
@@ -155,7 +164,9 @@ const portal=(()=>{
         if(state.done)review.complete++
       }
     }
+    const nextJob=jobs?.upcoming[0]
     const work=[
+      ['career','求职待办',jobs?.upcoming.length,'career'],
       ['meals','饮食同步冲突',health?.conflicts,'health/meals'],
       ['payments','信用账户还款',counts.payments,'checks'],
       ['fees','账户费用',counts.fees,'checks'],
@@ -166,7 +177,11 @@ const portal=(()=>{
     ].filter(row=>row[2]>0)
     const box=find('list')
     box.replaceChildren()
-    if(review.total&&work.length<=3){
+    const expand=find('expand')
+    expand.hidden=work.length<=4
+    expand.textContent=expanded?'收起':`另有 ${work.length-4} 项待办`
+    expand.setAttribute('aria-expanded',String(expanded))
+    if(review.total&&work.length<=2){
       const info=document.createElement('div')
       info.className='fl-review'
       info.innerHTML=`<div class="fl-row"><span>本期账户核对</span><b>${review.complete} / ${review.total}</b></div>
@@ -174,10 +189,12 @@ const portal=(()=>{
         <small>按账户所在地计算，已豁免的费用除外</small>`
       box.append(info)
     }
-    for(const [kind,title,n,target] of work){
+    for(const [kind,title,n,target] of work.slice(0,expanded?work.length:4)){
       const btn=document.createElement('button')
-      btn.innerHTML=`<span class="fl-chip fl-${kind}">${svg(actionIcons[kind])}</span>${title}<b>${n}</b>${next}`
+      const text=kind==='career'?`<span class="fl-job"><span>${esc(title)} · ${esc(nextJob.company)}</span><small>${nextJob.estimated?'约 ':''}${dateLabel(today(config.book,new Date(nextJob.deadline)))} ${time(nextJob.deadline)} ${esc(nextJob.event)}</small></span>`:esc(title)
+      btn.innerHTML=`<span class="fl-chip fl-${kind}">${svg(actionIcons[kind])}</span>${text}<b>${n}</b>${next}`
       btn.onclick=()=>{
+        if(target==='career')return careerView.open('due')
         if(target==='ledger')return finance.view({status:'待确认'})
         if(target==='checks'){
           document.getElementById('now').click()
@@ -187,7 +204,7 @@ const portal=(()=>{
       }
       box.append(btn)
     }
-    if(!work.length)box.innerHTML+=`<div class="fl-clear">${svg('M21 12a9 9 0 1 1-4-7M8 11l4 4L22 4')}<b>暂时没有待核对项</b><small>${health?'可以继续查看今日近况':'健康数据尚未接入本页'}</small></div>`
+    if(!work.length)box.innerHTML+=`<div class="fl-clear">${svg('M21 12a9 9 0 1 1-4-7M8 11l4 4L22 4')}<b>暂时没有待核对项</b><small>${!local?'此处仅含离线财务提醒':!jobs?'未读取求职数据':health?'可以继续查看今日近况':'健康数据尚未接入本页'}</small></div>`
   }
   const heading=(name,label)=>`<span class="fl-row"><span class="fl-chip">${icon(name)}</span>${label}${next}</span>`
   function spark(points){
@@ -202,7 +219,7 @@ const portal=(()=>{
     ledger=finance.snapshot()
     const f=ledger
     find('finance').innerHTML=heading('home','本月结余')+`<strong>${f.count?finance.fmt(f.net):'—'}</strong>`+
-      `<small>${f.unpriced?`${f.unpriced} 笔缺少汇率，未计入`:f.count?`收入 ${finance.fmt(f.income)} · 净支出 ${finance.fmt(f.expense)}`:'本月还没有已入账明细'}</small>`+spark(f.progress)
+      `<small>${f.unpriced?`${f.unpriced} 笔缺少汇率，未计入`:f.count?`<span>收入 ${finance.fmt(f.income)}</span> <span>净支出 ${finance.fmt(f.expense)}</span>`:'本月还没有已入账明细'}</small>`+spark(f.progress)
     const {photos,active,retired}=finance.equipment()
     const gear=find('gear')
     gear.innerHTML=heading('assets','设备资产')+`<strong>${active} <em>台在用</em></strong><small>已退役 ${retired} 台</small><span class="fl-images"></span>`
@@ -214,6 +231,17 @@ const portal=(()=>{
     }
     if(!photos.length)gear.lastElementChild.innerHTML=icon('assets')
     todo()
+    if(!local)brief()
+  }
+  function career(){
+    const panel=find('career')
+    panel.innerHTML=heading('career','求职进展')
+    if(!jobs){
+      panel.innerHTML+=`<strong>${jobs===undefined?'读取中…':'未连接'}</strong><small>从本机投递表读取</small>`
+      return
+    }
+    panel.innerHTML+=`<strong>${jobs.applied} <em>个已投岗位</em></strong><small>${jobs.companies} 家企业 · ${jobs.submissions} 次提交</small>
+      <span class="fl-hiring">${[['测评',jobs.assessment],['面试',jobs.interview],['Offer',jobs.offer]].map(([key,n])=>`<span><b>${n}</b>${key}</span>`).join('')}</span>`
   }
   function journal(){
     const info=find('journal')
@@ -244,6 +272,11 @@ const portal=(()=>{
     find('refresh').setAttribute('aria-busy','true')
     lastRead=Date.now()
     await Promise.all([
+      load('career-summary',signal).then(data=>{
+        if(id!==request)return
+        jobs=data?.available?data:null
+        career();todo()
+      }),
       load('health-summary',signal).then(h=>{
         if(id!==request)return
         health=h
@@ -259,15 +292,15 @@ const portal=(()=>{
     clearTimeout(timer)
     if(id!==request)return
     find('refresh').removeAttribute('aria-busy')
-    find('status').textContent=!local?'离线文件 · 浏览器记录独立保存':`本机助手 · ${time(Date.now())} 读取${health?'':' · 健康未连接'}${editions?'':' · 简报不可用'}`
+    find('status').textContent=!local?'离线文件 · 浏览器记录独立保存':`本机助手 · ${time(Date.now())} 读取${jobs?'':' · 求职未连接'}${health?'':' · 健康未连接'}${editions?'':' · 简报不可用'}`
   }
   function show(){
     visible=true
     if(lastDay!==today()){
       lastDay=today()
-      position=0;health=editions=undefined
+      position=0;health=jobs=editions=undefined
     }
-    welcome();refreshFinance();journal();brief();sync()
+    welcome();refreshFinance();journal();career();brief();sync()
   }
   function hide(){
     visible=false

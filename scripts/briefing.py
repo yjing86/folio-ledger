@@ -13,10 +13,10 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DIR = ROOT.parent / 'Folio' / 'briefings'
 MAX_BYTES = 65536
-AREAS = {'finance', 'health', 'life'}
+AREAS = {'finance', 'health', 'life', 'career'}
 ROUTES = {
     '#home', '#ledger', '#investments', '#assets', '#cards', '#points', '#checks',
-    '#rewards', '#plan', '#health', '#health/overview', '#health/meals',
+    '#rewards', '#plan', '#career', '#health', '#health/overview', '#health/meals',
     '#health/apple', '#health/records', '#health/meds', '#health/archive',
 }
 LIMITS = dict(title=26, body=110, source=28, action=14)

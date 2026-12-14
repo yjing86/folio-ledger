@@ -75,7 +75,9 @@
     layout=id
     const grid=root.querySelector('.fl-grid')
     const cards={finance:find('finance'),health:find('journal'),assets:find('gear')}
-    for(const name of edition?.order||Object.keys(cards))grid.append(cards[name])
+    const order=edition?.order||Object.keys(cards)
+    if(edition?.items[0]?.area==='career')grid.append(find('career'),...order.map(name=>cards[name]))
+    else grid.append(cards[order[0]],find('career'),...order.slice(1).map(name=>cards[name]))
     extra.innerHTML=blocks(edition)
     extra.hidden=!extra.childElementCount
     find('more').hidden=extra.hidden

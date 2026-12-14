@@ -127,6 +127,23 @@ class BriefingTests(unittest.TestCase):
         self.assertNotIn('blocks', briefing.load_today())
         self.assertNotIn('order', briefing.load_today())
 
+    def test_career_items_and_blocks_keep_original_snapshot_order(self):
+        item = dict(area='career', title='确认测评截止时间', body='今晚有一场待核对的测评，请以邀请中的日期为准。',
+                    source='演示求职记录', href='#career', action='查看求职进度')
+        block = dict(type='timeline', area='career', title='预留面试准备时间', body='明天的两场面试相隔一小时。',
+                     source='演示面试安排', href='#career', action='核对安排',
+                     rows=[dict(label='10:00', value='第一场面试'), dict(label='11:00', value='第二场面试')])
+        edition = dict(self.payload, items=[item], blocks=[block], order=self.order)
+        saved = briefing.save(edition)
+        self.assertEqual(briefing.load_today()['items'], [item])
+        self.assertEqual(briefing.history()[0]['blocks'], [block])
+        self.assertEqual(saved['order'], self.order)
+        for change in (dict(order=self.order + ['career']), dict(order=['career', 'assets', 'health']),
+                       dict(items=[dict(item, href='#career?token=private')]), dict(blocks=[dict(block, href='#career/details')])):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                briefing.save(dict(edition, **change))
+        self.assertEqual(briefing.load_today(), saved)
+
     def test_invalid_block_shapes_never_replace_a_valid_edition(self):
         valid = briefing.save(self.payload)
         wrong = [
