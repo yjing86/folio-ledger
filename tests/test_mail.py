@@ -80,6 +80,13 @@ class MailTests(unittest.TestCase):
         self.assertRaises(ValueError,self.publish,day='2030-12-31')
         self.assertEqual(before,mail.load(self.home))
 
+    def test_invalid_paths_and_stale_updates(self):
+        self.publish()
+        earlier=(self.now-timedelta(seconds=1)).isoformat()
+        self.assertRaises(ValueError,self.publish,startedAt=earlier)
+        for root in ('Users','home','private','Volumes'):
+            self.assertRaises(ValueError,self.publish,items=[dict(self.item,summary='/'+root+'/example/data')])
+
     def test_unsafe_path_is_rejected(self):
         self.home.symlink_to(self.home.parent)
         self.assertRaises(ValueError,self.publish)

@@ -22,7 +22,7 @@ PENDING = dict.fromkeys(PROVIDERS, 'pending')
 CATEGORIES = ('求职', '财务', '学校', '生活', '健康', '设备', '积分', '其他')
 TARGETS = ('', '#career', '#checks', '#ledger', '#rewards', '#assets', '#health', '#points', '#cards')
 UNSAFE = re.compile(
-    r'[\x00-\x1f\x7f<>@]|https?://|(?:/Users/|/home/)|(?:\d[ -]?){9}|[A-Za-z0-9_-]{32,}'
+    r'[\x00-\x1f\x7f<>@]|https?://|/(?:Users|home|private|Volumes)/|(?:\d[ -]?){9}|[A-Za-z0-9_-]{32,}'
     r'|验证码|通行证|口令|密码|token\b|passcode|password|[0-9]{5,}', re.I)
 ID = re.compile('[0-9a-f]{32}')
 LIMIT = 8 * 1024 * 1024
@@ -151,6 +151,8 @@ def publish(db, payload, now):
     require(started[:10] == day and datetime.fromisoformat(started) <= now)
     if not initial:
         require(datetime.fromisoformat(started).hour >= 8)
+        if db['runs'] and not db['runs'][0]['initial']:
+            require(started >= db['runs'][0].get('startedAt',''))
     require(isinstance(payload['items'],list) and len(payload['items'])<=500)
     items = [normalize(row,day) for row in payload['items']]
     require(len({i['id'] for i in items}) == len(items))
@@ -164,12 +166,12 @@ def publish(db, payload, now):
     for item in items:
         old = db['items'].get(item['id'])
         if old:
-            item['done'] = old['done']
+            item['done'] = old['done'] and item['state']=='待处理'
             if old['state']==item['state'] and old['deadline']==item['deadline'] and old['eventAt']==item['eventAt']:
                 item['day'] = old['day']
         db['items'][item['id']] = item
     status = 'ready' if 'error' not in sources.values() else 'partial' if 'ok' in sources.values() else 'failed'
-    run = dict(day=day, checkedAt=now.isoformat(), sources=sources, status=status,
+    run = dict(day=day, startedAt=started, checkedAt=now.isoformat(), sources=sources, status=status,
                archived=archived, count=len(items), initial=initial)
     if not initial:
         for source, state in sources.items():
