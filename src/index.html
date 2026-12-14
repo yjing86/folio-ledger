@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" href="data:,">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cpath d='M31.4 15.2c-1.9 7.9-11.4 16.4-19.5 16.4-5.1 0-8-3.2-7.2-8.3C5.9 15 14.6 6.4 22.1 4.8' fill='none' stroke='%232858d9' stroke-width='6.6' stroke-linecap='round'/%3E%3Ccircle fill='%23059fa7' cx='30.4' cy='6' r='4.6'/%3E%3C/svg%3E">
 <title>今日 · Orbit 个人工作台</title>
 <meta name="color-scheme" content="light dark">
 <script>
@@ -34,16 +34,36 @@
 /* @include features/career/page.css */
 /* @include features/portal/queue.css */
 /* @include features/mail/page.css */
+/* @include styles/identity.css */
 </style>
 <main>
 <header id="appnav">
-<a href="#today" class="brand" aria-label="Orbit 个人工作台"><svg viewBox="0 0 36 36" aria-hidden="true"><defs><linearGradient id="orbit-blue" x2=".72" y2="1"><stop stop-color="#5a9bff"/><stop offset="1" stop-color="#2546ca"/></linearGradient></defs><rect width="36" height="36" rx="11" fill="url(#orbit-blue)"/><circle cx="18" cy="18" r="7" fill="#f6fbff"/><ellipse cx="18" cy="18" rx="14" ry="7.2" transform="rotate(-37 18 18)" fill="none" stroke="#d5ecff" stroke-width="1.65"/><circle cx="27.8" cy="9" r="2.4" fill="white"/></svg>Orbit<small id="demoFlag" hidden>演示</small></a>
-<div class="pages" role="navigation" aria-label="主导航"><a href="#today" data-title="今日"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13C10 12 11 9 12 3c1 6 3 9 9 10-6 1-8 4-9 9-1-5-3-8-8-9ZM4 2v6m-3-3h6"/></svg><span>今日</span></a><a href="#home" data-title="财务"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h16v14H3zM4 6l12-3v3M21 11h-6v4h6z"/></svg><span>财务</span></a><a href="#mail" data-title="邮件"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="15" rx="3"/><path d="m3 6 8 6a1.7 1.7 0 0 0 2 0l8-6"/></svg><span>邮件</span></a><a href="#career" data-title="求职"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="15" rx="3"/><path d="M8 6V4a1.5 1.5 0 0 1 1.5-1.5h5A1.5 1.5 0 0 1 16 4v2M2 11q10 5 20 0M12 12v3"/></svg><span>求职</span></a><a href="#health" data-title="健康"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12C-2 3 8 0 12 7c5-7 15-3 8 6l-8 8-4-4M2 13h5l2-4 3 7 2-5 1 2h6"/></svg><span>健康</span></a><a href="#assets" data-title="设备"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="16" height="12" rx="2"/><rect x="14" y="9" width="8" height="12" rx="1.7" fill="var(--bg)"/><path d="M10 16v4M6 20h6m6-2h.1"/></svg><span>设备</span></a><a href="#checks" data-title="提醒"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17h16l-2-3V9a6 6 0 0 0-12 0v5zM10 20q2 3 4 0"/></svg><span>提醒</span><span id="badge"></span></a></div>
-<div class="app-actions"><button type="button" id="folio-find" aria-label="搜索功能" title="查找功能 ⌘ K"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.8"/><path d="m15.4 15.4 5.3 5.3"/></svg></button><details id="clock"><summary aria-label="查看各地时间"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span id="clockText"></span></summary>
+<a href="#today" class="brand" aria-label="Orbit 个人工作台"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M31.4 15.2c-1.9 7.9-11.4 16.4-19.5 16.4-5.1 0-8-3.2-7.2-8.3C5.9 15 14.6 6.4 22.1 4.8" fill="none" stroke="currentColor" stroke-width="6.6" stroke-linecap="round"/><circle cx="30.4" cy="6" r="4.6"/></svg>Orbit<small id="demoFlag" hidden>演示</small></a>
+<div class="pages" role="navigation" aria-label="主导航">
+  <a href="#today" data-title="今日"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13C10 12 11 9 12 3c1 6 3 9 9 10-6 1-8 4-9 9-1-5-3-8-8-9ZM4 2v6m-3-3h6"/></svg><span>今日</span></a>
+  <a href="#home" data-title="财务"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8.5v-1A2.5 2.5 0 0 1 5 5l10.4-2v4M3 8v10a2.5 2.5 0 0 0 2.5 2.5h12A2.5 2.5 0 0 0 20 18v-2M4 7h13.5A2.5 2.5 0 0 1 20 9.5V11"/><path d="M21 11h-5a2.5 2.5 0 1 0 0 5h5Z"/></svg><span>财务</span></a>
+  <a href="#mail" data-title="邮件"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="15" rx="3"/><path d="m3 6 8 6a1.7 1.7 0 0 0 2 0l8-6"/></svg><span>邮件</span></a>
+  <a href="#career" data-title="求职"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="15" rx="3"/><path d="M8 6V4a1.5 1.5 0 0 1 1.5-1.5h5A1.5 1.5 0 0 1 16 4v2M2 11q10 5 20 0M12 12v3"/></svg><span>求职</span></a>
+  <a href="#health" data-title="健康"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.2 11C.4 4.6 8 1.4 12 6.7c4.4-5.7 12.8-1.5 8.5 5.6L12 21l-4-4M2 13.5h5l2-4 3 6.5 2-5 1 2.5h4.3"/></svg><span>健康</span></a>
+  <a href="#assets" data-title="设备"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 16H4.5A2.5 2.5 0 0 1 2 13.5v-7A2.5 2.5 0 0 1 4.5 4h11A2.5 2.5 0 0 1 18 6.5"/><rect x="14" y="9" width="8" height="12" rx="1.7"/><path d="M9 16v4M5.5 20H11m7-2h.1"/></svg><span>设备</span></a>
+  <a href="#checks" data-title="提醒"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.8 17h14.4c.7 0 1.1-.8.8-1.4-1.2-1.8-2-3.1-2-6.4a6 6 0 0 0-12 0c0 3.3-.8 4.6-2 6.4-.3.6.1 1.4.8 1.4ZM10 20q2 2.6 4 0"/></svg><span>提醒</span><span id="badge"></span></a></div>
+<div class="app-actions">
+<button type="button" id="folio-find" aria-label="搜索功能" aria-keyshortcuts="Meta+K Control+K" aria-haspopup="dialog" aria-controls="folio-commands" title="查找功能 ⌘ K"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.8"/><path d="m15.4 15.4 5.3 5.3"/></svg><kbd aria-hidden="true">⌘ K</kbd></button>
+<details id="clock"><summary aria-label="查看各地时间"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span id="clockText"></span></summary>
 <div class="clock-pop"><b>各地时间</b><div id="worldTimes"></div><p>交易保留发生地日期，费用和还款按账户所在地检查。时区自动适配夏令时。</p></div></details>
-<div id="mode" role="group" aria-label="外观"><button data-mode="auto" title="跟随系统">自动</button><button data-mode="light" title="浅色">浅色</button><button data-mode="dark" title="深色">深色</button></div></div>
+<div id="mode" role="group" aria-label="外观">
+  <button type="button" data-mode="auto" title="跟随系统" aria-label="跟随系统"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13.5" rx="2.5"/><path d="M8 21h8m-4-3v3"/></svg><span>自动</span></button>
+  <button type="button" data-mode="light" title="浅色" aria-label="浅色"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg><span>浅色</span></button>
+  <button type="button" data-mode="dark" title="深色" aria-label="深色"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.5A9 9 0 0 1 9.5 3.6a8.7 8.7 0 1 0 11 10.9Z"/></svg><span>深色</span></button>
+</div></div>
 </header>
-<div class="pages subpages" role="navigation" aria-label="财务导航" id="money-nav" hidden><a href="#home" data-title="财务总览"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11V4h7v7zm11-3V4h7v4zM3 20v-5h7v5zm11 0v-8h7v8z"/></svg><span>财务总览</span></a><a href="#ledger" data-title="明细"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-3.5-2-3.5 2-3.5-2L5 21zM9 8h6M9 12h4"/></svg><span>明细</span></a><a href="#investments" data-title="统计"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10m6 10V4m6 16v-6m5 6H2"/></svg><span>统计</span></a><a href="#cards" data-title="卡包"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 10h18M7 15h3"/></svg><span>卡包</span></a><a href="#plan" data-title="开卡计划"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v17l-7-4-7 4zM12 7v6m-3-3h6"/></svg><span>开卡计划</span></a><a href="#points" data-title="积分"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12 12 3l9 9-9 9zM8 12h8m-4-4v8"/></svg><span>积分</span></a><a href="#rewards" data-title="奖励"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16v11H4zM3 7h18v4H3zM12 21V7C7-3 1 7 9 7h6c8 0 2-10-3 0"/></svg><span>奖励</span></a></div>
+<div class="pages subpages" role="navigation" aria-label="财务导航" id="money-nav" hidden><a href="#home" data-title="财务总览" aria-label="财务总览"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11V4h7v7zm11-3V4h7v4zM3 20v-5h7v5zm11 0v-8h7v8z"/></svg><span><span class="ob-wide">财务</span>总览</span></a>
+  <a href="#ledger" data-title="明细"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-3.5-2-3.5 2-3.5-2L5 21zM9 8h6M9 12h4"/></svg><span>明细</span></a>
+  <a href="#investments" data-title="统计"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10m6 10V4m6 16v-6m5 6H2"/></svg><span>统计</span></a>
+  <a href="#cards" data-title="卡包"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4.5" width="20" height="15" rx="2.5"/><path d="M2 10h20M6 15h4"/></svg><span>卡包</span></a>
+  <a href="#plan" data-title="开卡计划" aria-label="开卡计划"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v17l-7-4-7 4zM12 7v6m-3-3h6"/></svg><span><span class="ob-wide">开卡</span>计划</span></a>
+  <a href="#points" data-title="积分"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12 12 3l9 9-9 9zM8 12h8m-4-4v8"/></svg><span>积分</span></a>
+  <a href="#rewards" data-title="奖励"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16v11H4zM3 7h18v4H3zM12 21V7C7-3 1 7 9 7h6c8 0 2-10-3 0"/></svg><span>奖励</span></a></div>
 <template id="fl-scene">
 <!-- @include features/portal/landscape.html -->
 </template>

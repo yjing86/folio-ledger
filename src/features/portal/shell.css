@@ -1,87 +1,198 @@
+/* Orbit · the full-bleed rail keeps the same left edge as the active view.
+   The shadow is clipped to the rail so that it never increases page width. */
+html{scroll-padding-top:calc(var(--fl-bar,64px) + 14px)}
+main>div[id]:target{scroll-margin-top:calc(var(--fl-fold,0px) + 16px)}
+#appnav,.brand,.pages,.app-actions,#clock summary,.pages a,#mode button,#folio-find{
+  display:flex;align-items:center
+}
+#appnav{
+  --rail:var(--panel);
+  position:sticky;top:calc(0px - var(--fl-fold,0px));z-index:12;isolation:isolate;
+  justify-content:space-between;gap:14px;margin-bottom:27px;padding-block:9px;
+  background:var(--rail)
+}
+#appnav::before,#appnav::after{
+  content:"";position:absolute;pointer-events:none;z-index:-1;inset:0;
+  background:var(--rail);box-shadow:0 0 0 100vmax var(--rail);clip-path:inset(0 -100vmax)
+}
+#appnav::after{--rail:color-mix(in srgb,var(--ink) 12%,var(--panel));top:auto;height:1px}
+#appnav:has(#clock[open],.brand:focus-visible,.app-actions :focus-visible){top:0}
+#appnav .brand{
+  color:var(--ink);text-decoration:none;font-size:25px;font-weight:730;letter-spacing:-.05em;
+  gap:7px;flex:none;line-height:1.18;min-height:40px
+}
+#appnav .brand svg{color:var(--ob-mark);fill:var(--ob-point);width:33px;height:33px}
+#demoFlag{font-size:11px;font-weight:540;letter-spacing:0;padding:3px 5px;border-radius:5px;background:var(--soft);color:var(--muted)}
+.pages svg,#clock svg,#folio-find svg,#mode svg{
+  width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;
+  stroke-linecap:round;stroke-linejoin:round;flex:none
+}
+#appnav .pages{
+  position:relative;margin:0;padding:0;gap:3px;flex-wrap:nowrap;isolation:isolate
+}
+#appnav .pages a{
+  position:relative;min-height:44px;padding:0 clamp(9px,.97vw,15px);gap:7px;
+  border-radius:9px;justify-content:center;white-space:nowrap;font-size:15px;
+  font-weight:550;color:var(--muted);transition:color .18s,background-color .18s
+}
+#appnav .pages a[aria-current=page]{font-weight:640;color:var(--accent)}
+/* Position the current mark on its own link. Reflow never requires JS measurements. */
+#appnav .pages a[aria-current=page]::after{
+  content:"";position:absolute;inset:auto 9px -9px;
+  height:3px;border-radius:4px 4px 0 0;background:currentColor
+}
+#appnav #badge:not(:empty){
+  display:inline-grid;place-items:center;color:var(--accent);background:var(--selection);
+  min-width:19px;font-size:11px;font-weight:650;font-variant-numeric:tabular-nums;
+  height:19px;padding:0 5px;border-radius:6px;margin:0;line-height:1
+}
+#appnav .app-actions{gap:10px;flex:none}
+#folio-find,#clock summary{
+  min-height:36px;min-width:36px;justify-content:center;color:var(--muted);gap:7px;
+  border-radius:9px;list-style:none;font-size:13px;font-weight:520;white-space:nowrap;
+  font-variant-numeric:tabular-nums;transition:background-color .16s,color .16s
+}
+#folio-find{padding-inline:7px}
+#folio-find kbd{
+  display:inline-flex;gap:2px;align-items:center;justify-content:center;border:1px solid var(--line);
+  padding:1px 5px;border-radius:5px;background:var(--bg);font:inherit;font-size:11px;line-height:1.5
+}
+#clock{margin:0;position:relative;box-shadow:none;border:0;background:none;padding:0;z-index:3}
+#clock summary{padding-inline:7px}
+#clock summary::-webkit-details-marker{display:none}
+#clock summary svg{width:16px;height:16px}
+#clock[open] summary{color:var(--accent);background:var(--selection)}
+.clock-pop{
+  position:absolute;right:0;top:calc(100% + 7px);border-radius:var(--radius);width:285px;
+  border:1px solid var(--line);background:var(--panel);box-shadow:var(--raised);
+  padding:16px 19px;font-size:14px
+}
+#worldTimes{margin-top:8px}
+#worldTimes>div{display:flex;justify-content:space-between;padding:7px 0}
+#worldTimes time{font-variant-numeric:tabular-nums;color:var(--accent);font-weight:550}
+.clock-pop p{margin:7px 0 0;padding-top:10px;border-top:1px solid var(--line);font-size:12px}
+#mode{padding:3px;margin:0;border-radius:10px;background:var(--soft)}
+#mode button{
+  color:var(--muted);width:34px;min-height:31px;padding:0;border-radius:7px;
+  justify-content:center;line-height:1;transition:color .16s
+}
+#mode button>span{display:none}
+#mode svg{width:17px;height:17px}
+#mode button[aria-pressed=true]{color:var(--ink)}
+#appnav :is(a,summary,button):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#jump{top:var(--fl-bar,64px)}
 
-:root{--radius:22px;--gap:18px;--shadow:0 1px 3px #0816380b,0 7px 22px #0816380a}
-:root[data-mode=light]{--bg:#f5f7fb;--ink:#152039;--accent:#285aca;--action:#285bd6;--muted:#5e6980;--shadow:0 1px 2px #1b365806,0 6px 24px #1b365804}
-:root[data-mode=dark]{--bg:#0e121b;--panel:#191f2c;--line:#c0d5ff1d;--ink:#edf3ff}
-main{width:min(1240px,92%);padding-top:20px}
-#appnav{margin-bottom:26px;padding-bottom:17px;min-height:60px;gap:18px}
-#appnav .brand{color:var(--ink);text-decoration:none;font-size:24px;font-weight:720;letter-spacing:-.045em;gap:9px}
-#appnav .brand svg{width:34px;height:34px;filter:drop-shadow(0 3px 4px #214acf18)}
-#appnav .pages{display:flex;flex-wrap:nowrap;gap:3px;width:auto}
-#appnav .pages a{padding:10px clamp(8px,1.08vw,17px);font-size:15px;gap:7px;border-radius:14px;justify-content:center}
-#appnav .pages svg{display:block;width:18px;height:18px}
-#appnav .app-actions{gap:11px}
-#appnav #badge:not(:empty){display:inline-grid;place-items:center;border-radius:12px;background:var(--accent);color:var(--panel);font-weight:650}
-#mode{border:1px solid var(--line);background:var(--soft)}
-#folio-find{width:34px;height:34px;display:grid;place-items:center;border-radius:11px;color:var(--muted)}
-#folio-find:hover{background:var(--selection);color:var(--accent)}
-#folio-find svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
-.pages.subpages{position:relative;display:flex;gap:4px;flex-wrap:nowrap;margin:-11px 0 24px;padding:0;overflow-x:auto;scrollbar-width:none}
+.pages.subpages{
+  position:relative;gap:3px;flex-wrap:nowrap;max-width:100%;width:max-content;overflow:auto;
+  margin:-9px 0 21px;padding:4px;border-radius:12px;background:var(--soft);scrollbar-width:thin
+}
 #money-nav[hidden]{display:none}
-.pages.subpages a{font-size:14px;gap:6px;padding:9px 14px;border-radius:11px;flex-shrink:0;min-height:39px}
-.pages.subpages a:is(:hover,[aria-current=page]){background:var(--panel);color:var(--accent);box-shadow:inset 0 0 0 1px var(--line)}
-.pages.subpages a:focus-visible{outline-offset:-3px}
+.pages.subpages a{
+  justify-content:center;flex:none;gap:6px;padding:7px clamp(10px,1.12vw,16px);
+  border-radius:9px;min-height:36px;font-size:14px;font-weight:540;color:var(--muted);
+  transition:color .18s,background-color .18s,box-shadow .18s
+}
+.pages.subpages svg{width:17px;height:17px}
+.pages.subpages a[aria-current=page]{
+  color:var(--ink);background:var(--ob-selected);font-weight:620;
+  box-shadow:0 1px 3px #07132512,0 0 0 1px #101d3406
+}
+.pages.subpages a:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+@media(hover:hover){
+  #appnav .pages a:not([aria-current=page]):hover,#folio-find:hover,#clock:not([open]) summary:hover{background:var(--soft);color:var(--ink)}
+  #mode button:hover,.pages.subpages a:not([aria-current=page]):hover{color:var(--accent)}
+}
+@media(prefers-reduced-motion:no-preference){
+  #appnav .brand svg{transition:transform .22s var(--ease)}
+  #appnav.fl-pinned .brand svg{transform:scale(.94)}
+  #appnav .brand:is(:hover,:focus-visible) svg{transform:rotate(-10deg)}
+  #appnav .pages a[aria-current=page]::after{animation:ob-select .21s var(--ease)}
+  @keyframes ob-select{from{opacity:.35;transform:scaleX(.55)}}
+}
+@media(max-width:1220px){
+  #appnav .app-actions{gap:6px}
+  #appnav .pages a{padding-inline:9px;gap:5px}
+  #folio-find kbd{display:none}
+}
+@media(max-width:1130px){
+  #clockText{display:none}
+  #appnav .pages a{padding-inline:8px;font-size:14px}
+  #appnav .brand{font-size:23px}
+}
+@media(max-width:990px){
+  #appnav{flex-wrap:wrap;gap:3px 12px;margin-bottom:22px}
+  #appnav .pages{width:100%;order:3;justify-content:space-between;gap:2px}
+  #appnav .pages a{flex:1;min-height:39px;padding:0 4px;gap:5px}
+  #folio-find kbd{display:inline-flex}
+  #clockText{display:inline}
+  .pages.subpages{margin-top:-5px}
+}
+@media(max-width:835px){
+  .pages.subpages{width:100%;gap:2px;justify-content:space-between}
+  .pages.subpages a{flex:1 0 auto;padding-inline:6px;font-size:13px;gap:4px}
+}
+@media(max-width:695px){
+  #appnav{margin-bottom:18px}
+  #appnav .brand{font-size:22px;gap:6px}
+  #appnav .brand svg{width:29px;height:29px}
+  #appnav .pages a{padding:0 2px;gap:4px;font-size:13px}
+  #appnav .pages svg{width:16px;height:16px}
+  .pages.subpages{margin:-5px 0 17px}
+  .pages.subpages svg{display:none}
+}
+@media(max-width:590px){
+  #appnav{gap:8px;padding:7px 0 9px}
+  #appnav .pages{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0}
+  #appnav .pages a{min-height:44px;flex-direction:column;font-size:12px;line-height:1.3;gap:4px}
+  #appnav .pages a[aria-current=page]::after{inset-inline:16%;height:2.5px}
+  #appnav .pages svg{width:19px;height:19px}
+  #appnav #badge:not(:empty){
+    position:absolute;top:-3px;left:calc(50% + 3px);min-width:15px;max-width:calc(50% - 2px);
+    height:15px;border-radius:6px;padding:0 3px;font-size:10px;
+    background:var(--accent);color:var(--panel);box-shadow:0 0 0 2px var(--panel)
+  }
+  #appnav .app-actions{gap:4px}
+  #clock{position:static}
+  .clock-pop{max-width:100%;top:47px;right:0}
+  #folio-find kbd{display:none}
+  #mode button{width:35px;min-height:33px}
+  #mode svg{width:18px;height:18px}
+  .pages.subpages a{padding-inline:3px}
+}
+@media(max-width:480px){
+  #clockText{display:none}
+  #appnav .brand{font-size:21px;gap:5px}
+  #folio-find,#clock summary{min-height:38px;min-width:36px;padding:0 3px}
+  #folio-find svg,#clock summary svg{width:19px;height:19px}
+  .pages.subpages{padding:3px}
+  .pages.subpages a{min-height:37px;gap:0}
+}
+@media(max-width:400px){
+  #money-nav .ob-wide{display:none}
+}
+@media(max-width:355px){
+  #appnav .brand{font-size:19px;gap:4px}
+  #appnav .brand svg{width:25px;height:25px}
+  #demoFlag{padding:3px;font-size:10px}
+  #appnav .app-actions{gap:2px}
+  #folio-find,#clock summary{min-width:32px}
+  #mode button{width:31px;min-height:32px}
+  #appnav #badge:not(:empty){font-size:9px;min-width:14px;padding-inline:2px}
+  .pages.subpages a{font-size:12px}
+}
+@media(max-height:500px){
+  .clock-pop{max-height:calc(100dvh - 65px);overflow:auto;overscroll-behavior:contain}
+}
+@media print{#appnav,#jump{position:static}}
+
 #folio-commands{margin:clamp(60px,15vh,190px) auto auto;padding:0;width:min(540px,94vw);background:var(--panel);color:var(--ink);box-shadow:0 28px 80px #0b183646}
 #folio-commands>div{display:flex;padding:15px 20px;align-items:center;border-bottom:1px solid var(--line)}
 #folio-commands input{font:inherit;font-size:17px;color:var(--ink);background:none;outline:none;border:none;flex:1;min-width:0}
-#folio-commands>div button{padding:1px 6px;border:1px solid var(--line);border-radius:6px;font-size:12px;color:var(--muted)}
+#folio-commands>div:focus-within{border-color:var(--accent)}
+#folio-commands>div button{min-width:38px;min-height:28px;padding:1px 6px;border:1px solid var(--line);border-radius:6px;font-size:12px;color:var(--muted)}
 #folio-commands section{max-height:min(55dvh,410px);padding:10px;overflow:auto;overscroll-behavior:contain}
 #folio-commands section button{display:flex;align-items:center;justify-content:space-between;gap:13px;text-align:left;padding:11px 14px;border-radius:12px;width:100%;font-size:15px;font-weight:560}
+#folio-commands section:empty{text-align:center;color:var(--muted);font-size:14px;padding:24px}
+#folio-commands section button>span{flex:none}
 #folio-commands section small{color:var(--muted);font-size:12px;font-weight:400;text-align:right}
 #folio-commands section button:is(:hover,:focus-visible),#folio-commands:has(input:focus) section:not(:hover) button:first-child{background:var(--selection);color:var(--accent)}
-@media(max-width:1200px){
-  #appnav #clockText{display:none}
-  #appnav .pages a{padding:9px 10px;gap:5px}
-}
-@media(max-width:1020px){
-  #appnav{flex-wrap:wrap;gap:14px}
-  #appnav .pages{width:100%;order:3;justify-content:space-between;margin:0}
-  #appnav .pages a{flex:1}
-  #appnav #clockText{display:inline}
-}
-@media(max-width:680px){
-  main{width:calc(100% - 32px);padding-top:14px}
-  #appnav{padding-bottom:11px;margin-bottom:20px;gap:10px}
-  #appnav .brand{font-size:21px;gap:6px}
-  #appnav .brand svg{width:29px;height:29px}
-  #appnav .app-actions{gap:7px}
-  #appnav .pages{gap:1px}
-  #appnav .pages a{font-size:14px;gap:4px;padding:8px 4px;min-height:40px}
-  #appnav .pages svg{width:16px;height:16px}
-  #appnav #clockText{display:none}
-  .pages.subpages{margin:-6px -2px 17px;gap:2px}
-  .pages.subpages a{font-size:13px;padding:7px 10px}
-  .pages.subpages svg{display:none}
-}
-@media(max-width:540px){
-  #appnav .pages svg{display:none}
-  #appnav .pages a{font-size:14px;gap:3px}
-  #appnav #badge:not(:empty){font-size:10px;padding:0 4px}
-  #mode button{padding:5px 7px}
-  #folio-find{width:27px}
-  #appnav .brand{gap:5px}
-  #demoFlag{padding-inline:3px}
-}
-@media(max-width:365px){
-  main{width:calc(100% - 24px)}
-  #appnav{gap:7px}
-  #appnav .brand{font-size:18px}
-  #appnav .brand svg{width:25px;height:25px}
-  #appnav .app-actions{gap:4px}
-  #mode button{padding:4px 5px}
-  #appnav .pages a{font-size:13px;padding-inline:1px}
-  #demoFlag{font-size:9px}
-}
-
-/* Keep just the navigation row in view on narrow screens, without changing document height. */
-html{scroll-padding-top:calc(var(--fl-bar,64px) + 14px)}
-#appnav{position:sticky;top:calc(0px - var(--fl-fold,0px));padding-block:9px;margin-top:-9px;margin-bottom:30px;z-index:12;background:var(--bg)}
-#appnav::before{content:"";position:absolute;inset:0 -10px -1px;z-index:-1;background:var(--bg);pointer-events:none;border-bottom:1px solid var(--line)}
-#appnav.fl-pinned::before{box-shadow:0 10px 12px -14px #0d214c40}
-#appnav .brand svg{transition:transform .22s}
-#appnav.fl-pinned .brand svg{transform:scale(.91)}
-#appnav:has(#clock[open]){top:0}
-#jump{top:var(--fl-bar,64px)}
-@media(max-width:1020px){
-  #appnav{margin-bottom:20px;padding-bottom:7px}
-}
-@media print{#appnav,#jump{position:static}}

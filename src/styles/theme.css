@@ -1,36 +1,41 @@
-/* 深浅色共享排版和层级。 */
+/* Orbit color roles. Links read on paper; actions carry white text in both modes. */
 :root{
   color-scheme:dark;
-  --bg:#0e1219;--panel:#181e28;--ink:#f4f6fb;--muted:#a9b4c6;
-  --line:#cad8f11b;--soft:#c2d6fa0f;--accent:#90bdff;--action:#2665d6;
-  --green:#67d8b7;--red:#ff928b;--violet:#b5a2ff;--amber:#ffc072;
-  --fn-teal:#40c3aa;--fn-blue:#7ba6ff;
-  --selection:color-mix(in srgb,var(--accent) 11%,transparent);
-  --focus:color-mix(in srgb,var(--accent) 21%,transparent);
-  --shadow:0 1px 2px #03071216,0 4px 16px #0307120d;
-  --raised:0 4px 8px #03071214,0 12px 34px #03071222;
-  --radius:21px;--control-radius:11px;--gap:18px;--pad:clamp(18px,2.05vw,26px);
-  --hero:linear-gradient(117deg,#132e60,#1b4280 68%,#204e8a);
+  --bg:#111419;--panel:#1b1f26;--ob-selected:#354157;--ink:#f0f3f8;--muted:#acb6c5;
+  --line:#c2d3ec24;--soft:#c8d7ef11;--accent:#92b5ff;--action:#315cd8;
+  --green:#64dbbb;--red:#ff978f;--violet:#bca7ff;--amber:#fac174;
+  --fn-teal:#56cdb8;--fn-blue:#8dafff;
+  --selection:color-mix(in srgb,var(--accent) 13%,transparent);
+  --focus:color-mix(in srgb,var(--accent) 28%,transparent);
+  --shadow:0 1px 2px #03071212;
+  --raised:0 2px 6px #0307121f,0 12px 26px #03071236;
+  --radius:17px;--control-radius:10px;--gap:16px;--pad:clamp(18px,1.8vw,24px);
+  --hero:linear-gradient(120deg,#192948,#203962);
+  --ob-mark:#88abff;--ob-point:#54d7c6;
+  --ob-field:color-mix(in srgb,var(--ink) 22%,transparent);
+  --ob-title:clamp(26px,2.35vw,32px)
 }
 :root[data-mode=light]{
   color-scheme:light;
-  --bg:#f4f6fa;--panel:#fff;--ink:#162031;--muted:#5c687d;
-  --line:#2034561a;--soft:#213f730c;--accent:#165ac3;--action:#185ed2;
-  --green:#08795f;--red:#ba343d;--violet:#7454cc;--amber:#945508;
-  --fn-teal:#159f88;--fn-blue:#497bf0;
-  --shadow:0 1px 2px #1e365206,0 4px 14px #1e365204;
-  --raised:0 2px 4px #1e365208,0 10px 25px #1e365210;
-  --hero:linear-gradient(117deg,#142f63,#1a438a 68%,#20559e)
+  --bg:#f5f6f8;--panel:#fff;--ob-selected:#fff;--ink:#161f30;--muted:#566375;
+  --line:#19304d1d;--soft:#203c650c;--accent:#204fc6;--action:#2857d6;
+  --green:#007367;--red:#b3333f;--violet:#6945bd;--amber:#8b510b;
+  --fn-teal:#159989;--fn-blue:#3866de;
+  --selection:color-mix(in srgb,var(--accent) 9%,transparent);
+  --shadow:0 1px 2px #0e254306;
+  --raised:0 2px 6px #12244b07,0 10px 25px #11244c0d;
+  --hero:linear-gradient(120deg,#14284f,#1c4076);
+  --ob-mark:#2858d9;--ob-point:#029b9d
 }
 body{
   font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC",system-ui,sans-serif;
   -webkit-font-smoothing:antialiased;font-optical-sizing:auto;
   background:var(--bg);color:var(--ink);transition:background-color .2s,color .16s
 }
-main{width:min(1230px,92%);padding:22px 0 max(54px,env(safe-area-inset-bottom))}
+main{width:min(1240px,calc(100% - clamp(36px,8vw,92px)));padding:0 0 max(54px,env(safe-area-inset-bottom))}
 main :is(button,input,select,textarea){font-family:inherit}
 :is(#home,#investments,#ledger,#wallet,#plan,#checks,#points,#rewards) h1{
-  margin:0;letter-spacing:-.032em;font-size:clamp(27px,2.4vw,34px);font-weight:680;line-height:1.25
+  margin:0;letter-spacing:-.022em;font-size:var(--ob-title);font-weight:670;line-height:1.28
 }
 :is(#home,#investments,#ledger,#wallet,#plan,#checks,#points,#rewards) > :is(.top,.planner-title,.fn-title,.ld-title){
   margin:0 0 20px;gap:12px
@@ -68,9 +73,9 @@ main :is(button,input,select,textarea){font-family:inherit}
 }
 #ptFilters [aria-pressed=true],#ptMissing[aria-pressed=true],#planTabs [aria-pressed=true],
 #wallet nav [aria-pressed=true],#ledger .ld-tab[aria-pressed=true],#jump button[aria-pressed=true]{
-  font-weight:600;color:var(--bg);background:var(--ink)
+  font-weight:600;color:var(--accent);background:var(--selection)
 }
-#ledger .ld-tab[aria-pressed=true]:hover{color:var(--bg)}
+#ledger .ld-tab[aria-pressed=true]:hover{color:var(--accent)}
 :is(#planTabs,#ptFilters,#wallet nav) button:where([aria-pressed=false]):hover{color:var(--ink);background:var(--soft)}
 
 /* 总览、报表与流水共用可读的数字尺寸和颜色。 */
@@ -132,9 +137,24 @@ tr.selected td{background:color-mix(in srgb,var(--accent) 7%,var(--panel))}
 .product-top{align-items:center}
 #plan .product-text strong{line-height:1.36;font-weight:620}
 #plan .product-bottom button{border-radius:9px}
-#plan .product-open:hover .product-art{transform:translateY(-2px) rotateY(-4deg) rotateX(3deg)}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  #plan .product-open:hover .product-art{transform:translateY(-2px) rotateY(-4deg) rotateX(3deg)}
+}
 #plan .plan-filters select{min-height:35px;background-color:var(--panel);border-color:var(--line)}
+/* Anchor the shade to the width of the points label, even when the airline name wraps. */
+.ptSky::after{display:none}
+#ptFirst{
+  position:relative;isolation:isolate;align-self:stretch;display:flex;flex-direction:column;
+  align-items:flex-start;justify-content:center;min-width:0;max-width:100%;overflow-wrap:anywhere
+}
+#ptFirst::before{
+  content:"";position:absolute;inset:0 -90px 0 0;pointer-events:none;z-index:-1;
+  background:linear-gradient(90deg,#0d1f4cf5,#0d1f4cb8 calc(100% - 110px),transparent)
+}
 #ptFirst .ptKicker{letter-spacing:.01em}
+#ptFirst .ptKicker i{flex:none}
+#ptFirst h2,#ptFirst h2 span{max-width:100%;text-wrap:balance}
+#ptFirst h2 span{margin:0}
 .ptArc{animation:none}
 .ptPlane{animation-duration:.6s}
 .ptBoard{border-radius:0 var(--radius) var(--radius) 0}
@@ -158,7 +178,7 @@ tr.selected td{background:color-mix(in srgb,var(--accent) 7%,var(--panel))}
 #undoBox,#compareBar{border-radius:16px;box-shadow:var(--raised)}
 #undoBox{z-index:8}
 dialog,dialog#pointsDialog,dialog#planDialog,dialog.fn-backup{border-radius:var(--radius);border:1px solid var(--line);background:var(--panel)}
-dialog::backdrop{background:#04112566;backdrop-filter:blur(4px)}
+dialog::backdrop{background:#07101f70;backdrop-filter:none}
 dialog .close,#ld-close,#pointsDialog #ptClose{background:var(--panel);color:var(--muted);border:1px solid var(--line);box-shadow:var(--shadow)}
 dialog .close:hover,#ld-close:hover,#pointsDialog #ptClose:hover{color:var(--ink);border-color:var(--focus)}
 dialog #details .stage{background:linear-gradient(125deg,var(--soft),color-mix(in srgb,var(--glow) 11%,transparent))}
@@ -180,13 +200,13 @@ dialog #details a,.ptLinks a,.plan-links a{font-size:13px;text-underline-offset:
  .fn-quick button:hover>span,.ptCard:hover .ptRow i,#ledger .ld-row:hover .ld-next{translate:none}
 }
 @media(max-width:1040px){
- :root{--pad:19px;--gap:15px;--radius:19px}
+ :root{--pad:19px;--gap:14px;--radius:16px}
  .stats .box{padding:16px}
  #investments .stats b{font-size:clamp(16px,1.96vw,23px)}
 }
 @media(max-width:760px){
- :root{--gap:13px;--pad:17px;--radius:18px}
- main{padding-top:14px;width:min(100% - 30px,1230px)}
+ :root{--gap:12px;--pad:16px;--radius:15px}
+ main{width:calc(100% - 32px)}
  :is(#home,#investments,#ledger,#wallet,#plan,#checks,#points,#rewards) > :is(.top,.planner-title,.fn-title,.ld-title){margin-bottom:15px}
  :is(.box,.checkHead,.fn-box) h2{font-size:17px}
  #checks .checkHead h2{font-size:17px}
@@ -223,7 +243,8 @@ dialog #details a,.ptLinks a,.plan-links a{font-size:13px;text-underline-offset:
  #points .ptTools{gap:3px}
 }
 @media(max-width:355px){
- :root{--pad:14px}
+ :root{--pad:14px;--ob-title:24px}
+ main{width:calc(100% - 24px)}
  .fn-hero .fn-duo button+button{padding-left:10px}
  .fn-hero .fn-duo b{font-size:14px}
  .fn-hero .fn-value{font-size:28px}

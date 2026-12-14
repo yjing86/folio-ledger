@@ -46,6 +46,12 @@ const portal=(()=>{
       </div>
     </div>
     <div class="fl-row fl-label"><h2>我的近况</h2><div class="fl-utils"><button id="fl-sources" aria-haspopup="dialog" aria-controls="fl-inspect"><i></i><span>数据状态</span></button><button id="fl-edit">${svg('M4 6h4m5 0h7M4 18h7m5 0h4M8 4h5v4H8zM11 16h5v4h-5z')}我想关注</button><button id="fl-refresh" aria-label="刷新" title="重新读取本机数据">${svg('M20 11a8 8 0 1 0-1 5M20 4v7h-7')}刷新</button></div></div>
+    <div class="fl-grid">
+      <button class="fl-panel fl-tile" id="fl-finance"></button>
+      <button class="fl-panel fl-tile" id="fl-career"></button>
+      <button class="fl-panel fl-tile" id="fl-journal"></button>
+      <button class="fl-panel fl-tile" id="fl-gear"></button>
+    </div>
     <div id="fl-streams" hidden>
       <section class="fl-panel fl-stream" aria-labelledby="fl-inbox-heading">
         <div class="fl-row"><h2 id="fl-inbox-heading">其他重要通知</h2><button id="fl-allmail">全部摘要 ${next}</button></div>
@@ -58,12 +64,6 @@ const portal=(()=>{
         <div id="fl-agenda"></div>
         <button id="fl-agenda-more" hidden></button>
       </section>
-    </div>
-    <div class="fl-grid">
-      <button class="fl-panel fl-tile" id="fl-finance"></button>
-      <button class="fl-panel fl-tile" id="fl-career"></button>
-      <button class="fl-panel fl-tile" id="fl-journal"></button>
-      <button class="fl-panel fl-tile" id="fl-gear"></button>
     </div>
     <div id="fl-modules" tabindex="-1" aria-label="今日深读" hidden></div>
     <dialog id="fl-focus" aria-labelledby="fl-topics">

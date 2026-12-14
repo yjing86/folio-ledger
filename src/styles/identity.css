@@ -1,0 +1,183 @@
+/* Orbit · building blocks shared by current and future modules.
+   Keep selectors intentionally light so a view can choose its own layout. */
+.ob-panel{
+  min-width:0;margin:0;padding:var(--pad);border:1px solid var(--line);
+  border-radius:var(--radius);background:var(--panel);box-shadow:var(--shadow)
+}
+.ob-head,.ob-group,.ob-link,.ob-button,.ob-chip{align-items:center}
+.ob-head{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px 16px}
+.ob-head>:is(h2,h3){margin:0;line-height:1.4;letter-spacing:-.012em;font-weight:640}
+.ob-head>h2{font-size:18px}
+.ob-head>h3{font-size:16px}
+.ob-group{
+  display:inline-flex;flex-wrap:wrap;gap:2px;max-width:100%;padding:3px;
+  background:var(--soft);border-radius:11px;box-shadow:none;border:0
+}
+.ob-group>button,.ob-group>a,.ob-button,.ob-link{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  font-family:inherit;font-weight:550;line-height:1.45;text-decoration:none;
+  cursor:pointer;text-align:center;transition:color .15s,background-color .15s,border-color .16s,box-shadow .18s
+}
+.ob-group>:is(button,a){
+  color:var(--muted);font-size:13px;min-height:34px;padding:5px 12px;
+  border-radius:8px;border:none;background:none
+}
+.ob-group>:is([aria-pressed=true],[aria-selected=true],[aria-current=page]){
+  color:var(--ink);font-weight:610;background:var(--ob-selected);
+  box-shadow:0 1px 3px #07132512,0 0 0 1px #101d3406
+}
+.ob-button{
+  font-size:14px;color:var(--ink);background:var(--panel);border:1px solid var(--ob-field);
+  padding:8px 14px;min-height:40px;border-radius:var(--control-radius)
+}
+.ob-button.is-primary,#career .ob-button.is-primary:hover:not(:disabled){color:#fff;background:var(--action);border-color:var(--action)}
+.ob-link{font-size:13px;min-height:32px;color:var(--accent);text-underline-offset:3px}
+:is(.ob-button,.ob-link,.ob-group>button,.ob-group>a):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+:is(.ob-button,.ob-link,.ob-group>button):disabled{opacity:.55;cursor:default}
+.ob-note{color:var(--muted);font-size:13px;line-height:1.65;overflow-wrap:anywhere}
+.ob-empty{
+  color:var(--muted);font-size:14px;line-height:1.7;padding:24px var(--pad);
+  text-align:center;overflow-wrap:anywhere;text-wrap:pretty
+}
+.ob-empty strong{display:block;color:var(--ink);font-size:16px;font-weight:610;margin-bottom:5px}
+.ob-chip{
+  --chip-ink:var(--accent);display:inline-flex;gap:5px;max-width:100%;
+  color:var(--chip-ink);background:color-mix(in srgb,var(--chip-ink) 9%,transparent);
+  border-radius:6px;padding:3px 7px;font-size:12px;line-height:1.45;font-weight:570;
+  font-variant-numeric:tabular-nums;overflow-wrap:anywhere;vertical-align:middle
+}
+.ob-chip[data-tone=neutral]{--chip-ink:var(--muted)}
+.ob-chip[data-tone=good]{--chip-ink:var(--green)}
+.ob-chip[data-tone=warn]{--chip-ink:var(--amber)}
+.ob-chip[data-tone=bad]{--chip-ink:var(--red)}
+.ob-table{font-size:14px;font-variant-numeric:tabular-nums}
+.ob-table:not(table){max-width:100%;overflow:auto;overscroll-behavior-inline:contain}
+.ob-table :is(th,td){padding:12px 14px;vertical-align:middle}
+.ob-table th{font-weight:550;color:var(--muted);font-size:13px}
+.ob-table tr :is(th,td):first-child{max-width:25em;white-space:normal;overflow-wrap:anywhere}
+.ob-table tr th:first-child{background:color-mix(in srgb,var(--ink) 4%,var(--panel))}
+.ob-table :is(td,th) button{min-height:30px}
+:where(.ob-panel,.ob-head) :is(select,input:not([type]),input:is([type=text],[type=search],[type=number],[type=month],[type=date])){
+  font:inherit;font-size:14px;min-width:0;max-width:100%;min-height:39px;padding:7px 10px;
+  background:var(--panel);border:1px solid var(--ob-field);border-radius:var(--control-radius);color:var(--ink)
+}
+@media(hover:hover){
+  .ob-button:not(:disabled):hover{border-color:var(--accent);color:var(--accent)}
+  .ob-button.is-primary:not(:disabled):hover{color:#fff;background:color-mix(in srgb,var(--action) 88%,#061742)}
+  .ob-link:hover{text-decoration:underline}
+  .ob-group>:is(button,a):not(:disabled):hover{color:var(--accent)}
+}
+@media(max-width:650px){
+  .ob-group>:is(button,a){min-height:37px;padding-inline:10px}
+  .ob-button{min-height:42px;padding-inline:12px}
+  .ob-head>h2{font-size:17px}
+  .ob-table :is(th,td){font-size:13px;padding:10px}
+  .ob-table tr :is(th,td):first-child{max-width:34vw}
+  :where(.ob-panel,.ob-head) input:not([type=checkbox],[type=radio]){font-size:16px}
+}
+
+/* One title scale, one set of control sizes and one treatment for a choice. */
+:is(.ob-panel,.ob-head,.ob-group,.ob-link,.ob-button,.ob-chip,.ob-table,.ob-empty,.ob-note)[hidden]{display:none}
+:is(#assets,#mail,#career) h1{font-size:var(--ob-title);font-weight:670;line-height:1.28;letter-spacing:-.022em}
+:is(#mail,#career,#assets) h2{font-size:18px;font-weight:640;letter-spacing:-.012em}
+#mail,#career{--space:var(--pad)}
+#fl-date,#ml-date,#cr-at,#checkScope{font-size:13px;line-height:1.55}
+#checkScope{display:block;margin-top:5px;text-wrap:balance}
+:is(#checks,#points,#home,#mail,#career,#ledger,#assets,#investments,#plan,#rewards) input::placeholder,
+dialog :is(textarea,input)::placeholder{color:var(--muted);opacity:1}
+#mail :is(input,select,.ml-btn),#career :is(input,select,.cr-soft),
+#assets .as-search,#ledger .ld-search,#plan #planSearch,#searchCards{
+  border-radius:var(--control-radius);min-height:40px
+}
+#home .fn-tools select,#ledger :is(.ld-scopes select,.ld-search),#plan #planSearch,
+#mail :is(input,select),#career :is(input,select),#assets :is(select,.as-search),
+#searchCards,.ob-head :is(input,select){border-color:var(--ob-field)}
+:is(#cr-kpis,#ml-tabs) button{font-variant-numeric:tabular-nums}
+#ml-tabs b,#cr-kpis strong{font-weight:650;font-size:clamp(24px,2.35vw,32px)}
+#ml-tabs button[aria-pressed=true],#ledger .ld-tab[aria-pressed=true],#jump button[aria-pressed=true],
+#ptFilters [aria-pressed=true],#ptMissing[aria-pressed=true],#cr-tabs button[aria-pressed=true]{
+  background:var(--selection);color:var(--accent);font-weight:610
+}
+#planTabs,#as-scopes,#as-layout,.views,.mr-tabs{border-radius:12px;gap:3px}
+#planTabs button,#as-scopes button,#as-layout button,.views button,.mr-tabs button{border-radius:9px}
+#planTabs button[aria-pressed=true],#as-scopes button[aria-pressed=true],#as-layout button[aria-pressed=true],
+.views button[aria-pressed=true],.mr-tabs button[aria-pressed=true]{
+  color:var(--ink);background:var(--ob-selected);font-weight:610;
+  box-shadow:0 1px 3px #07132512,0 0 0 1px #101d3406
+}
+:is(.plan-empty,.ml-empty,#ledger .ld-empty,#noCards){
+  padding:clamp(24px,3vw,38px) var(--pad);font-size:14px;text-align:center;
+  color:var(--muted);line-height:1.65;overflow-wrap:anywhere;text-wrap:pretty
+}
+:is(#ledger .ld-empty,.plan-empty,.ml-empty,#noCards) button{min-height:36px}
+:is(.ml-empty,.plan-empty,.ld-empty) strong{color:var(--ink);font-size:16px}
+:is(.box,.ob-panel,.fl-panel,.product,.ptCard,.checkPanel,.as-item) :is(h2,h3){overflow-wrap:anywhere}
+#ml-related.fl-panel{border-radius:var(--control-radius);box-shadow:none;background:var(--selection);border-color:transparent}
+#ml-related .fl-i{width:16px;height:16px}
+
+/* Monthly account controls are independent of expiry and warranty notices. */
+#checks .months{gap:6px}
+#checks .months button{display:grid;place-items:center;min-width:40px;font-size:14px}
+#checks .months svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#checks .months :is(button,input){border-color:var(--ob-field)}
+#checks .checkTools{gap:6px 15px;margin-bottom:11px}
+#checks .checkTools label{min-height:36px}
+#checks .check-notices{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap);
+  margin-bottom:12px
+}
+#checks .check-notices:not(:has(>div:not([hidden]))){display:none}
+#checks .check-notices:has(>div[hidden]){grid-template-columns:minmax(0,1fr)}
+#checks :is(#expiryChecks,#equipmentChecks){
+  padding:13px var(--pad) 3px;margin:0;background:var(--panel);box-shadow:var(--shadow);
+  border:1px solid var(--line);border-radius:var(--radius);font-variant-numeric:tabular-nums
+}
+#checks :is(#expiryChecks,#equipmentChecks) strong{font-weight:600;font-size:15px;line-height:1.5}
+#checks :is(#expiryChecks,#equipmentChecks) button{
+  padding-block:9px;min-height:46px;margin-top:7px;line-height:1.5;font-size:14px;gap:8px
+}
+#checks :is(#expiryChecks,#equipmentChecks) button+button{margin-top:0}
+#checks :is(#expiryChecks,#equipmentChecks) button>span{min-width:0;overflow-wrap:anywhere}
+#checks :is(#expiryChecks,#equipmentChecks) button :is(b,strong){white-space:nowrap;font-size:14px;font-weight:590}
+#checks .checkHead output,.completion{font-variant-numeric:tabular-nums}
+#checks .entry p,#checks .entry small{line-height:1.6}
+#checks .entry>label>span:not(.mini){min-width:0}
+#jump{margin-bottom:8px}
+#jump button{border-radius:var(--control-radius)}
+#jump button[aria-pressed=true]{border-color:var(--focus)}
+@media(max-width:760px){
+  #fl-date,#ml-date,#cr-at,#checkScope{font-size:12px}
+  #checks .check-notices{grid-template-columns:minmax(0,1fr);gap:8px}
+  #checks .checkTools{margin-bottom:2px}
+  #checks :is(#expiryChecks,#equipmentChecks){padding:11px var(--pad) 2px}
+  #checks .months{width:100%;display:grid;grid-template-columns:40px minmax(0,1fr) 40px auto}
+  #checks .months :is(button,input){width:100%;min-width:0;max-width:none}
+  #checks .months input{min-width:0;padding-inline:7px}
+  #checks .months button{min-width:40px;padding-inline:9px}
+  #checks .entry details[open]{padding-left:0}
+  #ml-tabs b,#cr-kpis strong{font-size:clamp(20px,5vw,26px)}
+  .fl-actions button{min-height:41px}
+}
+@media(max-width:400px){
+  #checks :is(#expiryChecks,#equipmentChecks) strong{font-size:14px}
+  #checks #expiryChecks .ptRow a{font-size:12px;white-space:nowrap}
+  #checks .checkTools{font-size:12px}
+  #fl-date{font-size:11px}
+}
+@media(max-width:375px){
+  #checks .months{grid-template-columns:32px minmax(0,1fr) 32px 42px;gap:4px}
+  #checks .months button{min-width:32px;padding-inline:5px}
+  #checks #period{font-size:14px;padding-inline:4px}
+}
+@media(forced-colors:active){
+  #appnav,.ob-panel,.fl-panel,.fl-brief,.box,.ob-chip,.slider{border:1px solid CanvasText}
+  #appnav .pages a[aria-current=page]::after{background:Highlight}
+  #appnav .brand svg{color:LinkText;fill:LinkText}
+  :is(a[aria-current=page],button[aria-pressed=true],button[aria-selected=true]){
+    outline:2px solid Highlight;outline-offset:-3px
+  }
+  #appnav :is(a,summary,button):focus-visible,#today :is(a,button):focus-visible,
+  main :is(a,button,summary,input,select,textarea):focus-visible{
+    outline:3px dashed Highlight;outline-offset:-3px
+  }
+}

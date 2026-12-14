@@ -1,8 +1,8 @@
 /* 语义化反馈：选中、焦点、进度与图表高亮。 */
 :root{--ease:cubic-bezier(.18,.8,.24,1);scrollbar-gutter:stable}
 #wallet nav,#mode{position:relative;isolation:isolate}
-.slider{position:absolute;left:0;top:0;z-index:-1;transform-origin:left;pointer-events:none;background:var(--ink);border-radius:var(--control-radius)}
-#mode .slider{background:var(--panel);box-shadow:0 1px 4px #06142e1c;border-radius:8px}
+.slider{position:absolute;left:0;top:0;z-index:-1;transform-origin:left;pointer-events:none;background:var(--selection);border-radius:var(--control-radius)}
+#mode .slider{background:var(--ob-selected);box-shadow:0 1px 3px #07132517,0 0 0 1px #101d3408;border-radius:7px}
 #wallet nav:has(.slider) button[aria-pressed=true],#mode:has(.slider) button[aria-pressed=true]{background:transparent;box-shadow:none}
 #home button,#ledger button,#checks button,#investments button,
 #wallet button:where(:not(.tile,.slot,.thumb)),.memo,#searchCards,#points .ptButton,#plan #planMore{

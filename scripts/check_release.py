@@ -16,6 +16,7 @@ SHORTCUTS = {
 }
 ALLOWED = set('''
 .gitignore
+src/styles/identity.css
 tests/net-bridge.test.js
 src/features/reports/net-bridge.js
 src/features/reports/net-panel.css
