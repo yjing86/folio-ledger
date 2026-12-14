@@ -62,6 +62,42 @@ class CareerTests(unittest.TestCase):
             write(source, [row('1'),row('1')])
             self.assertRaises(ValueError, read_local, p)
 
+    def test_single_file_link_follows_atomic_updates_and_uses_original_archive(self):
+        with tempfile.TemporaryDirectory() as folder:
+            p = Path(folder)
+            original = p/'source'/'jobs.csv'
+            entry = p/'workspace'/'jobs.csv'
+            archive = original.parent/'归档'/'历史岗位筛查.csv'
+            archive.parent.mkdir(parents=True)
+            entry.parent.mkdir()
+
+            def write(path, key):
+                with path.open('w', encoding='utf-8', newline='') as out:
+                    w = csv.DictWriter(out, fieldnames=row(key).keys())
+                    w.writeheader()
+                    w.writerow(row(key))
+
+            write(original, '1')
+            write(archive, '2')
+            entry.symlink_to(original)
+            (p/'config.json').write_text(json.dumps(dict(source=str(entry), expectedSource=str(original))))
+            (p/'evidence.json').write_text(json.dumps({
+                'archive-2': dict(match='示例', status='已提交', applied=True)
+            }))
+            def ids():
+                return [r['id'] for r in read_local(p)['records']]
+
+            self.assertEqual(ids(), ['1', 'archive-2'])
+            pending = original.with_suffix('.tmp')
+            write(pending, '3')
+            pending.replace(original)
+            self.assertTrue(entry.samefile(original))
+            self.assertEqual(ids(), ['3', 'archive-2'])
+            self.assertEqual(list(entry.parent.iterdir()), [entry])
+            write(pending, '4')
+            pending.replace(entry)
+            self.assertRaises(ValueError, read_local, p)
+
     def test_demo_is_standalone(self):
         self.assertEqual(len(snapshot(demo(NOW), NOW)['upcoming']), 3)
 

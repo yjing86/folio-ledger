@@ -119,6 +119,13 @@ def read_local(folder):
     path = Path(cfg['source'])
     if not path.is_absolute() or path.suffix.lower() != '.csv':
         raise ValueError('Expected an absolute CSV path')
+    # Find the reviewed archive beside the actual tracker, even when a workspace
+    # exposes only a link to the CSV. Resolve on every refresh after atomic writes.
+    path = path.resolve(strict=True)
+    if not path.is_file() or path.suffix.lower() != '.csv':
+        raise ValueError('Expected a regular CSV file')
+    if 'expectedSource' in cfg and path != Path(cfg['expectedSource']).resolve(strict=True):
+        raise ValueError('Tracker link no longer points to the shared file')
     evidence = folder/'evidence.json'
     notes = json.loads(evidence.read_text()) if evidence.exists() else {}
     files = [path]
