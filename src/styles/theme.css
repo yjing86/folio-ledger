@@ -155,8 +155,6 @@ tr.selected td{background:color-mix(in srgb,var(--accent) 7%,var(--panel))}
 #ptFirst .ptKicker i{flex:none}
 #ptFirst h2,#ptFirst h2 span{max-width:100%;text-wrap:balance}
 #ptFirst h2 span{margin:0}
-.ptArc{animation:none}
-.ptPlane{animation-duration:.6s}
 .ptBoard{border-radius:0 var(--radius) var(--radius) 0}
 .ptTitle b,.ptBoard strong{font-weight:620}
 .ptCard{animation-duration:.28s;animation-delay:calc(min(var(--order,0),5)*16ms)}
@@ -213,6 +211,10 @@ dialog #details a,.ptLinks a,.plan-links a{font-size:13px;text-underline-offset:
  #points .top h1{font-size:26px}
  #ledger .ld-title .ld-actions{gap:6px}
  #ledger .ld-title .ld-actions button{padding-inline:10px}
+ #ptFirst::before{
+  --pt-shade:linear-gradient(#0002 38px,#000 64px),linear-gradient(90deg,#000 165px,transparent 225px);
+  -webkit-mask-image:var(--pt-shade);mask-image:var(--pt-shade)
+ }
  #ptFirst h2{line-height:1.32}
  .ptTools{flex-wrap:wrap;gap:6px}
  .ptBoard{border-radius:0}

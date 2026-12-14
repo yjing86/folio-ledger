@@ -106,12 +106,11 @@ body:has(#points:not([hidden])){--wash:#686dda}
 }
 @media(prefers-reduced-motion:no-preference){
  .ptCard{animation:ptArrive .42s var(--ease) calc(25ms * var(--order)) backwards}
- .ptPlane{animation:ptFly .92s var(--ease) backwards}
- .ptArc{animation:ptRoute 8s linear infinite}
+ .ptPlane,.ptReveal{animation:ptFly .62s var(--ease) backwards}
 }
 @keyframes ptArrive{from{opacity:0;transform:translateY(9px)}}
-@keyframes ptFly{from{opacity:0;transform:translate(-100px,15px) rotate(-20deg)}}
-@keyframes ptRoute{to{stroke-dashoffset:-90}}
+/* The plane and trail reveal travel along the final 48 × 16 segment together. */
+@keyframes ptFly{from{transform:translate(-48px,-16px)}}
 @media(max-width:995px){
  #ptGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
  .ptSky>svg{width:115%}
@@ -147,7 +146,7 @@ body:has(#points:not([hidden])){--wash:#686dda}
 }
 @media(max-width:440px){
  .ptSky>svg{width:112%}
- .ptArc{opacity:.24}
+ .ptArc{opacity:.52}
  .ptTitle{gap:7px}
  .ptMark{width:36px;height:36px;border-radius:12px}
  .ptCard .ptAmount small{font-size:12px}
