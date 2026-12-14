@@ -1,0 +1,182 @@
+const {test}=require('node:test')
+const assert=require('node:assert/strict')
+const {readFileSync}=require('node:fs')
+const {resolve}=require('node:path')
+const {runInNewContext}=require('node:vm')
+
+const source=readFileSync(resolve(__dirname,'../src/features/reminders/reminders.js'),'utf8')
+const annual=['年费','annual','test','','',false,'内地信用卡年费','art','Asia/Shanghai']
+const monthly=['月费','monthly','test','','',false,'美国账户月费','art','America/Los_Angeles']
+const repayment=['还款','payment','test','','',false,'内地信用卡','art','Asia/Shanghai']
+
+// Run the actual storage and event handlers against a fresh, in-memory browser.
+function fixture(tasks=[annual],date='2026-04-01'){
+  const data=new Map(),days={local:date,us:date},rows=[]
+  function element(){
+    const children=new Map(),classes=new Set()
+    return {
+      hidden:true,dataset:{},style:{setProperty(){}},
+      classList:{toggle:(key,on)=>on?classes.add(key):classes.delete(key),contains:key=>classes.has(key)},
+      querySelector(key){
+        if(!children.has(key))children.set(key,element())
+        return children.get(key)
+      },
+      querySelectorAll(){return []},
+      cloneNode:element,append(){},remove(){},setAttribute(){},focus(){}
+    }
+  }
+  const document=element(),find=key=>document.querySelector(key)
+  document.getElementById=id=>find('#'+id)
+  document.createElement=element
+  document.addEventListener=()=>{}
+  find('#checklist').replaceChildren=()=>{rows.length=0}
+  find('#entry').content={cloneNode(){
+    const item=element()
+    rows.push(key=>item.querySelector(key))
+    return item
+  }}
+  const bookStore={
+    getItem:key=>data.get(key)??null,
+    setItem(key,value){
+      if(this.fail?.(key))throw Error('quota reached')
+      data.set(key,value)
+    },
+    watch(){}
+  }
+  const api=runInNewContext(source+'\n;({taskState,reminderSummary,renderChecks,refreshDay})',{
+    document,tasks,bookStore,config:{hkStart:'2028-03',us:monthly[8],book:annual[8]},
+    today:zone=>zone===monthly[8]?days.us:days.local,zoneDayKey:()=>days.local+'|'+days.us,
+    zoneName:zone=>zone,finance:{refresh(){}},pointsView:{alerts:()=>0,refresh(){}},
+    CSS:{escape:v=>v},window:{addEventListener(){}},setInterval(){},clearTimeout(){},setTimeout(){},motion(){}
+  })
+  return {...api,days,bookStore,data,rows,find,counts:()=>structuredClone(api.reminderSummary().counts)}
+}
+
+test('an unpaid annual fee stays due on the first of the month and through September 5',()=>{
+  const f=fixture([annual,monthly,repayment],'2026-03-31')
+  for(const date of ['2026-04-01','2026-09-05']){
+    f.days.local=f.days.us=date
+    f.refreshDay()
+    assert.deepEqual(f.counts(),{fees:1,payments:0})
+    assert.equal(f.find('#badge').dataset.due,1)
+    assert.equal(f.rows[1]('.entry').classList.contains('upcoming'),false)
+    assert.equal(f.rows[0]('.entry').classList.contains('upcoming'),true)
+    assert.equal(f.rows[2]('.entry').classList.contains('upcoming'),true)
+    assert.equal(f.taskState(annual,date.slice(0,7)).key,'finance-v1:2026-03:年费:annual')
+  }
+})
+
+test('a March confirmation lasts until September 6 and monthly checks use the account time zone',()=>{
+  const f=fixture([annual,monthly,repayment],'2026-03-06')
+  const box=f.rows[1]('input')
+  box.checked=true
+  box.onchange()
+  f.days.local=f.days.us='2026-09-05'
+  f.refreshDay()
+  assert.equal(f.rows[1]('input').checked,true)
+  assert.equal(f.find('#badge').dataset.due,0)
+  f.days.local='2026-09-06'
+  f.refreshDay()
+  assert.equal(f.rows[1]('input').checked,false)
+  assert.equal(f.taskState(annual,'2026-09').key,'finance-v1:2026-09:年费:annual')
+  assert.deepEqual(f.counts(),{fees:1,payments:1})
+  assert.equal(f.find('#badge').dataset.due,2)
+  f.days.us='2026-09-06'
+  f.refreshDay()
+  assert.deepEqual(f.counts(),{fees:2,payments:1})
+  assert.equal(f.find('#badge').dataset.due,3)
+})
+
+test('a failed check or undo cannot change the persisted completion or the due badge',()=>{
+  const f=fixture(),row=f.rows[0],box=row('input'),undo=f.find('#undoBox')
+  f.find('#pending').checked=true
+  f.bookStore.fail=()=>true
+  box.checked=true
+  box.onchange()
+  assert.equal(box.checked,false)
+  assert.equal(row('.saveFailure').hidden,false)
+  assert.equal(undo.hidden,true)
+  assert.equal(f.counts().fees,1)
+  assert.equal(f.find('#badge').dataset.due,1)
+  assert.equal(f.data.size,0)
+  f.bookStore.fail=null
+  box.checked=true
+  box.onchange()
+  assert.equal(undo.hidden,false)
+  assert.equal(f.counts().fees,0)
+  f.bookStore.fail=()=>true
+  undo.querySelector('button').onclick()
+  assert.equal(box.checked,true)
+  assert.equal(f.find('#badge').dataset.due,0)
+  assert.equal(f.counts().fees,0)
+  f.bookStore.fail=null
+  undo.querySelector('button').onclick()
+  f.renderChecks()
+  assert.equal(f.rows[0]('input').checked,false)
+  assert.equal(f.counts().fees,1)
+})
+
+test('a failed note stays a draft across redraws and retry preserves the saved check',()=>{
+  const f=fixture()
+  f.bookStore.fail=()=>true
+  const note=f.rows[0]('.memo')
+  note.value='draft'
+  note.oninput()
+  assert.equal(f.find('#draftNotice').hidden,false)
+  assert.equal(f.taskState(annual,'2026-04').note,'')
+  f.data.set('finance-v1:2026-03:年费:annual',JSON.stringify({done:true,date:'2026-03-08',manual:true}))
+  f.renderChecks()
+  assert.equal(f.rows[0]('.memo').value,'draft')
+  assert.equal(f.rows[0]('.retryNote').hidden,false)
+  f.bookStore.fail=null
+  f.rows[0]('.retryNote').onclick()
+  assert.equal(f.find('#draftNotice').hidden,true)
+  const state=f.taskState(annual,'2026-04')
+  assert.equal(state.note,'draft')
+  assert.equal(state.done,true)
+  assert.equal(state.date,'2026-03-08')
+})
+
+test('failed waiver writes revert the toggle and leave the annual fee due',()=>{
+  const f=fixture(),toggle=f.rows[0]('.waiver').querySelector('input')
+  f.bookStore.fail=()=>true
+  toggle.checked=true
+  toggle.onchange()
+  assert.equal(toggle.checked,false)
+  assert.equal(f.counts().fees,1)
+  assert.equal(f.rows[0]('.saveFailure').hidden,false)
+})
+
+test('a delayed Hong Kong fee remains checked until March 6 without deferring repayments',()=>{
+  const hk=[...annual],payment=[...repayment]
+  hk[4]=payment[4]=true
+  const f=fixture([hk,payment],'2028-02-06')
+  assert.deepEqual(f.counts(),{fees:0,payments:1})
+  f.days.local='2028-03-05'
+  f.refreshDay()
+  assert.equal(f.rows[0]('input').checked,true)
+  assert.deepEqual(f.counts(),{fees:0,payments:0})
+  f.days.local='2028-03-06'
+  f.refreshDay()
+  assert.equal(f.rows[0]('input').checked,false)
+  assert.deepEqual(f.counts(),{fees:1,payments:1})
+})
+
+test('waiver rollback preserves a legacy uncheck if writing its replacement fails',()=>{
+  const f=fixture()
+  const record='finance-v1:2026-03:年费:annual'
+  f.data.set(record,JSON.stringify({done:false,note:'legacy'}))
+  f.renderChecks()
+  const toggle=f.rows[0]('.waiver').querySelector('input')
+  f.bookStore.fail=key=>key===record
+  toggle.checked=true
+  toggle.onchange()
+  assert.equal(toggle.checked,false)
+  assert.equal(f.taskState(annual,'2026-04').exempt,false)
+  assert.equal(f.counts().fees,1)
+  f.bookStore.fail=null
+  toggle.checked=true
+  toggle.onchange()
+  assert.equal(f.counts().fees,0)
+  assert.equal(f.taskState(annual,'2026-04').note,'legacy')
+})

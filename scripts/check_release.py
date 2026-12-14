@@ -131,6 +131,7 @@ tests/ledger-sort.test.js
 tests/trends.test.js
 tests/rewards.test.js
 tests/settlement.test.js
+tests/reminders.test.js
 tests/test_ledger.py
 tests/test_inbox_notes.py
 tests/test_assets.py

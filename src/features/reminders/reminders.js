@@ -25,7 +25,9 @@ function dismissUndo() {
   undoBox.hidden = true
   undoBox.querySelector('button').onclick = null
 }
-const cache = new Map()
+// Drafts are deliberately separate from the saved state used for progress and migration.
+const reminderDrafts = new Map()
+const draftNotice = document.querySelector('#draftNotice')
 let followRegions=true
 function taskMonth(task){
   return followRegions?today(task[8]).slice(0,7):period.value
@@ -54,7 +56,6 @@ function taskState(task, month) {
   if (exempt) reason = type === '月费' ? '按设置免月费' : '免年费'
   const state = {key,reason,exempt,done:Boolean(reason),note:'',date:''}
   try {
-    if (cache.has(key)) return {...state,...cache.get(key)}
     const saved = bookStore.getItem(key)
     if (saved) {
       const record = JSON.parse(saved)
@@ -65,17 +66,34 @@ function taskState(task, month) {
       return {...state,...record}
     }
   } catch { warning.hidden = false }
-  return {...state,...cache.get(key)}
+  return state
+}
+// The annual-fee period already starts on March/September 6. Only monthly
+// checks wait for the sixth of the current month in the account's time zone.
+function reminderDue(task, date) {
+  return task[0] === '年费' || +date.slice(-2) >= 6
+}
+function reminderSummary() {
+  const counts={payments:0,fees:0},review={total:0,complete:0}
+  for (const task of tasks) {
+    const date=today(task[8])
+    if (!reminderDue(task,date)) continue
+    const state=taskState(task,date.slice(0,7))
+    if (!state.done) counts[task[0]==='还款'?'payments':'fees']++
+    if (!state.reason || !state.done) {
+      review.total++
+      if (state.done) review.complete++
+    }
+  }
+  return {counts,review}
 }
 function updateProgress() {
   const local=today(),us=today(config.us)
-  const due=tasks.filter(t=>{
-    const day=today(t[8])
-    return +day.slice(-2)>=6&&!taskState(t,day.slice(0,7)).done
-  }).length
+  const {counts}=reminderSummary()
+  const due=counts.fees+counts.payments
   const alerts=pointsView.alerts()
   document.querySelector('#dateHint').textContent=followRegions?
-    zoneName(config.book)+' '+local+'  ·  '+zoneName(config.us)+' '+us+'  ·  各地每月 6 日检查':
+    zoneName(config.book)+' '+local+'  ·  '+zoneName(config.us)+' '+us+'  ·  月费与还款每月 6 日起核对':
     '查看 '+period.value+' · 按所选月份核对'
   const warranty=Number(document.getElementById('equipmentChecks')?.dataset.count||0)
   const badge=document.querySelector('#badge')
@@ -84,27 +102,33 @@ function updateProgress() {
   badge.dataset.points=alerts
   for (const section of sections) {
     const panel = document.getElementById(section.id)
-    const boxes = [...panel.querySelectorAll('.entry > label input')]
+    const boxes = [...panel.querySelectorAll('.entry:not(.upcoming) > label input')]
     const count = boxes.filter(box => box.checked).length
     const left = boxes.length - count
     panel.dataset.complete = String(left === 0)
     const ring = panel.querySelector('.completion')
     ring.style.setProperty('--filled',100*count/(boxes.length||1)+'%')
-    ring.textContent = Math.round(100*count/(boxes.length||1))+'%'
+    ring.textContent = boxes.length ? Math.round(100*count/boxes.length)+'%' : '—'
     for (const group of panel.querySelectorAll('.checkGroup')) {
-      const pending = group.querySelectorAll('.entry > label input:not(:checked)').length
-      group.querySelector('h3 span').textContent = pending ? pending+' 待办' : '✓ 已完成'
+      const pending = group.querySelectorAll('.entry:not(.upcoming) > label input:not(:checked)').length
+      group.querySelector('h3 span').textContent = pending ? pending+' 待办' : group.querySelector('.entry:not(.upcoming)') ? '✓ 已完成' : '6 日起核对'
     }
-    panel.querySelector('output').textContent = left ? left+' 项待办' : '已全部核对'
-    panel.querySelector('small').textContent = count+' / '+boxes.length
+    panel.querySelector('output').textContent = !boxes.length ? '尚未到期' : left ? left+' 项待办' : '已全部核对'
+    panel.querySelector('small').textContent = boxes.length ? count+' / '+boxes.length : '6 日起核对'
     panel.querySelector('progress').max = boxes.length||1
     panel.querySelector('progress').value = count
-    document.querySelector('[data-panel="'+section.id+'"]').textContent = section.title+' · '+left+' 待办'
+    document.querySelector('[data-panel="'+section.id+'"]').textContent = section.title+' · '+(boxes.length ? left+' 待办' : '6 日起核对')
   }
 }
 function addTask(group,task) {
-  const state = taskState(task,taskMonth(task))
+  const month = taskMonth(task)
+  const state = taskState(task,month)
   const row = document.querySelector('#entry').content.cloneNode(true)
+  const entry = row.querySelector('.entry')
+  const localDay = today(task[8])
+  entry.classList.toggle('upcoming',month === localDay.slice(0,7) && !reminderDue(task,localDay))
+  const failure = row.querySelector('.saveFailure')
+  const retry = row.querySelector('.retryNote')
   const checkbox = row.querySelector('input')
   const note = row.querySelector('.memo')
   const status = row.querySelector('small')
@@ -125,32 +149,43 @@ function addTask(group,task) {
   function noteLabel() {
     summary.textContent = note.value ? '有备注' : task[0] === '年费' ? '设置' : '备注'
   }
-  note.value = state.note
+  note.value = reminderDrafts.get(state.key) ?? state.note
   note.setAttribute('aria-label',task[2]+'备注')
   checkbox.checked = state.done
   function showStatus() {
     status.textContent = state.done ? state.date ? '手动确认 · '+state.date : '默认勾选 · '+state.reason : ''
   }
-  function save(noteOnly = false) {
-    const current = noteOnly ? taskState(task,taskMonth(task)) : state
+  function showFailure(message='') {
+    const draft = reminderDrafts.has(state.key)
+    draftNotice.hidden = !reminderDrafts.size
+    retry.hidden = !draft
+    failure.textContent = message || (draft ? '备注未保存，请展开重试。' : '')
+    failure.hidden = !failure.textContent
+    entry.classList.toggle('saveFailed',!failure.hidden)
+  }
+  function save(current, noteOnly=false) {
     const manual = current.manual ?? (Boolean(current.date) || current.done !== Boolean(current.reason))
     const record = {done:current.done,date:current.date,note:note.value,manual}
     try {
       bookStore.setItem(state.key,JSON.stringify(record))
-      cache.delete(state.key)
     } catch {
-      cache.set(state.key,record)
-      warning.hidden = false
+      if (noteOnly) reminderDrafts.set(state.key,note.value)
+      checkbox.checked = state.done
+      showFailure(noteOnly ? '' : '勾选未保存，请检查浏览器存储后重试。')
+      return false
     }
+    reminderDrafts.delete(state.key)
+    Object.assign(state,record)
+    checkbox.checked = state.done
+    showFailure()
+    showStatus()
+    return true
   }
   checkbox.onchange = () => {
     dismissUndo()
-    const before = {done:state.done,date:state.date,manual:state.manual}
-    state.manual = true
-    state.done = checkbox.checked
-    state.date = state.done ? today(task[8]) : ''
-    save()
-    showStatus()
+    const before = {done:state.done,date:state.date,manual:state.manual,reason:state.reason}
+    const done = checkbox.checked
+    if (!save({done,date:done ? today(task[8]) : '',manual:true})) return
     updateProgress()
     if (state.done && checkbox.offsetWidth) confirmPulse(checkbox)
     motion(checkbox,[{scale:1},{scale:1.1,offset:.4},{scale:1}],200)
@@ -159,10 +194,7 @@ function addTask(group,task) {
       undoBox.hidden = false
       motion(undoBox,[{opacity:0,translate:'0 15px'},{opacity:1,translate:'0 0'}])
       undoBox.querySelector('button').onclick = () => {
-        Object.assign(state,before)
-        checkbox.checked = before.done
-        save()
-        showStatus()
+        if (!save(before)) return
         updateProgress()
         dismissUndo()
         checkbox.focus()
@@ -178,20 +210,41 @@ function addTask(group,task) {
       try {
         const key = 'waiver:'+task[1]
         const changes = JSON.parse(bookStore.getItem(key) || '{}')
-        changes[feePeriod(taskMonth(task),task[8])] = toggle.checked
+        const previous = JSON.stringify(changes)
+        // Reconcile existing explicit unchecks and pre-manual-flag records only.
+        const reconcile = !state.date && state.manual !== false && bookStore.getItem(state.key) !== null
+        changes[feePeriod(month,task[8])] = toggle.checked
         bookStore.setItem(key,JSON.stringify(changes))
-        if (!state.date) {
-          const next = taskState(task,taskMonth(task))
-          state.manual = false
-          state.done = Boolean(next.reason)
-          save()
+        if (reconcile) {
+          const next = taskState(task,month)
+          if (!save({...next,manual:false,done:Boolean(next.reason)})) {
+            try { bookStore.setItem(key,previous) }
+            catch {
+              renderChecks()
+              warning.textContent='免年费设置仅部分保存，请核对当前勾选与免年费设置。'
+              warning.hidden=false
+              return
+            }
+            toggle.checked = state.exempt
+            showFailure('免年费设置未保存，请重试。')
+            return
+          }
         }
         renderChecks()
-      } catch { warning.hidden = false }
+      } catch {
+        toggle.checked = state.exempt
+        showFailure('免年费设置未保存，请重试。')
+      }
     }
   } else waiver.remove()
   noteLabel()
-  note.oninput = () => { save(true); noteLabel() }
+  function saveNote() {
+    save(taskState(task,month),true)
+    noteLabel()
+  }
+  note.oninput = saveNote
+  retry.onclick = saveNote
+  showFailure()
   showStatus()
   group.append(row)
 }

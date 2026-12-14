@@ -263,17 +263,7 @@ const portal=(()=>{
   let expanded=false
   find('expand').onclick=()=>{expanded=!expanded;todo()}
   function todo(){
-    const counts={payments:0,fees:0},review={total:0,complete:0}
-    for(const task of tasks){
-      const date=today(task[8])
-      if(+date.slice(-2)<6)continue
-      const state=taskState(task,date.slice(0,7))
-      if(!state.done)counts[task[0]==='还款'?'payments':'fees']++
-      if(!state.reason||!state.done){
-        review.total++
-        if(state.done)review.complete++
-      }
-    }
+    const {counts,review}=reminderSummary()
     const nextJob=jobs?.upcoming[0]
     const separate=mail?.items.filter(i=>pendingMail(i)&&!matchingJob(i))||[]
     const mailLabel=mail?.items.some(i=>pendingMail(i)&&matchingJob(i))?'其他邮件待办':'邮件待办'

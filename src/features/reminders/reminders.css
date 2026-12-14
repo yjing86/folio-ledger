@@ -37,7 +37,9 @@ progress::-webkit-progress-value{background:var(--tint);border-radius:12px}
 .checkTools label{display:flex;align-items:center;gap:6px;cursor:pointer}
 .checkPanel>p{margin:14px 20px 20px}
 #jump{display:none}
-#checks:has(#pending:checked) .entry:has(>label input:checked),#checks:has(#pending:checked) .checkGroup:not(:has(.entry>label input:not(:checked))){display:none}
+#checks:has(#pending:checked) .entry:is(.upcoming,:has(>label input:checked)):not(.saveFailed),#checks:has(#pending:checked) .checkGroup:not(:has(.entry:not(.upcoming)>label input:not(:checked),.saveFailed)){display:none}
+.entry .saveFailure,.entry .retryNote{color:var(--red)}
+.entry .retryNote{margin-top:8px;padding:6px 0;font-size:13px}
 @media(max-width:900px){
 #checklist{grid-template-columns:1fr}
 #jump{display:flex;gap:8px;margin-bottom:14px}
