@@ -24,7 +24,7 @@ function showPage(){
   planView.close()
   pointsView.close()
   folioCommands.close()
-  const current=location.hash.startsWith('#health/')?'#health':sectionsByHash[location.hash]?location.hash:'#today'
+  const current=location.hash==='#mail/calendar'?'#mail':location.hash.startsWith('#health/')?'#health':sectionsByHash[location.hash]?location.hash:'#today'
   const money=document.getElementById('money-nav')
   const financial=[...money.children].some(link=>link.hash===current)
   money.hidden=!financial
@@ -48,7 +48,7 @@ function showPage(){
   if(current==='#points')pointsView.show()
   if(current==='#health')healthView.show(location.hash.split('/')[1])
   else healthView.hide()
-  if(current==='#mail')mailView.show()
+  if(current==='#mail')mailView.show(location.hash==='#mail/calendar')
   else mailView.hide()
   if(current==='#career')careerView.show()
   else careerView.hide()

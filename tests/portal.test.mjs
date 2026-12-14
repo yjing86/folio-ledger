@@ -269,3 +269,138 @@ else:
     assert.equal((await request('/data/mail/digest.json')).statusCode,404)
   }
 })
+
+const calendarURL='/portal/mail/calendar'
+const appointment={
+  id:'a'.repeat(32),title:'技术面试',category:'求职',done:false,state:'待处理',estimated:false,
+  deadline:'2027-01-01',eventAt:'2027-01-04T09:00:00+08:00',eventEndAt:'2027-01-04T10:00:00+08:00',
+  location:'会议室 3',sender:'private@example.invalid',link:'https://mail.google.com/mail/#inbox/abc',
+  summary:'private-summary',action:'private-action',english:'private-detail',careerId:'private-career'
+}
+async function calendarHost(t,{demo=false,open=()=>true}={}){
+  const inputs=fixture(t), opened=[]
+  inputs.put('scripts/mail.py',`import sys
+assert sys.argv[1:] == ['view']
+print(open('mail.json',encoding='utf-8').read())
+`)
+  const publish=(...items)=>inputs.put('mail.json',{items})
+  publish(appointment)
+  const request=await host(t,{...inputs,demo,calendarOpener:contents=>{
+    opened.push(contents)
+    return open()
+  }})
+  const list=async()=>(await request('/portal/mail')).json().items
+  const put=(keys,mode='open')=>request(calendarURL,jsonHeaders,'PUT',JSON.stringify({keys,mode}))
+  return {request,put,list,publish,opened}
+}
+
+function checkAttachment(response){
+  assert.equal(response.statusCode,200)
+  assert.equal(response.headers['Content-Type'],'text/calendar; charset=utf-8')
+  assert.equal(response.headers['Content-Disposition'],'attachment; filename="Orbit.ics"')
+  assert.match(response.headers['Cache-Control'],/no-store/)
+  assert.match(response.body,/^BEGIN:VCALENDAR\r\n/)
+  assert.match(response.body,/END:VCALENDAR\r\n$/)
+  assert.doesNotMatch(response.body,/private-|https?:|@|a{32}|ATTENDEE|ORGANIZER|VALARM|DESCRIPTION/)
+}
+
+test('mail exposes distinct event and deadline revisions and opens just the selected unique entries',async t=>{
+  const {list,put,opened,publish}=await calendarHost(t)
+  publish(appointment,{...appointment,id:'b'.repeat(32),title:'未选择的预约'})
+  const [{calendar}]=await list()
+  for(const key of [calendar.event,calendar.deadline])assert.match(key,/^[a-f0-9]{64}$/)
+  assert.notEqual(calendar.event,calendar.deadline)
+  assert.deepEqual((await list())[0].calendar,calendar)
+  const result=await put([calendar.event,calendar.deadline,calendar.event])
+  assert.equal(result.statusCode,200)
+  assert.deepEqual(result.json(),{opened:true,count:2})
+  assert.equal(opened.length,1)
+  const file=opened[0]
+  assert.equal(file.match(/BEGIN:VEVENT/g).length,2)
+  assert.match(file,/DTSTART:20270104T010000Z\r\nDTEND:20270104T020000Z/)
+  assert.match(file,/SUMMARY:技术面试\r\nLOCATION:会议室 3/)
+  assert.match(file,/DTSTART;VALUE=DATE:20270101/)
+  assert.match(file,/SUMMARY:截止 · 技术面试/)
+  assert.doesNotMatch(file,/未选择|private-|https?:|@|a{32}/)
+  for(const key of Object.values(calendar))assert.ok(!file.includes(key))
+  const download=await put([calendar.deadline,calendar.deadline],'download')
+  checkAttachment(download)
+  assert.equal(download.body.match(/BEGIN:VEVENT/g).length,1)
+  assert.doesNotMatch(download.body,/LOCATION|20270104|未选择/)
+  assert.equal(opened.length,1)
+})
+
+test('mail falls back to an attachment when Calendar cannot open and never launches from demo',async t=>{
+  for(const demo of [false,true]){
+    const {list,put,opened,publish}=await calendarHost(t,{demo,open:()=>false})
+    publish({...appointment,category:'健康',title:'敏感检查',location:'敏感地点'})
+    const [{calendar}]=await list()
+    const response=await put([calendar.event])
+    checkAttachment(response)
+    assert.match(response.body,/SUMMARY:健康事项/)
+    assert.doesNotMatch(response.body,/敏感|LOCATION/)
+    assert.deepEqual(opened,demo?[]:[response.body])
+  }
+})
+
+test('calendar rejects cross-origin, malformed and forged requests before opening any event',async t=>{
+  const {request,list,put,opened}=await calendarHost(t)
+  const [{calendar}]=await list()
+  const data={keys:[calendar.event],mode:'open'}
+  const send=(d,headers=jsonHeaders,method='PUT')=>request(calendarURL,headers,method,JSON.stringify(d))
+  for(const headers of [{},{...jsonHeaders,origin:'https://example.invalid'},
+      {...jsonHeaders,'sec-fetch-site':'cross-site'},{...jsonHeaders,host:'localhost:4829'}]){
+    assert.equal((await send(data,headers)).statusCode,403)
+  }
+  for(const method of ['GET','POST','DELETE'])assert.equal((await send(data,jsonHeaders,method)).statusCode,405)
+  assert.equal((await send(data,{...jsonHeaders,'content-type':'text/plain'})).statusCode,415)
+  assert.equal((await send('x'.repeat(16385))).statusCode,413)
+  for(const invalid of [null,{},data.keys,{...data,mode:'send'},{...data,title:'override'},
+      {...data,keys:[]},{...data,keys:[appointment.id]},{...data,keys:[null]},
+      {...data,keys:Array(201).fill(calendar.event)}]){
+    assert.equal((await send(invalid)).statusCode,400)
+  }
+  const forged=await put([calendar.event,'f'.repeat(64)])
+  assert.equal(forged.statusCode,409)
+  assert.doesNotMatch(forged.body,/private-|技术面试|[a-f0-9]{32}|VCALENDAR/)
+  assert.deepEqual(opened,[])
+})
+
+test('calendar rechecks changed, completed and withdrawn schedules on each request',async t=>{
+  const {list,put,publish,opened}=await calendarHost(t)
+  const [{calendar}]=await list()
+  publish({...appointment,eventAt:'2027-01-04T09:30:00+08:00'})
+  const [changed]=await list()
+  assert.notEqual(changed.calendar.event,calendar.event)
+  assert.equal(changed.calendar.deadline,calendar.deadline)
+  assert.equal((await put([calendar.deadline,calendar.event])).statusCode,409)
+  checkAttachment(await put([changed.calendar.event],'download'))
+  for(const update of [{done:true},{state:'已完成'},{eventAt:null,eventEndAt:null,deadline:null,location:''}]){
+    publish({...appointment,...update})
+    assert.deepEqual((await list())[0].calendar,{})
+    for(const key of Object.values(calendar))assert.equal((await put([key])).statusCode,409)
+  }
+  // A cancelled appointment can also be retired from the digest entirely.
+  publish()
+  assert.equal((await put([changed.calendar.event],'download')).statusCode,409)
+  assert.deepEqual(opened,[])
+})
+
+test('calendar prevents overlapping app launches and releases its guard after completion',async t=>{
+  let entered,finish
+  const started=new Promise(resolve=>{entered=resolve})
+  const pending=new Promise(resolve=>{finish=resolve})
+  const {list,put,opened}=await calendarHost(t,{open:()=>{entered();return pending}})
+  const [{calendar}]=await list()
+  const first=put([calendar.event])
+  await started
+  try{
+    assert.equal((await put([calendar.event])).statusCode,429)
+    assert.equal(opened.length,1)
+  }finally{
+    finish(true)
+  }
+  assert.equal((await first).statusCode,200)
+  assert.equal((await put([calendar.deadline])).statusCode,200)
+  assert.equal(opened.length,2)
+})

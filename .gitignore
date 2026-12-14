@@ -32,6 +32,8 @@ node_modules/
 !/skills/folio-daily-review/agents/openai.yaml
 
 !/scripts/portal.mjs
+!/scripts/ical.mjs
+!/tests/ical.test.mjs
 !/scripts/start-portal.command
 !/tests/portal.test.mjs
 !/skills/folio-daily-brief/

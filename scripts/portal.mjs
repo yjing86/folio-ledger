@@ -1,4 +1,5 @@
 // One loopback origin. The finance build, daily briefs and health store remain independent.
+import { calendarFile } from './ical.mjs'
 import { createServer } from 'node:http'
 import { createHash, randomUUID } from 'node:crypto'
 import { execFile } from 'node:child_process'
@@ -211,9 +212,50 @@ function authorized(req, port) {
     req.headers['sec-fetch-user'] === '?1'
 }
 
+// The browser only receives opaque revision keys. Any schedule change invalidates
+// an old selection. Never trust client-supplied titles, dates, paths or URLs.
+function calendarSnapshot(digest) {
+  const entries = new Map()
+  const items = digest.items.map(item=>{
+    const calendar = {}
+    function add(kind,at,endAt=null,location='') {
+      const {id,category,title,estimated} = item
+      const row = {id,kind,at,endAt,location,category,title,estimated}
+      const key = createHash('sha256').update(JSON.stringify(row)).digest('hex')
+      entries.set(key,row)
+      calendar[kind] = key
+    }
+    if (!item.done && item.state !== '已完成') {
+      if (item.eventAt) add('event',item.eventAt,item.eventEndAt,item.location)
+      if (item.deadline && item.state === '待处理') add('deadline',item.deadline)
+    }
+    return {...item,calendar}
+  })
+  return {entries,view:{...digest,items}}
+}
+
+async function openInCalendar(contents) {
+  if (process.platform !== 'darwin') return false
+  const dir = mkdtempSync(join(realpathSync(tmpdir()),'orbit-calendar-'))
+  const file = join(dir,'Orbit.ics')
+  const clean = () => {
+    try { rmSync(dir,{recursive:true,force:true}) } catch {}
+  }
+  try {
+    writeFileSync(file,contents,{flag:'wx',mode:0o600})
+    await run('/usr/bin/open',['-b','com.apple.iCal',file],{timeout:10000})
+    // Launch Services returns before Calendar necessarily reads the file.
+    setTimeout(clean,300000).unref()
+    return true
+  } catch {
+    clean()
+    return false
+  }
+}
+
 export async function createPortal({
   root = project, demo = false, appDir = process.env.FOLIO_HEALTH_APP,
-  dataDir = process.env.FOLIO_HEALTH_DATA
+  dataDir = process.env.FOLIO_HEALTH_DATA, calendarOpener = openInCalendar
 } = {}) {
   root = realpathSync(root)
   const unified = hasWorkspace(root)
@@ -249,8 +291,30 @@ export async function createPortal({
     if (demo) demoMail = data
     return data
   }
+  let openingCalendar = false
+  async function calendarRequest(req,res,send,fail) {
+    return readChange(req,fail,async data=>{
+      const {mode,keys} = data ?? {}
+      if (!['open','download'].includes(mode) || Object.keys(data).length !== 2 ||
+          !Array.isArray(keys) || !keys.length || keys.length > 200 ||
+          keys.some(k=>typeof k !== 'string' || !/^[a-f0-9]{64}$/.test(k))) return fail(400)
+      const {entries} = calendarSnapshot(await mailData('view'))
+      const rows = [...new Set(keys)].map(k=>entries.get(k))
+      if (rows.some(row=>!row)) return fail(409)
+      const contents = calendarFile(rows)
+      if (mode === 'open' && !demo) {
+        if (openingCalendar) return fail(429)
+        openingCalendar = true
+        try {
+          if (await calendarOpener(contents)) return send(JSON.stringify({opened:true,count:rows.length}))
+        } finally { openingCalendar = false }
+      }
+      res.setHeader('Content-Disposition','attachment; filename="Orbit.ics"')
+      return send(contents,'text/calendar; charset=utf-8')
+    })
+  }
   async function mailRequest(req,send,fail) {
-    if (req.method==='GET') return send(JSON.stringify(await mailData('view')))
+    if (req.method==='GET') return send(JSON.stringify(calendarSnapshot(await mailData('view')).view))
     return readChange(req,fail,async data=>{
       if (!/^[a-f0-9]{32}$/.test(data?.id) || typeof data.done!=='boolean' ||
           typeof data.previous!=='boolean' || Object.keys(data).length!==3) return fail(400)
@@ -297,6 +361,7 @@ export async function createPortal({
         if (!health) return fail(503)
         return await health.handle.call(server,req,res)
       }
+      if (path === '/portal/mail/calendar') return await calendarRequest(req,res,send,fail)
       if (path === '/portal/mail') return await mailRequest(req,send,fail)
       if (path === '/portal/focus') return await focusRequest(req,focus,send,fail)
       if (req.method !== 'GET') return fail(405)

@@ -1,4 +1,4 @@
-// The reader can update Orbit's task state only. Mailbox actions stay with the mail agent.
+// Calendar export and task state are local. Mailbox actions stay with the mail agent.
 const mailView=(()=>{
   const root=document.getElementById('mail')
   const strip=document.getElementById('ml-related')
@@ -50,7 +50,14 @@ const mailView=(()=>{
           <select id="ml-category" aria-label="邮件分类"><option value="">全部分类</option>${categories.map(c=>`<option>${c}</option>`).join('')}</select>
           <button id="ml-clear" hidden>重置</button>
         </div>
+        <div id="ml-calendar" hidden>
+          <div><b>Apple 日历</b><small id="ml-explain"></small></div>
+          <div><button class="ml-btn" id="ml-choose">批量导入</button>
+            <button class="ml-btn" id="ml-download" hidden>下载 .ics</button>
+            <button class="ml-btn" id="ml-batch" hidden></button></div>
+        </div>
         <div id="ml-rows"></div>
+        <div id="ml-feedback" hidden role="status"></div>
         <div id="ml-pages"><button class="ml-btn" id="ml-back">上一页</button><span></span><button class="ml-btn" id="ml-next">下一页</button></div>
         <p id="ml-hint">仅整理摘要与待办。标记完成只更新 Orbit，不改变原邮箱。</p>
       </section>
@@ -76,16 +83,120 @@ const mailView=(()=>{
     }catch{}
     return ''
   }
+  // Store only revision fingerprints on this browser. Opening an import sheet
+  // does not tell us whether the user saved anything in Calendar.
+  const calendarHistory='orbit.mail.calendar.v1'+(config.demo?'.demo':'')
+  const exported=new Set()
+  function readExports(){
+    try{
+      const ids=JSON.parse(localStorage.getItem(calendarHistory))
+      if(Array.isArray(ids))for(const id of ids)if(/^[a-f0-9]{64}$/.test(id))exported.add(id)
+    }catch{}
+  }
+  readExports()
+  let batch=null,exporting=false,alertTimer
+  const slotKey=i=>i.calendar?.[i.kind==='截止'?'deadline':'event']
+  const dateLabel=(item,at,label)=>{
+    const end=label==='日程'&&item.eventEndAt
+    let value=due(at)+(at.length===10?' · 全天':'')
+    if(end){
+      if(at.length===10){
+        const last=new Date(Date.parse(end)-86400000).toISOString().slice(0,10)
+        value=last===at?value:short(at)+' 至 '+short(last)+' · 全天'
+      }else value+=' – '+(day(end)===day(at)?clock.format(new Date(end)):due(end))
+    }
+    return (item.estimated?'预计':'')+label+' · '+value
+  }
+  function calendarButton(item,kind){
+    const id=item.calendar?.[kind]
+    if(!id)return ''
+    const label=kind==='event'?'日程':'截止'
+    if(batch&&item.kind){
+      return `<label class="ml-pick"><input type="checkbox" data-pick="${esc(id)}"
+        aria-label="选择${label} · ${esc(item.title)}" ${batch.has(id)?'checked':''} ${exporting?'disabled':''}>选择</label>`
+    }
+    const again=exported.has(id)
+    const title=again?'已发起过导入或下载，请核对日历以免重复':'在 Apple 日历中选择日历并确认'
+    const both=!item.kind&&item.calendar.deadline&&item.calendar.event
+    const action=(again?'重新打开':'加入日历')+(both?' · '+label:'')
+    return `<button class="ml-btn ml-add" data-calendar="${esc(id)}" ${exporting?'disabled':''}
+      title="${title}" aria-label="${action} · ${esc(item.title)}">${svg(icons.calendar)}${action}</button>`
+  }
+  function calendarBar(){
+    const bar=el('calendar')
+    bar.hidden=mode!=='calendar'||!rows.length
+    if(bar.hidden){batch=null;return}
+    if(batch){
+      const allowed=new Set(rows.map(slotKey))
+      for(const id of batch)if(!allowed.has(id))batch.delete(id)
+    }
+    el('choose').textContent=batch?'取消选择':'批量导入'
+    el('choose').disabled=exporting
+    el('batch').hidden=!batch
+    el('download').hidden=!batch
+    el('batch').textContent='加入日历 · '+(batch?.size||0)
+    el('batch').disabled=el('download').disabled=exporting||!batch?.size
+    el('explain').textContent=batch?'默认只选尚未导出的未来日程，预计时间需手动勾选。':
+      '点「加入日历」后，在 Mac 上选好日历并确认。'
+  }
+  function feedback(text){
+    const node=el('feedback')
+    clearTimeout(alertTimer)
+    node.textContent=text
+    node.hidden=false
+    alertTimer=setTimeout(()=>{node.hidden=true},6500)
+  }
+  async function exportCalendar(keys,action){
+    if(exporting||!keys.length)return
+    if(keys.length>200)return feedback('一次可导入 200 项，请缩小筛选范围。')
+    exporting=true
+    root.querySelectorAll('[data-calendar],[data-pick]').forEach(b=>b.disabled=true)
+    calendarBar()
+    try{
+      const r=await fetch('/portal/mail/calendar',{method:'PUT',signal:AbortSignal.timeout(30000),headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({keys,mode:action})})
+      if(r.status===409){
+        await sync(true)
+        return feedback('日程有变动，请核对更新后的时间再导入。')
+      }
+      if(r.status===429)return feedback('日历正在打开，请稍候。')
+      if(!r.ok)throw Error()
+      if(r.headers.get('content-type')?.startsWith('text/calendar')){
+        const url=URL.createObjectURL(await r.blob())
+        const link=document.createElement('a')
+        link.href=url
+        link.download='Orbit.ics'
+        document.body.append(link)
+        link.click()
+        link.remove()
+        setTimeout(()=>URL.revokeObjectURL(url),60000)
+        feedback((action==='open'&&!config.demo?'无法直接打开日历，已改为下载。':'')+'请打开 Orbit.ics，确认导入 '+keys.length+' 项。')
+      }else{
+        if(!(await r.json()).opened)throw Error()
+        feedback('已交给 Apple 日历，请在弹窗中确认添加 '+keys.length+' 项。')
+      }
+      readExports()
+      keys.forEach(id=>exported.add(id))
+      try{localStorage.setItem(calendarHistory,JSON.stringify([...exported].slice(-1000)))}catch{}
+      batch=null
+    }catch{
+      feedback('日程导出未完成，请刷新后重试。')
+    }finally{
+      exporting=false
+      render()
+    }
+  }
   function timing(item){
-    return [[item.deadline,'截止'],[item.eventAt,'日程']].filter(([t])=>t).map(([at,label])=>
-      `<time datetime="${esc(at)}" class="${key(at)<Date.now()&&!finished(item)?'ml-late':''}">${label} · ${esc(due(at,item.estimated))}</time>`).join('')
+    const dates=item.kind?[[item.at,item.kind]]:[[item.deadline,'截止'],[item.eventAt,'日程']]
+    return dates.filter(([t])=>t).map(([at,label])=>
+      `<time datetime="${esc(at)}" class="${key(at)<Date.now()&&!finished(item)?'ml-late':''}">${esc(dateLabel(item,at,label))}</time>`).join('')
   }
   function message(item,index,expand){
     const done=finished(item)
     const urgent=!done&&item.priority==='紧急'
     const target=Object.hasOwn(targets,item.target)?item.target:''
     const canEdit=item.state==='待处理'
-    return `<details class="ml-item" data-id="${esc(item.id)}" ${expand?'open':''}>
+    return `<details class="ml-item" data-id="${esc(item.id)}" data-row="${esc(item.kind?slotKey(item):item.id)}" ${expand?'open':''}>
       <summary>
         <span class="ml-meta">${urgent?'<strong>紧急</strong>':!done&&item.priority==='重要'?'<strong class="ml-important">重要</strong>':''}<b>${esc(item.category)}</b>
           <span>${esc(item.sender)} · ${esc(providers[item.source])}</span><time title="${esc(stamp(item.receivedAt))}">${esc(due(item.receivedAt))}</time></span>
@@ -95,10 +206,11 @@ const mailView=(()=>{
         ${svg('m6 9 6 6 6-6')}
       </summary>
       <div class="ml-detail">
+        ${item.location&&item.kind!=='截止'?`<p><b>地点</b>${esc(item.location)}</p>`:''}
         ${item.action?`<p><b>下一步</b>${esc(item.action)}</p>`:''}
         ${item.english?`<p lang="en">${esc(item.english)}</p>`:''}
         <small>收到于 ${esc(stamp(item.receivedAt))} · 北京时间${item.estimated?' · 时间为推算，请核对原件':''}</small>
-        <div>${linkFor(item)}${target==='#career'&&item.careerId?`<button class="ml-btn" data-career="${esc(item.careerId)}">查看对应投递 →</button>`:target?`<a class="ml-btn" href="${target}">${targets[target]} →</a>`:''}
+        <div>${!item.kind?calendarButton(item,'event')+calendarButton(item,'deadline'):''}${linkFor(item)}${target==='#career'&&item.careerId?`<button class="ml-btn" data-career="${esc(item.careerId)}">查看对应投递 →</button>`:target?`<a class="ml-btn" href="${target}">${targets[target]} →</a>`:''}
           ${canEdit?`<button class="ml-btn" data-toggle="${index}">${item.done?'恢复待办':svg(icons.done)+'标记完成'}</button>`:''}
         </div>
       </div>
@@ -152,13 +264,14 @@ const mailView=(()=>{
       const txt=[i.sender,i.title,i.summary,i.action,i.english,i.day,i.category,i.priority,finished(i)?'已完成':i.state].join(' ').toLowerCase()
       return terms.every(q=>txt.includes(q))
     })
+    calendarBar()
     const total=Math.ceil(rows.length/size)
     const wanted=rows.findIndex(i=>i.id===jump)
     if(wanted>=0)page=Math.floor(wanted/size)
     page=Math.max(0,Math.min(page,total-1))
     const start=page*size
     el('count').textContent=`${rows.length} ${mode==='calendar'?'项 · 北京时间':'封'}`
-    const expanded=new Set([...el('rows').querySelectorAll('details[open]')].map(d=>d.dataset.id))
+    const expanded=new Set([...el('rows').querySelectorAll('details[open]')].map(d=>d.dataset.row))
     let date=''
     el('rows').innerHTML=rows.slice(start,start+size).map((item,n)=>{
       let title=''
@@ -166,8 +279,13 @@ const mailView=(()=>{
         date=day(item.at)
         title=`<h3>${esc(date.replaceAll('-',' / '))}${date===data.date?' · 今天':''}</h3>`
       }
-      return title+message(item,start+n,wanted>=0?item.id===jump:expanded.has(item.id))
+      const body=message(item,start+n,wanted>=0?item.id===jump:expanded.has(item.kind?slotKey(item):item.id))
+      if(!item.kind)return body
+      return title+`<div class="ml-slot">${body}${calendarButton(item,item.kind==='截止'?'deadline':'event')}</div>`
     }).join('')
+    el('hint').textContent=mode==='calendar'?
+      '导入后若有改期或取消，请到 Apple 日历更新原日程。Orbit 不会自动修改已保存的日程。':
+      '标记完成只更新 Orbit，不改变原邮箱。'
     if(!rows.length){
       const empty=!el('clear').hidden?'没有匹配的邮件':mode==='today'&&data.status!=='ready'?'今日摘要尚未齐全':'暂时没有相关记录'
       el('rows').innerHTML=`<div class="ml-empty">${svg(icons[mode])}${empty}
@@ -252,17 +370,40 @@ const mailView=(()=>{
     jump=id
     reset()
     selection=subset
-    if(location.hash!=='#mail')location.hash='mail'
+    const hash=mode==='calendar'?'#mail/calendar':'#mail'
+    if(location.hash!==hash)location.hash=hash
     else render()
   }
   for(const id of ['search','source','category'])el(id).oninput=()=>{page=0;render()}
+  el('choose').onclick=()=>{
+    readExports()
+    batch=batch?null:new Set(rows.filter(i=>key(i.at)>=Date.now()&&!i.estimated&&!exported.has(slotKey(i)))
+      .map(slotKey).filter(Boolean).slice(0,200))
+    render()
+  }
+  el('rows').addEventListener('change',event=>{
+    const id=event.target.dataset.pick
+    if(!batch||!id)return
+    if(event.target.checked)batch.add(id)
+    else batch.delete(id)
+    calendarBar()
+  })
+  el('batch').onclick=()=>exportCalendar([...batch],'open')
+  el('download').onclick=()=>exportCalendar([...batch],'download')
   el('clear').onclick=()=>{reset();render()}
   el('refresh').onclick=()=>sync(true)
   root.addEventListener('click',event=>{
     const button=event.target.closest('button')
     if(!button)return
     const d=button.dataset
-    if(d.mode){mode=d.mode;selection=null;page=0;render()}
+    if(d.calendar)return exportCalendar([d.calendar],'open')
+    if(d.mode){
+      mode=d.mode
+      selection=null
+      page=0
+      history.replaceState(history.state,'',mode==='calendar'?'#mail/calendar':'#mail')
+      render()
+    }
     if(d.view)open(d.view)
     if(d.career)careerView.open('record:'+d.career)
     if(d.id)open('all',d.id)
@@ -302,5 +443,5 @@ const mailView=(()=>{
       if(!ctrl.signal.aborted)strip.hidden=true
     }finally{clearTimeout(timer)}
   }
-  return {open,related,show(){visible=true;sync(true)},hide(){visible=false;serial++;request?.abort()}}
+  return {open,related,show(calendar){visible=true;if(calendar)mode='calendar';else if(mode==='calendar')mode='today';sync(true)},hide(){visible=false;serial++;batch=null;request?.abort()}}
 })()
