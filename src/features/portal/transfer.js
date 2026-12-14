@@ -9,6 +9,8 @@ const portalTransfer=(()=>{
   ])
   const prefix=config.demo?'folio-demo:':''
   const format='folio-finance-browser-v1'
+  const interrupted='finance-migration-active'
+  const clearMarker=()=>window.localStorage.removeItem(prefix+interrupted)
   const maxBytes=16*1024*1024
   const isMonth=v=>typeof v==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(v)&&v>='1900-01'
   const date=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&
@@ -213,14 +215,18 @@ const portalTransfer=(()=>{
   function apply(result,acknowledged){
     const {plan,issues}=result
     if(issues&&!acknowledged)throw Error('请先确认仅补入可用项。')
+    // Only a progress marker is persisted. Reopening the original file is
+    // idempotent because the merge never rewrites existing items.
     const writes=[]
     try{
+      if(plan.length>1)bookStore.setItem(interrupted,'1')
       for(const item of plan){
         const {key,before,next}=item
         if(bookStore.getItem(key)!==before)throw Error('changed')
         bookStore.setItem(key,next)
         writes.push(item)
       }
+      clearMarker()
     }catch(err){
       let partial=false
       for(const {key,before,next} of writes.reverse()){
@@ -230,6 +236,7 @@ const portalTransfer=(()=>{
           else bookStore.setItem(key,before)
         }catch{partial=true}
       }
+      if(!partial)try{clearMarker()}catch{partial=true}
       if(partial)throw Error('部分更改未能撤回，请保留原文件，刷新并重新预览。')
       throw Error(err.message==='changed'?'预览后本机记录已更新，请重新选择迁移包。':'写入失败，已撤回本次更改。请检查浏览器存储权限和可用空间。')
     }
@@ -244,7 +251,7 @@ const portalTransfer=(()=>{
         '<button type="button" data-choose>选择迁移包</button><input type="file" accept=".json,application/json" hidden></div>'+
       '<section hidden><h3></h3><table><thead><tr><th>财务内容</th><th data-count>补入</th><th>重复</th><th>冲突</th><th>跳过</th></tr></thead><tbody></tbody></table>'+
         '<details hidden><summary></summary><ul></ul></details>'+
-        '<p data-guide></p><button data-rescue type="button" hidden>另存待复核原文</button>'+
+        '<p data-guide></p><button type="button" data-before hidden>下载导入前的本机副本</button><button data-rescue type="button" hidden>另存待复核原文</button>'+
         '<label hidden><input type="checkbox">已保留原文件，仅补入可用项</label>'+
         '<button type="button" data-apply>确认补入并刷新</button></section>'+
       '<p class="ptx-status" role="status"></p>'+
@@ -308,6 +315,12 @@ const portalTransfer=(()=>{
       confirm.hidden=!exporting&&!plan.length
       confirm.disabled=needsConsent
       agree.onchange=()=>{confirm.disabled=!agree.checked}
+      const before=find('[data-before]')
+      before.hidden=exporting||!plan.length||!snapshot().entries.length
+      before.onclick=()=>{
+        try{download(snapshot(),'before-')}
+        catch{message('暂时无法创建副本，请重试。',true)}
+      }
       const guide=find('[data-guide]')
       if(exporting){
         guide.textContent=issues?'整包保留旧账户和异常记录原文。当前无法核对的部分在导入时另列，不自动写入。':'整包保留本机财务修改、勾选和偏好。'
@@ -317,10 +330,10 @@ const portalTransfer=(()=>{
         guide.textContent='重复项内容相同。冲突项保留本机版本。'+(issues?'跳过项不写入。待复核原文只包含已识别的财务项目，按原数据组另存。请保留原文件。':'')
         confirm.textContent='确认补入 '+added+' 项并刷新'
         if(!plan.length)message('没有可补入的项目。本机记录保持不变。')
-        confirm.onclick=()=>{
+        confirm.onclick=()=>bookStore.change(()=>{
           try{apply(result,agree.checked);d.close();location.reload()}
           catch(e){reset();message(e.message,true)}
-        }
+        },confirm,text=>message(text,true))
       }
     }
     find('[data-backup]').onclick=()=>{
@@ -346,5 +359,21 @@ const portalTransfer=(()=>{
     }
     d.showModal()
   }
+  function checkInterrupted(){
+    if(bookStore.getItem(interrupted)!=='1')return
+    const note=document.createElement('aside')
+    note.setAttribute('role','alert')
+    note.className='fl-panel ob-note'
+    note.textContent='上次迁移可能中断。重新选择同一文件即可核对和补入缺项。'
+    const resume=document.createElement('button'),dismiss=document.createElement('button')
+    resume.className=dismiss.className='ob-link'
+    resume.textContent='重新预览'
+    resume.onclick=open
+    dismiss.textContent='已核对'
+    dismiss.onclick=()=>bookStore.change(()=>{clearMarker();note.remove()},dismiss)
+    note.append(resume,dismiss)
+    document.getElementById('appnav').after(note)
+  }
+  if(typeof document!=='undefined')bookStore.change(checkInterrupted,null,()=>{})
   return {open}
 })()

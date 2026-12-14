@@ -546,9 +546,12 @@ function createLedgerUI(api) {
     if(audit.open)audit.close()
   }
   function commit(record){
-    if(api.save(record,initialVersion)!==true)return
-    close()
-    refresh()
+    const expected=initialVersion
+    bookStore.change(()=>{
+      if(api.save(record,expected)!==true)return
+      close()
+      refresh()
+    },form)
   }
   get('ignore').onclick=()=>{
     if(editing.状态==='忽略'){

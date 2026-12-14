@@ -211,9 +211,11 @@ const planView = (() => {
     form.onsubmit=e=>{
       e.preventDefault()
       preview()
-      if(!persist({...state,cards:draft}))return
-      close()
-      refresh()
+      bookStore.change(()=>{
+        if(!persist({...state,cards:draft}))return
+        close()
+        refresh()
+      },form,saveError)
     }
   }
   function saveCard(id,patch,opened){
@@ -366,9 +368,12 @@ const planView = (() => {
       }
       const patch={status,note:fields.note.value.trim(),target:fields.target.value,reports:fields.reports.checked}
       if(status!=='wish')patch.pinned=false
-      if(!saveCard(id,patch,status==='opened'?fields.opened.value:undefined))return
-      close()
-      refresh()
+      const opened=status==='opened'?fields.opened.value:undefined
+      bookStore.change(()=>{
+        if(!saveCard(id,patch,opened))return
+        close()
+        refresh()
+      },form,saveError)
     }
   }
   function comparison(ids){
@@ -422,13 +427,13 @@ const planView = (() => {
         review.innerHTML=`<p>备份中有 ${counts.mine} 项准备办、${counts.progress} 项申请记录。${missing?'另有 '+missing+' 项不在当前卡库中，将保留这些记录。':''}</p>
           <p>恢复会替换当前浏览器的开卡计划，建议先下载现有备份。账本和卡包不受影响。</p>
           <button class="primary">确认替换开卡计划</button>`
-        review.querySelector('button').onclick=()=>{
+        review.querySelector('button').onclick=()=>bookStore.change(()=>{
           if(!persist(draft))return
           resetFilters()
           setScope(counts.mine?'mine':'all')
           close()
           refresh()
-        }
+        },review,saveError)
       }catch(error){review.textContent=error.message}
     }
   }
@@ -476,9 +481,11 @@ const planView = (() => {
         if(row.dataset.key)next.months[row.dataset.key]=month
         else next.extra.push({label:row.querySelector('[type=text]').value.trim(),month})
       }
-      if(!persist(next))return
-      close()
-      refresh()
+      bookStore.change(()=>{
+        if(!persist(next))return
+        close()
+        refresh()
+      },$('recordForm'),saveError)
     }
   }
   const refresh=()=>{highlights();renderProducts()}
@@ -501,13 +508,15 @@ const planView = (() => {
       case 'pin':{
         const pin=button.dataset.plan==='pin'
         const patch=pin?{pinned:!state.cards[id].pinned}:{status:'wish'}
-        if(!saveCard(id,patch))break
-        refresh()
-        const next=root.querySelector('.product[data-id="'+id+'"] '+(pin?'.pin':'.pick'))
-        if(next){
-          next.focus({preventScroll:true})
-          if(pin&&scope==='mine')next.scrollIntoView({block:'nearest'})
-        }
+        bookStore.change(()=>{
+          if(!saveCard(id,patch))return
+          refresh()
+          const next=root.querySelector('.product[data-id="'+id+'"] '+(pin?'.pin':'.pick'))
+          if(next){
+            next.focus({preventScroll:true})
+            if(pin&&scope==='mine')next.scrollIntoView({block:'nearest'})
+          }
+        },button,saveError)
         break
       }
       case 'select':

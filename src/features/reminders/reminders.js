@@ -167,6 +167,13 @@ function addTask(group,task) {
     const manual = current.manual ?? (Boolean(current.date) || current.done !== Boolean(current.reason))
     const record = {done:current.done,date:current.date,note:note.value,manual}
     try {
+      const latest=taskState(task,month)
+      if(latest.note!==state.note&&note.value!==latest.note||(!noteOnly&&(latest.date!==state.date||latest.done!==state.done)&&latest.done!==record.done)){
+        if(note.value!==state.note)reminderDrafts.set(state.key,note.value)
+        checkbox.checked=latest.done
+        showFailure('另一窗口已修改此项。请核对最新记录后再保存。')
+        return false
+      }
       bookStore.setItem(state.key,JSON.stringify(record))
     } catch {
       if (noteOnly) reminderDrafts.set(state.key,note.value)
@@ -181,7 +188,7 @@ function addTask(group,task) {
     showStatus()
     return true
   }
-  checkbox.onchange = () => {
+  checkbox.onchange = () => bookStore.change(()=>{
     dismissUndo()
     const before = {done:state.done,date:state.date,manual:state.manual,reason:state.reason}
     const done = checkbox.checked
@@ -193,20 +200,20 @@ function addTask(group,task) {
       undoBox.querySelector('span').textContent = '已核对 · '+task[1]
       undoBox.hidden = false
       motion(undoBox,[{opacity:0,translate:'0 15px'},{opacity:1,translate:'0 0'}])
-      undoBox.querySelector('button').onclick = () => {
+      undoBox.querySelector('button').onclick = () => bookStore.change(()=>{
         if (!save(before)) return
         updateProgress()
         dismissUndo()
         checkbox.focus()
-      }
+      },checkbox,showFailure)
       undoTimer = setTimeout(dismissUndo,7000)
     }
-  }
+  },checkbox,message=>{checkbox.checked=state.done;showFailure(message)})
   const waiver = row.querySelector('.waiver')
   if (task[0] === '年费') {
     const toggle = waiver.querySelector('input')
     toggle.checked = state.exempt
-    toggle.onchange = () => {
+    toggle.onchange = () => bookStore.change(()=>{
       try {
         const key = 'waiver:'+task[1]
         const changes = JSON.parse(bookStore.getItem(key) || '{}')
@@ -235,12 +242,15 @@ function addTask(group,task) {
         toggle.checked = state.exempt
         showFailure('免年费设置未保存，请重试。')
       }
-    }
+    },toggle,message=>{toggle.checked=state.exempt;showFailure(message)})
   } else waiver.remove()
   noteLabel()
   function saveNote() {
-    save(taskState(task,month),true)
-    noteLabel()
+    reminderDrafts.set(state.key,note.value)
+    bookStore.change(()=>{
+      save(taskState(task,month),true)
+      noteLabel()
+    },null,showFailure)
   }
   note.oninput = saveNote
   retry.onclick = saveNote

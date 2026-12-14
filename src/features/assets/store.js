@@ -47,8 +47,13 @@ function createAssetStore(seed,iso,storage){
     changes=next
     error=''
   }
-  function write(asset,id=asset?.id||'u-'+crypto.randomUUID()){
+  const version=id=>JSON.stringify(changes?.get(id)??null)
+  function write(asset,id=asset?.id||'u-'+crypto.randomUUID(),expected=version(id)){
     if(error)throw Error(error)
+    // storage events may arrive after the user clicks save.
+    read()
+    if(error)throw Error(error)
+    if(expected!==version(id))throw Error('另一窗口修改了这件设备。请保留草稿，重新打开后核对。')
     const next=new Map(changes), src=original.get(id)
     if(!asset){
       if(src)next.set(id,{id,patch:null})
@@ -64,7 +69,7 @@ function createAssetStore(seed,iso,storage){
     return id
   }
   read()
-  return {write,read,key,all:()=>[...items.values()],get:id=>items.get(id),error:()=>error,
+  return {write,read,key,version,all:()=>[...items.values()],get:id=>items.get(id),error:()=>error,
     snapshot:()=>[...changes.values()],preview:list=>materialize(list).size,
     restore:list=>{materialize(list);commit(new Map(list.map(r=>[r.id,r])))}}
 }

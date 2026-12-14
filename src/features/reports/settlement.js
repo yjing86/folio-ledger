@@ -91,7 +91,13 @@ function openSettlement({year,years,current,save,clear}){
     input.focus()
   }
   get('.st-cancel').onclick=get('.st-close').onclick=close
-  get('.st-clear').onclick=()=>finish(clear(period.value))
+  function submit(amount){
+    const y=period.value
+    bookStore.change(()=>{
+      if(y===period.value)finish(amount===null?clear(y):save(y,amount))
+    },form,message=>{error.textContent=message})
+  }
+  get('.st-clear').onclick=()=>submit(null)
   form.onsubmit=e=>{
     e.preventDefault()
     const amount=preview()
@@ -101,7 +107,7 @@ function openSettlement({year,years,current,save,clear}){
       input.focus()
       return
     }
-    finish(save(period.value,amount))
+    submit(amount)
   }
   dialog.addEventListener('close',()=>{
     window.removeEventListener('hashchange',close)

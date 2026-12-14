@@ -152,7 +152,11 @@ const pointsView = (() => {
       <p class="ptQuiet">标为已处理仅关闭这批提醒。余额和延期后的日期需按最新账单更新。</p>
       <div role="alert" id="ptError"></div>`,p)
   }
-  function save(p,data){
+  function save(p,data,expected){
+    if(expected!==JSON.stringify(state(p))){
+      el('ptError').textContent='另一窗口已修改这条积分记录。请保留改动，重新打开后核对。'
+      return
+    }
     const next={...data, updated:localDay(p)}
     try { bookStore.setItem(prefix+p.id, JSON.stringify(next)) }
     catch {
@@ -236,7 +240,8 @@ const pointsView = (() => {
       else if(balance!==null && current.reduce((n,b)=>n+Math.round(b.amount*100),0)>Math.round(balance*100)) error='待处理批次数量合计不能超过可用余额。'
       else if(JSON.stringify(state(p))!==JSON.stringify(s)) error='另一窗口已修改这条记录，请取消后重新打开。'
       if(error){el('ptError').textContent=error; return}
-      save(p,{balance,lots,memo:form.memo.value.trim()})
+      const data={balance,lots,memo:form.memo.value.trim()}
+      bookStore.change(()=>save(p,data,JSON.stringify(s)),e.target)
     }
   }
   function calculator(p){
@@ -319,7 +324,7 @@ const pointsView = (() => {
       case 'back': detail(opened);break
       case 'calc': calculator(modal.open?opened:null);break
       case 'done':{
-        const s=state(opened),b=s.lots[index]
+        const account=opened,s=state(account),b=s.lots[index],expected=JSON.stringify(s)
         if(!b)return
         b.done=!b.done
         if(!b.done&&s.lots.some(x=>x!==b&&!x.done&&x.date===b.date)){
@@ -332,7 +337,7 @@ const pointsView = (() => {
           el('ptError').scrollIntoView({block:'nearest'})
           return
         }
-        save(opened,s)
+        bookStore.change(()=>save(account,s,expected),button)
         break
       }
     }

@@ -1,6 +1,8 @@
 const systemDark = matchMedia('(prefers-color-scheme: dark)')
 const config = /*app-config*/null
+/* @include lib/write-gate.js */
 const bookStore={
+  ...createWriteGate({locks:navigator.locks,space:config.demo?'demo':'personal',notify:message=>alert(message)}),
   getItem(k){return window['localStorage'].getItem((config.demo?'folio-demo:':'')+k)},
   setItem(k,v){window['localStorage'].setItem((config.demo?'folio-demo:':'')+k,v)},
   watch(handler){

@@ -164,3 +164,17 @@ test('a refund reduces only its associated accessory or repair, with resale kept
   assert.equal(over.extras[1].value,4000)
   assert.equal(over.invested,14000)
 })
+
+test('device conflicts leave the newer edit available and concurrent changes to other items survive',()=>{
+  let stored=null
+  const db={getItem:()=>stored,setItem:(_,raw)=>{stored=raw}}
+  const items=[{...base,id:'first',links:[],extras:[]},{...base,id:'second',links:[],extras:[]}]
+  const a=createAssetStore(items,()=>true,db),b=createAssetStore(items,()=>true,db)
+  const old=b.version('first')
+  a.write({...items[0],favorite:true})
+  b.write({...items[1],favorite:true})
+  assert.throws(()=>b.write({...items[0],name:'stale'},'first',old),/另一窗口/)
+  assert.throws(()=>b.write(null,'first',old),/另一窗口/)
+  assert.equal(b.get('first').favorite,true)
+  assert.equal(b.get('second').favorite,true)
+})

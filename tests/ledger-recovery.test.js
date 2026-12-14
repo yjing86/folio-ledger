@@ -35,6 +35,7 @@ function setup(raw,fixed=[]){
     }
   }
   const bookStore={
+    change:work=>work(),
     getItem(k){assert.equal(k,key);if(state.denied)throw Error('denied');return state.raw},
     setItem(k,next){assert.equal(k,key);state.writes.push(next);state.raw=next},
     watch(cb){state.changed=()=>cb({key})}

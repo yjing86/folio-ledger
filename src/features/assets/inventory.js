@@ -54,15 +54,16 @@ function createInventory({rows,categoryGroup,fmt,cents,fx,today,iso,esc,view,rat
   },true)
   const editor=createAssetEditor({rows,all:store.all,fmt,fx,cents,esc,today,iso,art,currencies,categories:assetCategories,
     evidence:(...args)=>model.evidence(...args),
-    save(a){
-      const id=store.write(a)
+    version:store.version,
+    save(a,version){
+      const id=store.write(a,undefined,version)
       if(!a.id)reset()
       show()
       detail(id)
       return true
     },
-    remove(id){
-      try{store.write(null,id);close();show();return true}
+    remove(id,version){
+      try{store.write(null,id,version);close();show();return true}
       catch(e){alert(e.message);return false}
     }
   })
@@ -283,9 +284,12 @@ function createInventory({rows,categoryGroup,fmt,cents,fx,today,iso,esc,view,rat
       case 'extra':editor.open(store.get(id));document.querySelector('#ae-additions [data-add]')?.click();break
       case 'favorite':{
         const a=store.get(id)
-        try{store.write({...a,favorite:!a.favorite})}catch(err){alert(err.message);return}
-        read();render()
-        if(dialog.open)detail(id)
+        const version=store.version(id)
+        bookStore.change(()=>{
+          store.write({...a,favorite:!a.favorite},id,version)
+          read();render()
+          if(dialog.open)detail(id)
+        },b)
         break
       }
       case 'close':close();break

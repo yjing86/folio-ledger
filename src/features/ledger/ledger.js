@@ -201,11 +201,12 @@ const finance = (() => {
   }
   // Compare the stored edit, not a displayed status projected from today's date.
   const editVersion=(id,source=edits)=>JSON.stringify(source?.get(id)??null)
-  function commit(changes,removeId,expected){
+  function commit(changes,removeId,expected,sourceVersion){
     try{
       const {valid:data,warning:blocked,raw}=read()
       if(blocked||warning)throw Error('账本已暂停写入，请在「备份与恢复」中检查本机更改。')
-      if(expected!==undefined&&editVersion(changes[0].id,data)!==expected){
+      if(sourceVersion!==undefined&&sourceVersion!==raw)throw Error('选择备份后本机账本有更新，请先重新核对。')
+      if(expected!==undefined&&editVersion(removeId||changes[0].id,data)!==expected){
         throw Error('这笔明细已在其他窗口更新或移除。草稿仍留在表单中，请复制改动后重新打开最新记录。')
       }
       if(removeId)data.delete(removeId)
@@ -277,7 +278,13 @@ const finance = (() => {
         if(!!data.demo!==config.demo)throw Error('正式账本和演示账本不能互相恢复。')
         if(data.version!==2||!Array.isArray(data.changes))throw Error('请选择本页下载的更改备份')
         const changes=currentEdits(data.changes)
-        if(confirm('合并 '+changes.length+' 笔本机更改？相同编号会以备份为准。')&&commit(changes)){if(fx.ingest(data.quotes)){fx.persist();merge()}d.close();ledger.refresh();paintRate()}
+        if(confirm('合并 '+changes.length+' 笔本机更改？相同编号会以备份为准。')){
+          await bookStore.change(()=>{
+            if(!commit(changes,null,undefined,raw??null))return
+            if(fx.ingest(data.quotes)){fx.persist();merge()}
+            d.close();ledger.refresh();paintRate()
+          },file)
+        }
       }catch(e){alert('无法恢复。'+e.message)}
       file.value=''
     }

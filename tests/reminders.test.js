@@ -36,6 +36,7 @@ function fixture(tasks=[annual],date='2026-04-01'){
     return item
   }}
   const bookStore={
+    change:work=>work(),
     getItem:key=>data.get(key)??null,
     setItem(key,value){
       if(this.fail?.(key))throw Error('quota reached')

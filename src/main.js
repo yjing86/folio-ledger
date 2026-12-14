@@ -18,6 +18,13 @@ function pinNavigation(){
   pin()
 }
 pinNavigation()
+if(!bookStore.available||location.protocol==='file:'){
+  const note=document.createElement('aside')
+  note.setAttribute('role','status')
+  note.className='fl-panel ob-note'
+  note.textContent=bookStore.available?'离线文件与本机服务的浏览器记录分开保存。切换入口前请先从「今日」导出迁移包。':bookStore.unavailable
+  document.getElementById('appnav').after(note)
+}
 function showPage(){
   dismissUndo()
   if(dialog.open)dialog.close()

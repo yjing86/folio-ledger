@@ -11,10 +11,11 @@
     const currentYear=+today().slice(0,4)
     const years=Array.from({length:Math.max(0,currentYear-2025)},(_,i)=>String(currentYear-i))
     if(!years.length)return
+    const versions=new Map(years.map(y=>[y,editVersion('settlement-'+y)]))
     function update(y,value){
       const id='settlement-'+y
       if(value===null&&!confirm('撤销 '+y+' 年投资结算？仍会保留原有明细。'))return false
-      if(!commit(value===null?[]:[annualTarget(y,value)],value===null?id:null))return false
+      if(!commit(value===null?[]:[annualTarget(y,value)],value===null?id:null,versions.get(y)))return false
       if(page==='#home'){year=y;month=''}
       show(page,true)
       return true

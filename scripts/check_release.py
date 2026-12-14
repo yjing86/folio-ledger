@@ -16,6 +16,8 @@ SHORTCUTS = {
 }
 ALLOWED = set('''
 .gitignore
+tests/write-gate.test.js
+src/lib/write-gate.js
 README.md
 package.json
 catalog/us-debit.json

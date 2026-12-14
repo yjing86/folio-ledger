@@ -26,7 +26,7 @@ dialog.portal-transfer{
 .portal-transfer summary{color:var(--amber);font-weight:580;cursor:pointer;font-size:13px}
 .portal-transfer ul{font-size:12px;line-height:1.65;list-style:none;margin:8px 0 0;padding:0;color:var(--muted)}
 .portal-transfer li+li{padding-top:5px}
-.portal-transfer [data-rescue]{width:100%;color:var(--accent);margin-bottom:10px}
+.portal-transfer :is([data-before],[data-rescue]){width:100%;color:var(--accent);margin-bottom:10px}
 .portal-transfer label{display:flex;gap:8px;align-items:center;cursor:pointer;min-height:44px;margin-bottom:7px}
 .portal-transfer input[type=checkbox]{appearance:auto;width:18px;height:18px;accent-color:var(--action);flex:none}
 .portal-transfer [data-apply]:disabled{opacity:.48;cursor:not-allowed}

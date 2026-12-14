@@ -29,6 +29,7 @@ function tab(script,seed={}){
   const store=new Map()
   let changed
   const bookStore={
+    change:work=>work(),
     watch(fn){changed=fn},getItem:key=>store.get(key)??null,
     setItem(key,value){store.set(key,value)}
   }

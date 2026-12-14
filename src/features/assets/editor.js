@@ -90,7 +90,7 @@ function createAssetEditor(api){
     close()
     const a=structuredClone(asset), day=today()
     const base=a.currency||'CNY'
-    const existing=Boolean(a.id)
+    const existing=Boolean(a.id), expected=api.version(a.id)
     const choices=[...api.categories,...api.all().map(o=>o.category)]
     const bills=new Map(api.rows().map(r=>[r.id,r]))
     editor.innerHTML=`<form novalidate autocomplete="off">
@@ -305,7 +305,7 @@ function createAssetEditor(api){
     $('[data-close]').onclick=$('[data-cancel]').onclick=close
     if(existing)$('[data-delete]').onclick=()=>{
       if(!confirm('删除「'+a.name+'」及其费用记录？关联的账单流水会保留。'))return
-      try{if(api.remove(a.id))close()}catch(err){problem(err.message)}
+      bookStore.change(()=>{if(api.remove(a.id,expected))close()},form,message=>problem(message))
     }
     setupImage(form,a,problem)
     form.onsubmit=e=>{
@@ -338,7 +338,7 @@ function createAssetEditor(api){
         used.set(id,next.name)
       }
       if(!retired&&a.end&&(a.sale||a.saleLinks?.length)&&!confirm('恢复使用会清除设备的转卖记录，原账单会保留。继续吗？'))return
-      try{if(api.save(next))close()}catch(err){problem(err.message)}
+      bookStore.change(()=>{if(api.save(next,expected))close()},form,message=>problem(message))
     }
     editor.showModal()
   }
