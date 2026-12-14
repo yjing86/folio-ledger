@@ -73,7 +73,7 @@ def link(url, provider):
 
 def normalize(raw, day):
     fields = {'source','key','sender','title','summary','category','priority','state','receivedAt',
-              'action','english','deadline','eventAt','estimated','careerId','link','target'}
+              'action','english','deadline','eventAt','eventEndAt','location','estimated','careerId','link','target'}
     require(isinstance(raw, dict) and raw.keys() <= fields)
     source, key = raw['source'], raw['key']
     require(source in PROVIDERS and isinstance(key, str) and 1 <= len(key) <= 1024)
@@ -90,8 +90,15 @@ def normalize(raw, day):
     for k, n in [('sender',48),('title',80),('summary',200),('english',240),('action',100)]:
         item[k] = text(raw.get(k,''), n, k in ('sender','title','summary') or
                        (k == 'action' and item['state'] == '待处理'))
-    for k in ('deadline','eventAt'):
+    for k in ('deadline','eventAt','eventEndAt'):
         item[k] = timestamp(raw[k], True) if raw.get(k) else None
+    start, end = item['eventAt'], item['eventEndAt']
+    if end:
+        # Both timestamps are normalized to +08:00. Whole-day ends are exclusive.
+        require(start and len(start) == len(end) and start < end)
+    place = text(raw.get('location') or '', 80) if item['category'] != '健康' else ''
+    require(not place or start)
+    item['location'] = place
     return item
 
 
@@ -167,7 +174,8 @@ def publish(db, payload, now):
         old = db['items'].get(item['id'])
         if old:
             item['done'] = old['done'] and item['state']=='待处理'
-            if old['state']==item['state'] and old['deadline']==item['deadline'] and old['eventAt']==item['eventAt']:
+            schedule = ('state', 'deadline', 'eventAt', 'eventEndAt', 'location', 'estimated')
+            if all((old.get(k) or None) == (item[k] or None) for k in schedule):
                 item['day'] = old['day']
         db['items'][item['id']] = item
     status = 'ready' if 'error' not in sources.values() else 'partial' if 'ok' in sources.values() else 'failed'
@@ -231,12 +239,13 @@ def sample(now):
         return datetime.combine(now.date()+timedelta(days=days),time(hour),CN).isoformat()
     examples = [
         ('示例招聘组','确认技术面试时段','求职','选择可参加的时段，留意原邮件的时区。','确认面试时间','#career',at(1,15),None),
-        ('校园服务中心','春季课程登记','学校','请在截止前核对课程和时间安排。','核对选课信息','',at(3,10),None),
+        ('校园服务中心','春季课程登记','学校','请在截止前核对课程和时间安排。','核对选课信息','',at(3,10)[:10],None),
         ('示例服务中心','设备检修预约已确认','设备','预约已经确认，请提前备份资料。','按时到店','#assets',None,at(2,11)),
         ('示例银行','奖励进度更新','财务','本期奖励明细已可查看。','','#rewards',None,None)]
     items = [dict(source=PROVIDERS[n%2],key=str(n),sender=s,title=t,category=c,summary=b,action=a,target=h,
                   deadline=due,eventAt=event,receivedAt=at(0,max(now.hour-n,0)),priority='重要' if n else '紧急',
                   state='待处理' if a else '已归档') for n,(s,t,c,b,a,h,due,event) in enumerate(examples)]
+    items[2].update(eventEndAt=at(2,12), location='示例服务中心')
     publish(db,dict(day=now.date().isoformat(),sources=dict.fromkeys(PROVIDERS,'ok'),
                     items=items,startedAt=now.isoformat(),initial=True),now)
     return db

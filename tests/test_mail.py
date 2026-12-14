@@ -91,6 +91,30 @@ class MailTests(unittest.TestCase):
         self.home.symlink_to(self.home.parent)
         self.assertRaises(ValueError,self.publish)
 
+    def test_appointment_and_cutoff_are_independent(self):
+        entry=dict(self.item,eventAt='2031-01-05T23:30:00-08:00',eventEndAt='2031-01-06T08:00:00Z',
+                   location='线上')
+        self.publish(items=[entry])
+        item=mail.view(mail.load(self.home),self.now)['items'][0]
+        self.assertNotIn('location',self.result()['items'][0])
+        self.assertEqual(item['deadline'],'2031-01-04T08:00:00+08:00')
+        self.assertEqual(item['eventAt'],'2031-01-06T15:30:00+08:00')
+        self.assertEqual(item['eventEndAt'],'2031-01-06T16:00:00+08:00')
+        self.assertEqual(item['location'],'线上')
+        health=mail.normalize(dict(entry,category='健康',eventAt='2031-01-05',eventEndAt='2031-01-07'),self.day)
+        self.assertEqual(health['eventEndAt'],'2031-01-07')
+        self.assertEqual(health['location'],'')
+
+    def test_appointment_rejects_unsafe_or_inconsistent_fields(self):
+        for change in [dict(location='线上'),dict(eventEndAt='2031-01-06'),
+                       dict(eventAt='2031-01-05',eventEndAt='2031-01-05'),
+                       dict(eventAt='2031-01-05',eventEndAt='2031-01-05T13:00:00Z'),
+                       dict(eventAt='2031-01-05T13:00:00Z',eventEndAt='2031-01-05T13:30:00+01:00'),
+                       dict(eventAt='2031-01-05',location='https://example.invalid'),
+                       dict(eventAt='2031-01-05',location='a@b')]:
+            with self.assertRaises(ValueError):
+                mail.normalize(dict(self.item,**change),self.day)
+
     def test_time_and_link_normalization(self):
         self.publish(items=[dict(self.item,deadline='2031-01-06',link='https://mail.google.com/mail/u/0/#all/abc'),
             dict(self.item,source='outlook',link='https://outlook.live.com/owa/?ItemID=demo&exvsurl=1&viewmodel=ReadMessageItem')])
