@@ -169,6 +169,24 @@ class CareerTests(unittest.TestCase):
                 self.assertEqual((d['upcoming'], d['overdue'], d['interview']), ([], 0, 1))
                 self.assertEqual((d['records'][0]['deadline'], d['records'][0]['outcome']), ('', outcome))
 
+    def test_earliest_known_submission_survives_reverse_order_and_undated_parent(self):
+        for day in ('2032-01-09', ''):
+            data = self.tracker([('1', '已提交', day, {}),
+                                 ('2', '已提交', '2032-01-03', dict(sameAs='1'))])
+            self.assertEqual(data['records'][0]['date'], '2032-01-03')
+            self.assertEqual(len(data['records'][0]['attempts']), 2)
+
+    def test_malformed_deadline_does_not_hide_unrelated_records_or_acquire_a_timezone(self):
+        for raw in ('2032-02-30T15:00:00+08:00', '2032-02-02T11:00:00', '待定'):
+            data = self.tracker([
+                ('1', '已收到面试邀请', '2032-01-09', dict(deadline=raw)),
+                ('2', '已收到测评邀请', '2032-01-03', dict(deadline='2032-02-02T11:00:00+08:00'))])
+            d = snapshot(data, NOW)
+            self.assertTrue(d['records'][0]['invalidTime'])
+            self.assertEqual(d['records'][0]['outcome'], '进展中')
+            self.assertEqual([item['id'] for item in d['upcoming']], ['2'])
+            self.assertEqual((d['overdue'], d['applied']), (0, 2))
+
     def test_cycle_does_not_discard_a_role(self):
         data = self.tracker([('1', '已提交', '', dict(sameAs='2')), ('2', '已提交', '', dict(sameAs='1'))])
         self.assertEqual(snapshot(data, NOW)['applied'], 2)

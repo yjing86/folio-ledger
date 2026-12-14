@@ -14,6 +14,7 @@ const careerView=(()=>{
   const refresh=`<button class="cr-soft" id="cr-refresh"><svg class="fl-i" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-1 5M20 4v7h-7"/></svg>刷新</button>`
   root.innerHTML=`<div class="fl-head"><div><h1>求职进展</h1><small id="cr-at" role="status"></small></div>${refresh}</div>
     <div class="fl-panel" id="cr-note" role="status"></div>
+    <p class="cr-notice" id="cr-notice" role="status" hidden></p>
     <div id="cr-view" hidden>
       <div id="cr-kpis" class="fl-panel"></div>
       <div class="cr-columns">
@@ -52,6 +53,15 @@ const careerView=(()=>{
   if(!local)el('note').innerHTML=`投递记录保留在本机。双击「启动 Orbit.command」后，<a href="http://127.0.0.1:${config.demo?4821:4820}/#career">进入求职页 ↗</a>`
   function configure(){
     const records=data.records,applied=records.filter(r=>r.applied)
+    const uncertain=applied.filter(r=>r.invalidTime).length
+    const notices=[]
+    if(uncertain)notices.push(uncertain+' 个岗位的截止时间无效或缺少时区，请核对原通知。')
+    if(choice&&choice.scope!==groupSignature()){
+      choice=null;page=0
+      notices.push('记录已更新，已取消原图表选区。')
+    }
+    el('notice').textContent=notices.join(' ')
+    el('notice').hidden=!notices.length
     filters=[
       ['已投递',applied],['待投与待核',records.filter(r=>!r.applied)],['有截止时间',applied.filter(r=>r.urgent)],
       ['过期待核',applied.filter(r=>r.expired)],['全部',records]
@@ -80,7 +90,8 @@ const careerView=(()=>{
       if(values.includes(before))el(id).value=before
     }
     el('due').innerHTML=data.upcoming.slice(0,3).map(r=>`<button data-record="${esc(r.id)}"><span><b>${esc(r.company)}</b><small>${r.needsReview?'待复核 · ':''}${esc(r.event||'截止')}${r.estimated?' · 推算':''}</small></span><time>${deadline(r)}</time></button>`).join('')||'<p>暂无已知的后续任务截止时间</p>'
-    if(data.overdue||data.upcoming.length>3)el('due').innerHTML+=`<div class="fl-row">${data.overdue?`<button data-tab="3">已过截止，${data.overdue} 项待核 ↗</button>`:''}${data.upcoming.length>3?`<button data-tab="2">全部 ${data.upcoming.length} 项</button>`:''}</div>`
+    const timedRoles=filters[2][1].length
+    if(data.overdue||data.upcoming.length>3||data.upcoming.length>timedRoles)el('due').innerHTML+=`<div class="fl-row">${data.overdue?`<button data-tab="3">已过截止，${data.overdue} 项待核 ↗</button>`:''}${data.upcoming.length>3||data.upcoming.length>timedRoles?`<button data-tab="2">${timedRoles} 个岗位 · ${data.upcoming.length} 项截止</button>`:''}</div>`
     el('info').textContent=`共 ${data.submissions} 次提交，已合并 ${data.submissions-data.applied} 次同岗重投。${records.filter(r=>r.queue==='回执待核').length} 条自述已投待核，未计入已投岗位。${applied.filter(r=>!r.date).length} 个岗位暂无记录日期。`
     el('sources').innerHTML=data.threads.map((id,i)=>`<a href="codex://threads/${esc(id)}">投递简历${i?` (${i+1})`:''} ↗</a>`).join('')
     bars(applied)
@@ -117,13 +128,18 @@ const careerView=(()=>{
     for(const id of ['query','kind','region','state'])el(id).value=''
     el('sort').selectedIndex=0
   }
+  // Deadlines and source metadata can change without changing membership.
+  // Clear a drill-down only when the chart categories or weekly buckets change.
+  function groupSignature(){
+    return JSON.stringify([today(),data.records.map(r=>[r.id,r.applied,r.type,r.region,r.date,r.outcome,r.stage,...Object.keys(labels).map(k=>!!r[k])])])
+  }
   function pick({title,ids}){
-    reset();choice={title,ids:new Set(ids)}
+    reset();choice={title,ids:new Set(ids),scope:groupSignature()}
     render();go()
   }
   function selectTab(index,scroll){
     reset();tab=index
-    if(index===2)el('sort').value='截止时间'
+    if(index===2||index===3)el('sort').value='截止时间'
     render()
     if(scroll)go()
   }
@@ -131,7 +147,7 @@ const careerView=(()=>{
     const marks=Object.keys(labels).filter(k=>r[k]).map(k=>labels[k]+' · '+progress[r[k]])
     const events=r.deadlines??(r.deadline?[r]:[])
     const review=events.some(e=>e.needsReview)
-    const headline=r.urgent?`${review?'待复核 · ':''}${esc(r.event||'截止')} ${deadline(r)}`:r.expired?'截止已过 · 待核':r.outcome
+    const headline=r.urgent?`${review?'待复核 · ':''}${esc(r.event||'截止')} ${deadline(r)}`:r.expired?'截止已过 · 待核':r.invalidTime?'时间待核对':esc(r.outcome)
     const metadata=[r.type,r.region,r.place].filter(Boolean).map(esc).join(' · ')
     const ids=r.attempts.length?r.attempts.map(item=>`#${esc(item.id)}　${esc(item.date||'日期待核')}`).join('　/　'):'#'+esc(r.id)
     return `<details class="cr-item">
@@ -140,6 +156,7 @@ const careerView=(()=>{
         <svg class="fl-i" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary>
       <div><strong>${esc(r.role)}</strong><p>${metadata}</p>
         ${marks.length?`<p class="cr-tags">${marks.map(text=>`<span>${text}</span>`).join('')}</p>`:''}
+        ${r.invalidTime?'<p>有邀请缺少有效时间或时区，请核对原通知。该时间未计入截止日程。</p>':''}
         ${review?'<p><strong>时间待复核</strong>　同一天记录的邀请时间不一致，请对照原通知确认。</p>':''}
         ${events.map(e=>`<p>${esc(e.event||'截止')}　<time datetime="${esc(e.deadline)}">${deadline(e)}</time>（${esc(zoneName(config.book))}时间）${e.needsReview?' · 待复核 #'+esc(e.attemptId):''}${Date.parse(e.deadline)<=Date.now()?' · 已过截止':''}</p>`).join('')}
         ${r.summary?`<p>${esc(r.summary)}</p>`:''}<small>${r.applied?'提交记录':'来源编号'}　${ids}</small></div></details>`
@@ -160,6 +177,7 @@ const careerView=(()=>{
     for(const b of el('tabs').children)b.setAttribute('aria-pressed',Number(b.dataset.tab)===tab)
     el('chip').hidden=!choice
     el('chip').textContent=choice?choice.title+'　×':''
+    el('chip').setAttribute('aria-label',choice?'取消筛选，'+choice.title:'取消筛选')
     const n=Math.ceil(list.length/size)
     page=Math.max(0,Math.min(page,n-1))
     el('results').innerHTML=list.slice(page*size,(page+1)*size).map(entry).join('')||'<p>没有符合条件的岗位。</p>'
@@ -185,7 +203,7 @@ const careerView=(()=>{
   el('group').onchange=flow
   el('prev').onclick=()=>{page--;render();go()}
   el('next').onclick=()=>{page++;render();go()}
-  async function sync(force=false){
+  async function sync(){
     if(!visible||!local)return
     controller?.abort()
     controller=new AbortController()
@@ -197,12 +215,12 @@ const careerView=(()=>{
       const next=await response.json()
       if(id!==serial)return
       if(!response.ok||!next.available)throw Error('Tracker unavailable')
-      const signature=JSON.stringify(next)+today()
+      const signature=JSON.stringify({...next,updated:null})+today()
       el('note').hidden=!next.stale
       if(next.stale)el('note').textContent=`${next.stale} 条补充信息与源表不再匹配，已暂停使用，需复核。`
       el('view').hidden=false
       el('at').textContent=`${config.demo?'演示数据':'本机投递表'} · ${zones.format(new Date(next.updated))} 更新`
-      if(signature!==prior||force){
+      if(signature!==prior){
         data=next;configure();prior=signature
       }else if(!dispose)flow()
       if(jumpTo){
@@ -216,7 +234,7 @@ const careerView=(()=>{
           if(linked){
             reset()
             tab=4
-            choice={title:'关联投递',ids:new Set([linked.id])}
+            choice={title:'关联投递',ids:new Set([linked.id]),scope:groupSignature()}
             render();go()
             const detail=el('results').querySelector('details')
             if(detail)detail.open=true
@@ -236,7 +254,7 @@ const careerView=(()=>{
       if(id===serial)el('refresh').disabled=false
     }
   }
-  el('refresh').onclick=()=>sync(true)
+  el('refresh').onclick=()=>sync()
   const tick=()=>{if(!document.hidden&&Date.now()-updated>=60000)sync()}
   setInterval(tick,30000)
   window.addEventListener('focus',tick)
@@ -244,6 +262,6 @@ const careerView=(()=>{
   return {
     show(){visible=true;sync()},
     hide(){visible=false;serial++;controller?.abort();dispose?.();dispose=null},
-    open(target){jumpTo=target;location.hash='career'}
+    open(target){jumpTo=target;if(visible)sync();else location.hash='career'}
   }
 })()

@@ -108,12 +108,20 @@ def project(key, row, ev):
             event = '面试截止' if marks.get('interview') == 'invited' else '测评截止'
             estimated = any(x in raw for x in ('推算', '未标时区', '约', '邀请发件时间'))
     expired = pending and '已过期' in status
-    if not pending or expired or (deadline and not datetime.fromisoformat(deadline).tzinfo):
+    if not pending or expired:
         deadline = ''
+    invalid = False
+    if deadline:
+        try:
+            invalid = datetime.fromisoformat(deadline).tzinfo is None
+        except (TypeError, ValueError):
+            invalid = True
+        if invalid:
+            deadline = ''
     return dict(id=key, company=company, employer=company.casefold(),
                 role=row['岗位'], place=place, type=kind, region=region, applied=applied, queue=queue,
                 date=day, stage=stage if applied else '', outcome=outcome, **marks,
-                summary=ev.get('summary', ''), deadline=deadline, estimated=estimated, event=event,
+                summary=ev.get('summary', ''), invalidTime=invalid, deadline=deadline, estimated=estimated, event=event,
                 expired=expired, attempts=[dict(id=key, date=day)] if applied else [])
 
 
@@ -122,6 +130,11 @@ def merge_attempts(first, repeats):
     rows = [first, *repeats]
     merged = dict(first, attempts=[a for r in rows for a in r['attempts']],
                   summary=' '.join(dict.fromkeys(r['summary'] for r in rows if r['summary'])))
+
+    # A canonical identifier need not be the earliest dated submission.
+    # Never move a job into a later weekly bar because it was submitted again.
+    merged['date'] = min((r['date'] for r in rows if r['date']), default='')
+    merged['invalidTime'] = False
 
     # An archive can supply missing history but must not override the live tracker.
     # Submission dates are only day-precise. Prefer explicit closure on ties.
@@ -151,6 +164,7 @@ def merge_attempts(first, repeats):
         if owner[field] != 'invited':
             continue
         expired |= owner['expired']
+        merged['invalidTime'] |= owner['invalidTime']
         if not owner['deadline']:
             continue
         # Same-day evidence cannot identify a reschedule. Keep each distinct

@@ -10,7 +10,9 @@
 #cr-view,.cr-columns,.cr-side{display:grid;gap:var(--gap);min-width:0}
 #cr-view{grid-template-columns:minmax(0,1fr)}
 .cr-columns{grid-template-columns:minmax(0,2.1fr) minmax(352px,1fr)}
-#cr-note{margin:0 0 var(--gap);font-size:14px}
+#cr-note,#cr-notice{margin:0 0 var(--gap);font-size:14px}
+#cr-notice{padding:10px 15px;background:var(--soft);border-radius:12px;line-height:1.6;overflow-wrap:anywhere}
+#cr-due .fl-row{flex-wrap:wrap}
 #cr-at{display:block;margin-top:5px}
 #career select,#career input,.cr-soft{border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:8px 12px;font-size:14px;min-height:39px;border-radius:12px;min-width:0}
 .cr-soft{display:inline-flex;align-items:center;justify-content:center;gap:7px}
