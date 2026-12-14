@@ -173,10 +173,21 @@ def publish(db, payload, now):
     for item in items:
         old = db['items'].get(item['id'])
         if old:
-            item['done'] = old['done'] and item['state']=='待处理'
-            schedule = ('state', 'deadline', 'eventAt', 'eventEndAt', 'location', 'estimated')
-            if all((old.get(k) or None) == (item[k] or None) for k in schedule):
+            schedule = ('deadline', 'eventAt', 'eventEndAt', 'location', 'estimated')
+            changed = any((old.get(k) or None) != (item[k] or None) for k in schedule)
+            if not changed and old['state'] == item['state']:
                 item['day'] = old['day']
+            # Completion belongs to the version the user saw. Preserve that
+            # version when a new time or venue needs a separate confirmation.
+            if item['state']=='待处理':
+                item['done'] = old['done']
+                if old.get('completedSchedule'):
+                    item['completedSchedule'] = old['completedSchedule']
+                if old['done'] and changed:
+                    item['completedSchedule'] = {k:old.get(k) for k in schedule}
+                    item['done'] = False
+                if not item['done'] and (old.get('review') or old['done'] and changed):
+                    item['review'] = True
         db['items'][item['id']] = item
     status = 'ready' if 'error' not in sources.values() else 'partial' if 'ok' in sources.values() else 'failed'
     run = dict(day=day, startedAt=started, checkedAt=now.isoformat(), sources=sources, status=status,
@@ -193,23 +204,33 @@ def publish(db, payload, now):
     return run
 
 
+def revision(item):
+    # Never let a stale tab acknowledge a different schedule.
+    fields = ('id','deadline','eventAt','eventEndAt','location','estimated','review')
+    payload = json.dumps([item.get(key) for key in fields], separators=(',', ':'))
+    return hashlib.sha256(payload.encode()).hexdigest()
+
+
 def toggle(db, data):
-    require(set(data)=={'id','done','previous'} and ID.fullmatch(data['id']))
+    require(set(data)=={'id','done','previous','revision'} and ID.fullmatch(data['id']))
     require(type(data['done']) is bool and type(data['previous']) is bool)
     item = db['items'].get(data['id'])
-    if not item or item['state']!='待处理' or item['done']!=data['previous']:
+    if not item or item['state']!='待处理' or item['done']!=data['previous'] or revision(item)!=data['revision']:
         return {'ok':False}
     item['done'] = data['done']
+    if data['done']:
+        item.pop('review',None)
     return {'ok':True}
 
 
 def view(db, now):
     today = now.date().isoformat()
-    last = db['runs'][0] if db['runs'] else None
+    last = next((run for run in db['runs'] if not run['initial']), None)
     status = 'waiting' if not last else last['status'] if last['day']==today else 'stale'
     return dict(date=today, checkedAt=last and last['checkedAt'], status=status,
                 sources=last['sources'] if last else PENDING,
-                items=sorted(db['items'].values(),key=lambda i:i['receivedAt'],reverse=True), runs=db['runs'])
+                items=sorted((dict(i,revision=revision(i)) for i in db['items'].values()),
+                             key=lambda i:i['receivedAt'],reverse=True), runs=db['runs'])
 
 
 def wait(home, seconds, day, current=clock):
@@ -220,13 +241,13 @@ def wait(home, seconds, day, current=clock):
         now = current()
         require(day == now.date().isoformat())
         data = view(db,now)
-        last = data['runs'][0] if data['runs'] else None
-        ready = last and not last['initial'] and last['day']==day
+        ready = data['status'] in ('ready','partial','failed')
         if ready or monotonic() >= until:
             # The brief never receives mailbox links or provider IDs.
             fields = ('category','action','title','summary','deadline','eventAt','estimated','priority','target','state')
-            rows = [{k:i[k] for k in fields} for i in data['items']
-                    if ready and not i['done'] and last['sources'][i['source']]=='ok'
+            rows = [dict({k:i[k] for k in fields}, **({'review':True} if i.get('review') else {}))
+                    for i in data['items']
+                    if ready and not i['done'] and data['sources'][i['source']]=='ok'
                     and (i['day']==day or i['state']=='待处理') and i['state']!='已完成']
             return dict(day=day,status=data['status'] if ready else 'timeout',
                         sources=data['sources'] if ready else PENDING,items=rows)
@@ -248,6 +269,7 @@ def sample(now):
     items[2].update(eventEndAt=at(2,12), location='示例服务中心')
     publish(db,dict(day=now.date().isoformat(),sources=dict.fromkeys(PROVIDERS,'ok'),
                     items=items,startedAt=now.isoformat(),initial=True),now)
+    db['runs'][0]['initial'] = False  # The demo depicts a completed daily check.
     return db
 
 

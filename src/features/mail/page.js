@@ -202,16 +202,17 @@ const mailView=(()=>{
           <span>${esc(item.sender)} · ${esc(providers[item.source])}</span><time title="${esc(stamp(item.receivedAt))}">${esc(due(item.receivedAt))}</time></span>
         <span class="ml-title">${esc(item.title)}</span>
         <span class="ml-excerpt">${esc(item.summary)}</span>
-        <span class="ml-foot"><span class="${done?'ml-ok':pending(item)?'ml-open':''}">${done?'已完成':esc(item.state)}</span>${timing(item)}</span>
+        <span class="ml-foot"><span class="${done?'ml-ok':pending(item)?'ml-open':''}">${done?'已完成':item.review?'日程变更待复核':esc(item.state)}</span>${timing(item)}</span>
         ${svg('m6 9 6 6 6-6')}
       </summary>
       <div class="ml-detail">
+        ${item.review?'<p><b>日程有变</b>原安排已勾选。请核对最新时间和地点，再确认这次变更。</p>':''}
         ${item.location&&item.kind!=='截止'?`<p><b>地点</b>${esc(item.location)}</p>`:''}
         ${item.action?`<p><b>下一步</b>${esc(item.action)}</p>`:''}
         ${item.english?`<p lang="en">${esc(item.english)}</p>`:''}
         <small>收到于 ${esc(stamp(item.receivedAt))} · 北京时间${item.estimated?' · 时间为推算，请核对原件':''}</small>
         <div>${!item.kind?calendarButton(item,'event')+calendarButton(item,'deadline'):''}${linkFor(item)}${target==='#career'&&item.careerId?`<button class="ml-btn" data-career="${esc(item.careerId)}">查看对应投递 →</button>`:target?`<a class="ml-btn" href="${target}">${targets[target]} →</a>`:''}
-          ${canEdit?`<button class="ml-btn" data-toggle="${index}">${item.done?'恢复待办':svg(icons.done)+'标记完成'}</button>`:''}
+          ${canEdit?`<button class="ml-btn" data-toggle="${index}">${item.done?'恢复待办':svg(icons.done)+(item.review?'确认已核对变更':'标记完成')}</button>`:''}
         </div>
       </div>
     </details>`
@@ -346,7 +347,7 @@ const mailView=(()=>{
     let ok=false
     try{
       const r=await fetch('/portal/mail',{method:'PUT',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({id:item.id,done:!item.done,previous:item.done}),signal:ctrl.signal})
+        body:JSON.stringify({id:item.id,done:!item.done,previous:item.done,revision:item.revision}),signal:ctrl.signal})
       ok=r.ok&&(await r.json()).ok
     }catch{}finally{
       clearTimeout(timeout)

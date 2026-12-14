@@ -33,6 +33,11 @@ class MailTests(unittest.TestCase):
     def test_atomic_wait_and_no_yesterday(self):
         self.assertEqual(self.result()['status'],'timeout')
         self.publish(initial=True)
+        preliminary = mail.view(mail.load(self.home), self.now)
+        self.assertEqual(preliminary['status'], 'waiting')
+        self.assertEqual(preliminary['sources'], mail.PENDING)
+        self.assertIsNone(preliminary['checkedAt'])
+        self.assertTrue(preliminary['items'])
         self.assertEqual(self.result()['status'],'timeout')
         with patch.object(mail,'sleep',side_effect=lambda _:self.publish()):
             rows=mail.wait(self.home,3,self.day,lambda:self.now)['items']
@@ -58,7 +63,7 @@ class MailTests(unittest.TestCase):
         row=next(iter(mail.load(self.home)['items'].values()))
         def toggle(previous):
             with mail.edit(self.home) as db:
-                return mail.toggle(db,dict(id=row['id'],previous=previous,done=not previous))['ok']
+                return mail.toggle(db,dict(id=row['id'],previous=previous,done=not previous,revision=mail.revision(row)))['ok']
         self.assertTrue(toggle(False))
         self.assertFalse(toggle(False))
         self.publish()
@@ -67,6 +72,37 @@ class MailTests(unittest.TestCase):
         self.assertEqual(len(self.result()['items']),1)
         self.publish(items=[],retire=[row['id']])
         self.assertFalse(mail.load(self.home)['items'])
+
+    def test_changed_schedule_keeps_original_completion_and_requires_one_review(self):
+        self.publish()
+        key = next(iter(mail.load(self.home)['items']))
+        def complete():
+            with mail.edit(self.home) as db:
+                self.assertTrue(mail.toggle(db,dict(id=key,previous=False,done=True,
+                                                     revision=mail.revision(db["items"][key])))['ok'])
+        complete()
+        self.publish(items=[dict(self.item, summary='更新措辞')])
+        self.assertEqual(self.result()['items'],[])
+        moved = dict(self.item, deadline='2031-01-08T00:00:00Z')
+        for _ in range(2):
+            self.publish(items=[moved])
+            saved = mail.load(self.home)['items'][key]
+            self.assertEqual(saved['completedSchedule']['deadline'],'2031-01-04T08:00:00+08:00')
+            self.assertTrue(self.result()['items'][0]['review'])
+            self.assertNotIn('completedSchedule',self.result()['items'][0])
+        complete()
+        self.publish(items=[moved])
+        self.assertFalse(self.result()['items'])
+        self.assertTrue(mail.load(self.home)['items'][key]['done'])
+
+    def test_stale_tab_cannot_complete_a_rescheduled_item(self):
+        self.publish()
+        original = mail.view(mail.load(self.home),self.now)['items'][0]
+        self.publish(items=[dict(self.item, deadline='2031-01-08T00:00:00Z')])
+        with mail.edit(self.home) as db:
+            self.assertFalse(mail.toggle(db,dict(id=original['id'],previous=False,done=True,
+                                                  revision=original['revision']))['ok'])
+        self.assertEqual(len(self.result()['items']),1)
 
     def test_invalid_batch_never_replaces_last_success(self):
         self.publish()

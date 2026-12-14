@@ -317,10 +317,10 @@ export async function createPortal({
     if (req.method==='GET') return send(JSON.stringify(calendarSnapshot(await mailData('view')).view))
     return readChange(req,fail,async data=>{
       if (!/^[a-f0-9]{32}$/.test(data?.id) || typeof data.done!=='boolean' ||
-          typeof data.previous!=='boolean' || Object.keys(data).length!==3) return fail(400)
+          typeof data.previous!=='boolean' || !/^[a-f0-9]{64}$/.test(data.revision) || Object.keys(data).length!==4) return fail(400)
       if (demo) {
         const row=(await mailData('view')).items.find(i=>i.id===data.id)
-        if (!row || row.state!=='待处理' || row.done!==data.previous) return fail(409)
+        if (!row || row.state!=='待处理' || row.done!==data.previous || row.revision!==data.revision) return fail(409)
         row.done=data.done
       } else if (!(await mailData('toggle',data)).ok) return fail(409)
       return send(JSON.stringify({ok:true}))

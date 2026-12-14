@@ -249,7 +249,7 @@ test('mail only accepts local task changes, never mailbox instructions or cross-
   const id='a'.repeat(32)
   inputs.put('scripts/mail.py',`import json,sys
 if sys.argv[1]=='view':
- print(json.dumps({'items':[dict(id='${id}',state='待处理',done=False)]}))
+ print(json.dumps({'items':[dict(id='${id}',state='待处理',done=False,revision='a'*64)]}))
 else:
  data=json.load(sys.stdin)
  print(json.dumps({'ok':not data['previous']}))
@@ -257,11 +257,13 @@ else:
   for(const demo of [false,true]){
     const request=await host(t,{...inputs,demo})
     const put=(d,h=jsonHeaders)=>request('/portal/mail',h,'PUT',JSON.stringify(d))
-    const action={id,done:true,previous:false}
+    const action={id,done:true,previous:false,revision:'a'.repeat(64)}
     assert.equal((await request('/portal/mail')).json().items[0].done,false)
     assert.equal((await put(action,{})).statusCode,403)
     assert.equal((await put(action,{...jsonHeaders,origin:'https://example.invalid'})).statusCode,403)
     assert.equal((await put({...action,move:true})).statusCode,400)
+    assert.equal((await put({...action,revision:'bad'})).statusCode,400)
+    if(demo)assert.equal((await put({...action,revision:'b'.repeat(64)})).statusCode,409)
     assert.equal((await put(action)).json().ok,true)
     if(demo)assert.equal((await request('/portal/mail')).json().items[0].done,true)
     assert.equal((await put({...action,previous:!demo})).statusCode,409)
