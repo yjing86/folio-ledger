@@ -90,6 +90,34 @@ def check_block(block, fields):
             check_text(value, 48)
 
 
+EVIDENCE = {
+    '#ledger': {'income', 'expense', 'transfer', 'investment', 'pending', 'unpriced', 'all'},
+    '#career': {'due', 'expired'}, '#mail': {'pending', 'calendar', 'today'},
+    '#checks': {'payments', 'fees'}, '#investments': {'month'},
+}
+
+
+def check_evidence(entry):
+    evidence = entry['evidence']
+    if not isinstance(evidence, dict) or set(evidence) != {'start', 'end', 'view', 'comparison', 'next'}:
+        raise ValueError('请提供时间范围、对照依据、下一步和可核对的视图。')
+    try:
+        start, end = (date.fromisoformat(evidence[k]) for k in ('start', 'end'))
+    except (TypeError, ValueError):
+        raise ValueError('依据日期无效。') from None
+    if start.isoformat() != evidence['start'] or end.isoformat() != evidence['end'] or start > end:
+        raise ValueError('依据日期范围无效。')
+    view = evidence['view']
+    href = entry.get('href')
+    if (not isinstance(view, str) or not isinstance(href, str) or href not in ROUTES or
+            view not in EVIDENCE.get(href, {'page'})):
+        raise ValueError('请使用可在本地核对的来源和筛选条件。')
+    if view == 'month' and evidence['start'][:7] != evidence['end'][:7]:
+        raise ValueError('月报依据只能指定一个月份。')
+    check_text(evidence['comparison'], 72)
+    check_text(evidence['next'], 48)
+
+
 def validate(data, day):
     if (not isinstance(data, dict) or not {'date', 'items'} <= data.keys() <= {'date', 'items', 'blocks', 'order'}
             or data['date'] != day.isoformat()):
@@ -113,6 +141,9 @@ def validate(data, day):
         is_block = index >= len(items)
         if is_block:
             check_block(entry, fields)
+        elif 'evidence' in entry:
+            fields.add('evidence')
+            check_evidence(entry)
         if 'href' in entry:
             if not isinstance(entry['href'], str) or entry['href'] not in ROUTES:
                 raise ValueError('简报按钮只能打开受支持的本地页面。')
@@ -184,11 +215,18 @@ def read_day(day: date, now: datetime):
             return None
         generated = now.replace(hour=0, minute=0, second=0, microsecond=0)
         return dict(date=day.isoformat(), generatedAt=generated.isoformat(timespec='seconds'), items=[
-            dict(area='life', title='明早的行程有调整', body='集合时间提前了半小时，今晚先确认出发时间。', source='演示日程'),
+            dict(area='finance', title='月中先核对固定开销', body='打开本月支出明细，区分一次性采购和每月都会发生的费用，再决定下半月预算。',
+                 source='演示账本', action='查看支出', href='#ledger',
+                 evidence=dict(start=day.replace(day=1).isoformat(), end=day.isoformat(), view='expense',
+                               comparison='对照前 12 个月同期。演示账本不代表实际预算。', next='核对大额支出，标出下个月仍会发生的部分。')),
             dict(area='health', title='补全昨天的饮食记录', body='午餐有一条记录待确认，核对后再看当天的统计。', source='演示餐食',
-                 action='核对餐食', href='#health/meals'),
+                 action='核对餐食', href='#health/meals', evidence=dict(
+                     start=(day-timedelta(days=1)).isoformat(), end=(day-timedelta(days=1)).isoformat(),
+                     view='page', comparison='上次核对时已保存，暂未确认。', next='核对后在饮食页单独确认。')),
             dict(area='finance', title='检查设备保修', body='有一件设备将在本月结束保修，先检查是否需要送修。', source='演示设备',
-                 action='查看设备', href='#assets'),
+                 action='查看设备', href='#assets', evidence=dict(
+                     start=day.isoformat(), end=day.isoformat(), view='page',
+                     comparison='检查本月到期的设备，保修范围仍需核实。', next='查看设备详情和保修截止日期。')),
         ], blocks=[
             dict(type='trend', area='finance', title='周末通勤开支在回落', source='演示账本 · 最近四个周末',
                  body='连续三个周末下降。最后一个周末比第一个少花 55 元，先对照出行次数，再判断是否值得调整月票。',

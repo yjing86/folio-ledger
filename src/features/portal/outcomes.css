@@ -1,0 +1,16 @@
+.ob-outcome{min-height:32px;font-weight:600;font-size:13px;padding-inline:2px;color:inherit;text-underline-offset:4px}
+.ob-outcome:hover{text-decoration:underline}
+#fl-history .ob-outcome{color:var(--accent);display:inline-flex;margin-right:14px}
+dialog.ob-result{box-sizing:border-box;width:min(490px,94vw);max-height:90dvh;overflow:auto;color:var(--ink);padding:var(--pad);background:var(--panel);border:1px solid var(--line);border-radius:var(--radius)}
+.ob-result [data-close]{color:var(--muted);width:36px;height:36px;border-radius:50%;background:var(--soft);font-size:22px}
+.ob-result h2{font-size:21px;line-height:1.4;margin:12px 0}
+.ob-result p,.ob-result dl{font-size:14px;line-height:1.65;overflow-wrap:anywhere}
+.ob-result dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px 15px;background:var(--soft);padding:14px;border-radius:var(--control-radius);margin:16px 0 8px}
+.ob-result dt,.ob-result small{color:var(--muted)}
+.ob-result small{display:block;font-size:13px;line-height:1.6}
+.ob-result dd{margin:0}
+.ob-result fieldset{border:0;border-top:1px solid var(--line);padding:10px 0 0;margin:16px 0 0;min-width:0}
+.ob-result legend{font-size:14px;font-weight:600;padding-right:10px}
+.ob-result [role=status]{margin:8px 0}
+.ob-result .ob-group{display:flex;flex-wrap:wrap;max-width:100%}
+.ob-result .ob-group button{font-size:13px;padding-inline:9px;min-height:34px}

@@ -16,6 +16,8 @@ SHORTCUTS = {
 }
 ALLOWED = set('''
 .gitignore
+src/features/portal/outcomes.css
+src/features/portal/outcomes.js
 tests/priorities.test.js
 src/features/portal/priorities.js
 src/features/portal/queue.css

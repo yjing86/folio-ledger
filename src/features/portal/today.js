@@ -125,6 +125,7 @@ const portal=(()=>{
   }
   const link=item=>item.href?`<a href="${esc(item.href)}">${esc(item.action)}${arrow}</a>`:''
   /* @include features/portal/edition.js */
+  /* @include features/portal/outcomes.js */
   function brief(){
     const edition=current(),items=edition?.items||[]
     compose(edition)
@@ -139,7 +140,7 @@ const portal=(()=>{
     if(item){
       title=item.title
       body=item.body
-      cta=`${link(item)}<span>${area[item.area]} · ${esc(item.source)}</span>`
+      cta=`${link(item)}${resultButton(edition,position)}<span>${esc(item.source)}</span>`
     }else if(!local){
       title=ledger.count?'本月结余 '+finance.fmt(ledger.net):'本月还没有已入账明细'
       body=ledger.count?`本月收入 ${finance.fmt(ledger.income)}，净支出 ${finance.fmt(ledger.expense)}。${ledger.unpriced?ledger.unpriced+' 笔缺少汇率，未计入。':''}`:'可以先记一笔收支，或查看过去的月报。'
@@ -160,6 +161,8 @@ const portal=(()=>{
       body=editions.length?'可以先回看最近七日的简报，或处理待核对事项。':'简报生成后，会在这里显示今天最值得关注的变化。'
     }
     find('story').innerHTML=`<h2>${esc(title)}</h2><p>${esc(body)}</p><div>${cta}</div>`
+    const destination=find('story').querySelector('a')
+    if(item?.evidence&&destination)destination.onclick=event=>{event.preventDefault();openEvidence(item)}
   }
   function turn(direction){
     const n=current()?.items.length
@@ -173,8 +176,14 @@ const portal=(()=>{
   const history=find('history')
   find('archive').onclick=()=>{
     find('issues').innerHTML=editions?.map(e=>e.unreadable?`<h3>${dateLabel(e.date)} · 读取失败</h3>`:`<h3>${dateLabel(e.date)} · ${time(e.generatedAt)}</h3>`+
-      (e.items.map(item=>`<div><small>${area[item.area]} · ${esc(item.source)}</small><b>${esc(item.title)}</b><p>${esc(item.body)}</p>${link(item)}</div>`).join('')||(!e.blocks?.length?'<p>当日没有重要新事项。</p>':''))+blocks(e,true)).join('')||
+      (e.items.map((item,i)=>`<div><small>${area[item.area]} · ${esc(item.source)}</small><b>${esc(item.title)}</b><p>${esc(item.body)}</p>${resultButton(e,i)}${link(item)}</div>`).join('')||(!e.blocks?.length?'<p>当日没有重要新事项。</p>':''))+blocks(e,true)).join('')||
       `<p>${editions?'近七日还没有简报。':'简报暂时无法读取。'}</p>`
+    for(const button of find('issues').querySelectorAll('[data-result]')){
+      const edition=editions.find(e=>e.date===button.dataset.day)
+      const item=edition.items[button.dataset.result]
+      const a=button.nextElementSibling
+      if(a&&item.evidence)a.onclick=event=>{event.preventDefault();history.close();openEvidence(item)}
+    }
     history.showModal()
     history.scrollTop=0
   }
@@ -443,6 +452,7 @@ const portal=(()=>{
     visible=false
     request++
     controller?.abort()
+    document.querySelector('dialog.ob-result[open]')?.close()
     history.close()
     inspect.close()
     focus.close()

@@ -40,6 +40,22 @@ class BriefingTests(unittest.TestCase):
         settings.start()
         self.addCleanup(settings.stop)
 
+    def test_scoped_evidence_roundtrips_without_changing_legacy_editions(self):
+        data = dict(start='2028-02-01', end='2028-02-29', comparison='比上期少 2 笔',
+                    next='确认上期支出', view='expense')
+        item = dict(self.item, area='finance', href='#ledger', evidence=data)
+        report = briefing.save(dict(self.payload, items=[item]))
+        self.assertEqual(briefing.load_today(), report)
+        legacy = briefing.save(self.payload)
+        self.assertNotIn('evidence', legacy['items'][0])
+
+    def test_evidence_cannot_escape_a_local_view_or_include_private_detail(self):
+        data = dict(start='2028-02-01', end='2028-02-29', comparison='新增 1 笔', next='查看', view='page')
+        for patch in [dict(start='2028-03-02'), dict(end='2028-02-30'), dict(next='https://invalid'),
+                      dict(view='expense'), dict(view=[]), dict(comparison='心率'), dict(key='x')]:
+            with self.subTest(patch=patch), self.assertRaises(ValueError):
+                briefing.save(dict(self.payload, items=[dict(self.item, evidence={**data, **patch})]))
+
     def test_same_day_write_does_not_duplicate_or_invalidate_an_edition(self):
         self.assertIsNone(briefing.load_today())
         original = briefing.save(self.payload)

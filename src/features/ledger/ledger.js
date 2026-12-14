@@ -318,6 +318,13 @@ const finance = (() => {
     if(location.hash==='#ledger')show('#ledger')
     else location.hash='ledger'
   }
+  function showEvidence({start,end,view:kind}){
+    if(kind==='month')return openMonth(start.slice(0,7))
+    const draft=kind==='pending'
+    const matches=rows.filter(r=>r.日期>=start&&r.日期<=end&&r.状态===(draft?'待确认':'已入账')&&
+      (draft||kind==='all'||(kind==='unpriced'?!fx.quote(r,'CNY'):bucket(r)===kind)))
+    view({ids:new Set(matches.map(r=>r.id)),base:'CNY',evidence:true,comparison:'简报 · '+start+' 至 '+end})
+  }
   const sum=(list,fn=cents)=>list.reduce((n,r)=>n+fn(r),0)
   const group=(list,field,amount=cents)=>{
     const items=new Map()
@@ -392,5 +399,5 @@ const finance = (() => {
   window.addEventListener('online',()=>fx.sync(true))
   setInterval(updateQuotes,60000)
   queueMicrotask(updateQuotes)
-  return {view,show,refresh,snapshot,fmt,yearView,settle,validateImport:items=>currentEdits(items),previewDevices:items=>devices.preview(items),equipment:devices.peek}
+  return {view,show,showEvidence,refresh,snapshot,fmt,yearView,settle,validateImport:items=>currentEdits(items),previewDevices:items=>devices.preview(items),equipment:devices.peek}
 })()
