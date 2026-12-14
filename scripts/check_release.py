@@ -129,6 +129,7 @@ tests/planner-catalog.test.js
 tests/plan-conflicts.test.js
 tests/month-data.test.js
 tests/ledger-sort.test.js
+tests/ledger-recovery.test.js
 tests/trends.test.js
 tests/rewards.test.js
 tests/settlement.test.js

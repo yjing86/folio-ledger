@@ -23,6 +23,7 @@ const finance = (() => {
   const iso=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d
   const fx=createRateService({initial:pack.fx,today,iso,cents,notify:onRates})
   function checked(item){
+    if(!item||typeof item.id!=='string')throw Error('记录编号不符')
     if(/^settlement-\d{4}$/.test(item.id))return annualTarget(item.id.slice(-4),item.amount)
     const r=Object.fromEntries(pack.fields.map(k=>[k,item[k]??'']))
     if(Object.values(r).some(v=>typeof v!=='string'||v.length>500)||
@@ -51,12 +52,42 @@ const finance = (() => {
     r.奖励说明=src?.奖励说明&&r.币种===src.币种&&cents(r)===cents(src)?src.奖励说明:''
     return r
   }
-  const currentEdits=items=>items.filter(r=>!pack.retired.includes(r.id)).map(checked)
-  function read(){
-    try{return new Map(currentEdits(JSON.parse(bookStore.getItem(storageKey)||'[]')).map(r=>[r.id,r]))}
-    catch{ return null }
+  // Read old edits defensively. A missing source is not a new manual expense.
+  // Never pick a winner when multiple changes claim the same identifier.
+  function inspectEdits(items){
+    if(!Array.isArray(items))throw Error('账本更改应为列表')
+    const counts=new Map(),valid=new Map()
+    for(const item of items)counts.set(item?.id,(counts.get(item?.id)||0)+1)
+    let orphan=0,invalid=0
+    for(const item of items){
+      const id=item?.id
+      if(pack.retired.includes(id))continue
+      if(typeof id!=='string'||counts.get(id)!==1){invalid++;continue}
+      if(!fixed.has(id)&&!/^manual-[a-z0-9-]+$/i.test(id)&&!/^settlement-\d{4}$/.test(id)){
+        orphan++
+        continue
+      }
+      try{valid.set(id,checked(item))}catch{invalid++}
+    }
+    const issues=[orphan&&orphan+' 笔找不到原始明细',invalid&&invalid+' 笔格式异常或编号重复'].filter(Boolean)
+    const warning=issues.length?issues.join('，')+'，已隔离。其余 '+valid.size+' 笔本机更改正常加载。':''
+    return {valid,warning}
   }
-  let edits=read(), rows=[], active=[], report=[], missing=[], combined=true, currency='CNY', year=today().slice(0,4),month='', page='', inbound=null, startNew=false
+  // Backup restore and cross-browser transfer must reject the entire invalid
+  // payload. Partial reads are only for viewing and rescuing local data.
+  function currentEdits(items){
+    const {valid,warning}=inspectEdits(items)
+    if(warning)throw Error('备份含有失效或异常记录，未合并任何更改。')
+    return [...valid.values()]
+  }
+  function read(){
+    let raw
+    try{raw=bookStore.getItem(storageKey)}
+    catch{return {valid:null,warning:'无法读取本机更改，请检查浏览器存储权限。'}}
+    try{return {...inspectEdits(JSON.parse(raw??'[]')),raw}}
+    catch{return {valid:new Map(),raw,warning:'本机更改内容损坏，仅显示文件数据。'}}
+  }
+  let {valid:edits,warning}=read(), rows=[], active=[], report=[], missing=[], combined=true, currency='CNY', year=today().slice(0,4),month='', page='', inbound=null, startNew=false
   function merge(){
     const all=new Map(fixed)
     if(edits) for(const [id,r] of edits)if(!id.startsWith('settlement-'))all.set(id,r)
@@ -106,7 +137,7 @@ const finance = (() => {
     }
     const progress=[0]
     for(const n of daily)progress.push(progress.at(-1)+n)
-    return {period,...flow(priced),progress,unpriced,count:priced.length,
+    return {period,...flow(priced),progress,unpriced,count:priced.length,warning,
       pending:rows.filter(row=>row.状态==='待确认').length}
   }
   function switchUnit(value){
@@ -168,19 +199,26 @@ const finance = (() => {
     const btn=container.querySelector('.fx-missing')
     if(btn)btn.onclick=()=>view({status:'已入账',missing:currency,from:btn.dataset.period||(currency==='CNY'?'':'2026'),yearPrefix:btn.dataset.period,base:currency})
   }
-  function commit(changes,removeId){
+  // Compare the stored edit, not a displayed status projected from today's date.
+  const editVersion=(id,source=edits)=>JSON.stringify(source?.get(id)??null)
+  function commit(changes,removeId,expected){
     try{
-      const data=read()
-      if(!data)throw Error('无法读取本机更改，请先检查浏览器存储权限。')
+      const {valid:data,warning:blocked,raw}=read()
+      if(blocked||warning)throw Error('账本已暂停写入，请在「备份与恢复」中检查本机更改。')
+      if(expected!==undefined&&editVersion(changes[0].id,data)!==expected){
+        throw Error('这笔明细已在其他窗口更新或移除。草稿仍留在表单中，请复制改动后重新打开最新记录。')
+      }
       if(removeId)data.delete(removeId)
       changes.forEach(r=>data.set(r.id,checked(r)))
-      bookStore.setItem(storageKey,JSON.stringify([...data.values()]))
+      const next=JSON.stringify([...data.values()])
+      if(bookStore.getItem(storageKey)!==raw)throw Error('本机更改已更新，请刷新后再试。')
+      bookStore.setItem(storageKey,next)
       edits=data
       merge()
       return true
     } catch(e){alert('保存失败。'+e.message);return false}
   }
-  function save(row){
+  function save(row,expected=editVersion(row.id)){
     const r={...row}
     if(!r.id)r.id='manual-'+crypto.randomUUID()
     const auto=r.到期入账==='是'&&r.类型==='收入'
@@ -188,20 +226,48 @@ const finance = (() => {
     if(r.状态==='已入账'&&active.some(x=>x.id!==r.id&&x.日期===r.日期&&x.类型===r.类型&&x.币种===r.币种&&cents(x)===cents(r))){
       if(!confirm('同一天已有同币种、同方向、同金额的记录。确定是另一笔交易吗？'))return false
     }
-    return commit([r])
+    return commit([r],null,expected)
+  }
+  function showWarning(){
+    const old=el('ledger-recovery')
+    if(!warning||!['#today','#home','#ledger','#investments','#rewards','#assets'].includes(page)){
+      old?.remove()
+      return
+    }
+    if(old?.dataset.message===warning)return
+    const bar=document.createElement('div')
+    bar.id='ledger-recovery'
+    bar.className='fn-title'
+    bar.dataset.message=warning
+    bar.setAttribute('role','alert')
+    bar.innerHTML='<strong class="loss">账本暂停写入</strong><span>'+esc(warning)+'</span><button type="button" class="fn-link">备份与恢复 ↗</button>'
+    bar.querySelector('button').onclick=openBackup
+    old?.remove()
+    el('money-nav').after(bar)
   }
   function openBackup(){
+    const {valid,raw,warning:blocked}=read()
     const d=document.createElement('dialog')
     d.className='fn-backup'
-    d.innerHTML='<h2>备份与恢复</h2><p>网页上的新增和修改保存在当前浏览器。备份包含这 '+(edits?.size??0)+' 笔本机更改和本机汇率缓存，换浏览器或清除数据前请先下载。原始导入和截图流水由 Mac 文件保留。</p><div class="fn-tools"><button class="fn-main">下载更改</button><button>恢复备份</button><button>关闭</button></div><input hidden type="file" accept=".json">'
-    const [out,load,exit]=d.querySelectorAll('button'),file=d.querySelector('input')
-    out.onclick=()=>{
+    const rescue=blocked&&typeof raw==='string'
+    const message=blocked?'<p role="alert"><strong class="loss">'+esc(blocked)+'</strong></p><p>为保留原记录，已暂停写入与恢复。'+
+      (rescue?'先下载完整原文并妥善保存，核对原始明细后再刷新。原文包含异常内容，不能直接作为备份导入。':'')+'</p>':
+      '<p>网页上的新增和修改保存在当前浏览器。备份包含这 '+valid.size+' 笔本机更改和本机汇率缓存，换浏览器或清除数据前请先下载。原始导入和截图流水由 Mac 文件保留。</p>'
+    d.innerHTML='<h2>备份与恢复</h2>'+message+'<div class="fn-tools">'+
+      '<button class="fn-main">'+(blocked?'只下载有效更改':'下载更改')+'</button><button>恢复备份</button><button>关闭</button>'+
+      (rescue?'<button class="fn-main">下载完整原文</button>':'')+'</div><input hidden type="file" accept=".json">'
+    const [out,load,exit,original]=d.querySelectorAll('button'),file=d.querySelector('input')
+    function download(content,name,type){
       const a=document.createElement('a')
-      a.href=URL.createObjectURL(new Blob([JSON.stringify({version:2,demo:config.demo,changes:[...edits.values()],quotes:fx.snapshot()},null,2)],{type:'application/json'}))
-      a.download='本机账本更改-'+today()+'.json'
-      d.append(a);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+      a.href=URL.createObjectURL(new Blob([content],{type}))
+      a.download=name
+      d.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
     }
-    out.disabled=!edits
+    if(original)original.onclick=()=>download(raw,'本机账本原文-'+today()+'.txt','text/plain;charset=utf-8')
+    out.onclick=()=>download(JSON.stringify({version:2,demo:config.demo,changes:[...valid.values()],quotes:fx.snapshot()},null,2),
+      '本机账本更改-'+today()+'.json','application/json')
+    out.disabled=!!blocked&&!valid?.size
+    load.disabled=!!blocked
     load.onclick=()=>file.click()
     file.onchange=async()=>{
       const f=file.files[0];if(!f)return
@@ -239,7 +305,7 @@ const finance = (() => {
     const type=['expense','income'].includes(bucket(r))?reportingKind(r):''
     return type===r.类型?r:{...r,类型:type}
   }
-  const ledger=createLedgerUI({deviceAction:r=>devices.action(deviceRow(r)),transferLabels:pack.transfers,categoryGroup,settle,yearOf,bucket,signed,zone:()=>config.book,rows:()=>rows,save,today,fmt,cents,openBackup,fx,rateBar,paintRate})
+  const ledger=createLedgerUI({deviceAction:r=>devices.action(deviceRow(r)),transferLabels:pack.transfers,categoryGroup,settle,yearOf,bucket,signed,zone:()=>config.book,rows:()=>rows,editVersion,save,today,fmt,cents,openBackup,fx,rateBar,paintRate})
   function view(f={},create=false){
     inbound={base:combined?currency:'CNY',...f};startNew=create
     if(location.hash==='#ledger')show('#ledger')
@@ -285,6 +351,7 @@ const finance = (() => {
   const devices=createInventory({rows:()=>rows.map(deviceRow),categoryGroup,fmt,cents,fx,today,iso,esc,view,rateBar,paintRate,codes})
   function show(hash,refreshing=false){
     page=hash
+    showWarning()
     if(page!=='#assets')devices.notice()
     if(page!=='#ledger'){ledger.close();document.querySelector('.fn-backup')?.close()}
     if(page==='#ledger'){
@@ -306,7 +373,8 @@ const finance = (() => {
   function refresh(){
     if(year===previousYear)year=today().slice(0,4)
     previousYear=today().slice(0,4)
-    edits=read();merge();show(page,true);fx.sync()
+    ;({valid:edits,warning}=read())
+    merge();show(page,true);fx.sync()
   }
   bookStore.watch(e=>{
     if(!e.key||e.key===storageKey)refresh()

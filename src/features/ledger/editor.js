@@ -148,7 +148,7 @@ function createLedgerUI(api) {
   const number=n=>n.toLocaleString('zh-CN')
   const uniq=values=>[...new Set(values.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'zh-CN'))
   const format=(value,code)=>code?api.fmt(value,code):'—'
-  let rows=[], matched=[], filters={}, page=1, editing, timer
+  let rows=[], matched=[], filters={}, page=1, editing, initialVersion, timer
   const dialog=get('editor'), form=get('form'),audit=get('audit')
   const field=k=>form.elements.namedItem(k)
   const zones={
@@ -513,6 +513,7 @@ function createLedgerUI(api) {
     for(const k of ['金额','日期','币种','分类'])field(k).required=booked
   }
   function edit(row){
+    initialVersion=api.editVersion(row?.id)
     const kind=['支出','收入','退款'].includes(filters.type)?filters.type:
       filters.type==='转入'||filters.flow==='income'||incoming.has(filters.category)?'收入':'支出'
     const category=filters.category==='历史补充'?'':filters.category||''
@@ -545,7 +546,7 @@ function createLedgerUI(api) {
     if(audit.open)audit.close()
   }
   function commit(record){
-    if(api.save(record)!==true)return
+    if(api.save(record,initialVersion)!==true)return
     close()
     refresh()
   }
