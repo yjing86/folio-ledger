@@ -6,6 +6,7 @@ const folioCommands=(()=>{
     ['财务总览','月度结余与财务建议','#home'],
     ['交易明细','筛选、补录和导出','#ledger'],
     ['收支统计','月报、年报、投资结算','#investments'],
+    ['求职进展','投递、桑基图、测评与面试','#career'],
     ['健康总览','趋势和指标','#health'],
     ['饮食记录','记餐、Google Drive 同步','#health/meals'],
     ['检查记录','报告与日期对比','#health/records'],

@@ -1,4 +1,4 @@
-const sectionsByHash={'#today':'today','#home':'home','#ledger':'ledger','#assets':'assets','#health':'health',
+const sectionsByHash={'#today':'today','#home':'home','#ledger':'ledger','#assets':'assets','#health':'health','#career':'career',
   '#rewards':'rewards','#checks':'checks','#investments':'investments','#cards':'wallet','#plan':'plan','#points':'points'}
 // Measure the real header after font, zoom, reminder count and orientation changes.
 function pinNavigation(){
@@ -48,6 +48,8 @@ function showPage(){
   if(current==='#points')pointsView.show()
   if(current==='#health')healthView.show(location.hash.split('/')[1])
   else healthView.hide()
+  if(current==='#career')careerView.show()
+  else careerView.hide()
   finance.show(current)
   if(current==='#today')portal.show()
   else portal.hide()

@@ -46,6 +46,10 @@ src/features/assets/editor.js
 src/features/assets/model.js
 src/features/portal/transfer.css
 src/features/portal/commands.js
+src/features/career/sankey.js
+src/features/career/sankey.css
+src/features/career/page.js
+src/features/career/page.css
 src/features/portal/shell.css
 src/features/portal/today.js
 src/features/portal/edition.js
