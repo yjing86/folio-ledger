@@ -443,6 +443,12 @@ def test_inbox_migration():
     with tempfile.TemporaryDirectory() as d:
         home = Path(d).resolve()
         project = home/'Desktop'/'Finance'/'Folio'
+        app = home/'Desktop'/'Orbit'/'app'
+        incoming, shortcuts = scanner._inboxes(app, home)
+        assert incoming == app.parent/'记账待导入'
+        assert list(scanner._inbox_roots(incoming, shortcuts, home)) == [
+            incoming, project.parent/'记账待导入', shortcuts]
+        assert not project.parent.exists()
         primary, old = scanner._inboxes(project, home)
         assert primary == project.parent/'记账待导入'
         assert old == home/'Library/Mobile Documents/iCloud~is~workflow~my~workflows/Documents/记账待导入'

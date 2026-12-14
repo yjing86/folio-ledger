@@ -22,11 +22,20 @@ folder = DATA / '日常记账' / '流水'
 
 
 def _inboxes(project, home):
-    """Enable the sibling inbox only for projects under ~/Desktop/Finance."""
+    """Enable extra desktop inboxes only in known layouts."""
     shortcuts = home / 'Library/Mobile Documents/iCloud~is~workflow~my~workflows/Documents/记账待导入'
-    if project.parent == (home / 'Desktop' / 'Finance').resolve():
+    if project.parent in ((home / 'Desktop' / name).resolve() for name in ('Orbit', 'Finance')):
         return project.parent / '记账待导入', shortcuts
     return shortcuts, None
+
+
+def _inbox_roots(primary, legacy, home):
+    yield primary
+    # A phone with stale shortcut settings may still deliver to the old inbox.
+    # Never create that folder or scan other personal Finance files.
+    if primary == (home / 'Desktop/Orbit').resolve() / '记账待导入':
+        yield home / 'Desktop/Finance/记账待导入'
+    yield legacy
 
 
 inbox, legacy_inbox = _inboxes(base.parent, Path.home()) if not DEMO else (None, None)
@@ -127,7 +136,7 @@ def _paths():
     _private_only()
     # Scan the primary inbox first so hash deduplication favors files in their new location.
     readable = False
-    for root in (inbox, legacy_inbox):
+    for root in _inbox_roots(inbox, legacy_inbox, Path.home()):
         if root is None:
             continue
         try:

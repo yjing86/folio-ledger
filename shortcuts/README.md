@@ -10,7 +10,7 @@ Use these two signed Apple Shortcuts to collect financial information for the [F
 ## Set up on iPhone
 
 1. Download each raw `.shortcut` file from GitHub. Open it in Shortcuts and review the actions before adding it. The text prompt and inbox folder name are in Chinese.
-2. In both shortcuts, inspect the **Save File** action and select the same parent folder. Use **iCloud Drive → Shortcuts** for the standard inbox. For a repository directly inside a synced Desktop folder named `Finance`, you can instead choose **iCloud Drive → Desktop → Finance**. Keep the subpath starting with `/记账待导入/` intact. Selecting the inbox itself as the parent would duplicate that directory.
+2. In both shortcuts, inspect the **Save File** action and select the same parent folder. Use **iCloud Drive → Shortcuts** for the standard inbox. For a repository directly inside a synced Desktop folder named `Orbit`, you can instead choose **iCloud Drive → Desktop → Orbit**. Keep the subpath starting with `/记账待导入/` intact. Selecting the inbox itself as the parent would duplicate that directory.
 3. On supported iPhones, assign **Folio Capture** to **Settings → Action Button → Shortcut**. Hold the button while the intended screen is visible. For an existing screenshot, use the share sheet in Photos.
 4. Run **Folio Note** to add details such as a missing tip, the currency, or which images show the same purchase. A note can also describe a separate financial item, such as a points expiration date. A note alone does not post a transaction.
 5. Test with a harmless image and a short note. After iCloud sync, run `python3 scripts/transactions.py inbox` from the repository root with a personal ledger configured. Check that both files appear. The daily review must be configured separately.

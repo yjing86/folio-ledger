@@ -172,7 +172,7 @@ Use `单笔修正` in `设置.json` for exceptions keyed by transaction ID. For 
 
 Download the signed [Folio Capture](shortcuts/Folio%20Capture.shortcut) and [Folio Note](shortcuts/Folio%20Note.shortcut) workflows. Follow the [setup guide](shortcuts/README.md) to select your own iCloud folder. The optional macOS workflow uses an iPhone Shortcut to save files and a local task to interpret them. The CLI accepts structured transactions and keeps the original evidence in iCloud.
 
-By default, the inbox is **iCloud Drive → 快捷指令 → 记账待导入**. If the repository is directly under `~/Desktop/Finance/`, Orbit checks the sibling `记账待导入/` directory first, then the Shortcuts inbox. With Desktop syncing enabled, the former is accessible from **iCloud Drive → 桌面 → Finance**. Files are deduplicated by content across both locations.
+By default, the inbox is **iCloud Drive → 快捷指令 → 记账待导入**. For `~/Desktop/Orbit/app/`, choose **iCloud Drive → 桌面 → Orbit** in both shortcuts. The scanner checks the sibling `记账待导入/` first and reads the previous `Finance/记账待导入/` and Shortcuts inboxes if present. It never creates the old folders and deduplicates files by content across locations.
 
 Save files at the inbox root or in `YYYY-MM-DD/` subdirectories. Files from a single share can use the naming pattern `YYYY-MM-DD_HHmmssSSS_123456_01.png` and a matching `.txt` name. The six-digit value identifies the batch and the final number identifies a file within it.
 
