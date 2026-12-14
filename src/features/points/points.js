@@ -44,7 +44,8 @@ const pointsView = (() => {
       if (s && dateOK(s.updated) && Array.isArray(s.lots) && s.lots.every(b=>dateOK(b.date) && (b.amount==null || Number.isFinite(b.amount))) &&
           (s.balance===null || Number.isFinite(s.balance))) return s
     } catch {}
-    return {balance:p.balance, lots:p.lots, updated:p.updated||stamp, memo:''}
+    // Keep the original batches intact until validation and storage both succeed.
+    return {balance:p.balance, lots:p.lots.map(lot=>({...lot})), updated:p.updated||stamp, memo:''}
   }
   function live(p) {
     const s=state(p)

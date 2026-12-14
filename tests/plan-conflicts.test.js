@@ -93,3 +93,22 @@ test('a stale bulk edit never replaces newer data, and cancel applies deferred s
     assert.equal(t.view.counts().applied,1)
   }
 })
+
+test('a failed first points write keeps the reminder active and one retry saves the intended change',()=>{
+  const p={id:'demo',name:'Example',type:'航空',unit:'pts',balance:100,
+    lots:[{date:'2027-01-12',amount:100}],spend:[],validity:[],sources:{}}
+  const t=tab(points,{pointData:[p]})
+  t.el('points').hidden=true
+  t.click('points',{action:'detail',pt:p.id})
+  assert.equal(t.view.alerts(),1)
+  const {setItem}=t.bookStore
+  t.bookStore.setItem=()=>{throw Error('quota')}
+  t.click('ptBody',{action:'done',index:'0'})
+  assert.match(t.el('ptError').textContent,/保存失败/)
+  assert.equal(t.view.alerts(),1)
+  t.bookStore.setItem=setItem
+  t.click('ptBody',{action:'done',index:'0'})
+  assert.equal(t.view.alerts(),0)
+  assert.equal(JSON.parse(t.bookStore.getItem('finance-points-v1:demo')).lots[0].done,true)
+  assert.equal(p.lots[0].done,undefined)
+})
