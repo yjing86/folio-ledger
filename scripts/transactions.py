@@ -14,8 +14,8 @@ import tempfile
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from folio.config import DATA, DEMO, ZONE
-from folio.ledger import apply_purpose, history_rows
-from folio import exchange_rates
+from folio.ledger import apply_purpose
+from folio import exchange_rates, ledger
 
 base = Path(__file__).resolve().parent
 folder = DATA / '日常记账' / '流水'
@@ -230,7 +230,24 @@ def pending():
 
 
 def key(r):
-    return tuple(r[k] for k in ['日期', '币种', '金额', '类型'])
+    # Legacy screenshots may store 70 or 70.0 while new imports always use 70.00.
+    value = str(r['金额'])
+    if re.fullmatch(r'[0-9]{1,12}(\.[0-9]{1,2})?', value):
+        value = format(Decimal(value), '.2f')
+    return r['日期'], r['币种'], value, r['类型']
+
+
+def history_rows():
+    """Duplicate candidates only. Never post the original and linked amounts twice."""
+    links = ledger.reward_links()
+    if not links:
+        yield from ledger.history_rows(links)
+        return
+    baseline, effective = ledger.ledger_sources(links)
+    # entries() covers raw screenshots. Keep each export's original key too,
+    # then add the actual receipt key for rewards from either source.
+    yield from baseline
+    yield from (row for row in effective if row['id'] in links)
 
 
 def _transactions(rows):

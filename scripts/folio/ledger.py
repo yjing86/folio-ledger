@@ -3,6 +3,7 @@ from collections import defaultdict
 from datetime import date, datetime
 from decimal import Decimal, ROUND_HALF_UP, localcontext
 import json
+import re
 
 from .config import DATA, SETTINGS, ZONE
 from .classification import CORRECTIONS, classify
@@ -41,16 +42,49 @@ def reward_links():
     return links
 
 
-def history_rows(rewards=None):
-    """导出底稿保持不变。先去重，再用到账凭证覆盖同一笔流水的日期、币种和金额。"""
+def _manual_rate(value):
+    """Match the browser's validRate contract before projecting any receipt."""
+    if value is None or value == '':
+        return ''
+    text = str(value)
+    if not re.fullmatch(r'[0-9]{1,7}(?:\.[0-9]{1,12})?', text) or not 0 < Decimal(text) <= 10**6:
+        raise ValueError('手填汇率须为正数、不超过 1000000，且最多保留 12 位小数')
+    return text
+
+
+def _apply_reward(row, reward):
+    received = amount(reward['确认到账'])
+    currency = reward['币种']
+    if (row['类型'] != '收入' or row['分类'] not in ('银行奖励', '返现奖励') or
+            not received.is_finite() or not 0 < received < 10**12 or
+            received != received.quantize(Decimal('.01')) or currency not in ('USD', 'CNY', 'HKD')):
+        raise ValueError('请核对奖励的收入分类、原币和到账金额')
+    rate = _manual_rate(reward.get('汇率'))
+    if currency == 'CNY' and rate:
+        if Decimal(rate) != 1:
+            raise ValueError('人民币奖励无需手填汇率')
+        rate = ''
+    row.update(币种=currency, 金额=format(received, '.2f'), 状态='已入账',
+               日期=date.fromisoformat(reward['到账日期']).isoformat(),
+               商户=' · '.join(filter(None, [reward['银行'], reward.get('项目')])),
+               汇率=rate, 奖励说明=reward.get('奖励说明', ''))
+
+
+def _history_pairs(linked, scan_ids=None):
+    """Yield the effective ledger row and its pre-receipt reconciliation basis."""
     cutoff = SETTINGS.get('导出日期')
     source = json.loads((BOOK / '历史流水.json').read_text())
-    linked = reward_links() if rewards is None else rewards
     ids = {r['id'] for r in source}
     duplicates = {key: edit['重复于'] for key,edit in CORRECTIONS.items() if edit.get('重复于')}
     kept = ids - duplicates.keys()
-    if not set(duplicates) <= ids or not set(duplicates.values()) <= kept or not linked.keys() <= kept:
+    unresolved = linked.keys() - kept
+    if unresolved and scan_ids is None:
+        scan_ids = {r['id'] for r in scan_rows(linked)}
+    if (not set(duplicates) <= ids or not set(duplicates.values()) <= kept or
+            not unresolved <= (scan_ids or set())):
         raise ValueError('重复项或奖励关联的流水不存在，请核对流水编号')
+    if scan_ids and ids & scan_ids:
+        raise ValueError('流水编号重复')
     for r in source:
         if r['id'] in duplicates:
             continue
@@ -64,32 +98,34 @@ def history_rows(rewards=None):
         reward = linked.get(r['id'])
         if '金额' in edit:
             value = amount(edit['金额'])
-            if (reward or not value.is_finite() or not 0 < value < 10**12 or
+            if (reward is not None or not value.is_finite() or not 0 < value < 10**12 or
                     value != value.quantize(Decimal('.01'))):
                 raise ValueError('修正金额应为正数且精确到分，银行奖励请在奖励记录中修正')
             r.update(原金额=r['金额'], 金额=format(value, '.2f'))
-        if reward:
-            received = amount(reward['确认到账'])
-            currency = reward['币种']
-            if (r['类型'] != '收入' or r['分类'] not in ('银行奖励','返现奖励') or
-                    not received.is_finite() or received <= 0 or received != received.quantize(Decimal('.01')) or
-                    currency not in ('USD','CNY','HKD')):
-                raise ValueError('请核对奖励的收入分类、原币和到账金额')
-            r.update(币种=currency, 金额=format(received,'.2f'), 状态='已入账',
-                     日期=date.fromisoformat(reward['到账日期']).isoformat(),
-                     商户=' · '.join(filter(None,[reward['银行'],reward.get('项目')])),
-                     汇率=reward.get('汇率',''), 奖励说明=reward.get('奖励说明',''))
+        basis = r
+        if reward is not None:
+            # Replacing a CNY export with a foreign receipt must not create a second
+            # payment via a historical gap, even if the receipt changes the year.
+            basis = r.copy()
+            _apply_reward(r, reward)
         elif edit.get('到期入账') and r['类型'] == '收入':
             # 汇总使用交易日期做截止，未来收入仅到期后纳入。
             r.update(到期入账='是', 状态='已入账')
         elif cutoff and r['日期'] > cutoff and r['状态'] == '已入账':
             r['状态'] = '预记'
         apply_purpose(r, edit)
+        yield r, basis
+
+
+def history_rows(rewards=None):
+    """Return effective export rows only, after duplicate and receipt checks."""
+    for r, _ in _history_pairs(reward_links() if rewards is None else rewards):
         yield r
 
 
-def scan_rows():
+def scan_rows(rewards=None):
     """Keep the original transaction ID even when later evidence arrives."""
+    rewards = reward_links() if rewards is None else rewards
     receipts = []
     linked = defaultdict(list)
     for source in sorted((BOOK / '流水').glob('*.json')):
@@ -117,13 +153,25 @@ def scan_rows():
             notes = list(dict.fromkeys(s['note'] for s in extra if s.get('note')))
             if notes:
                 item['备注'] = ' · '.join(filter(None, [item.get('备注'), *notes]))[:500]
+            if key in rewards:
+                _apply_reward(item, rewards[key])
             apply_purpose(item, CORRECTIONS.get(key))
             yield dict(item, id=key, 来源=label, 定位=provenance)
 
 
+def ledger_sources(rewards):
+    scans = list(scan_rows(rewards))
+    baseline, rows = [], []
+    for row, basis in _history_pairs(rewards, {r['id'] for r in scans}):
+        baseline.append(basis)
+        rows.append(row)
+    rows.extend(scans)
+    return baseline, rows
+
+
 def ledger_rows():
-    yield from history_rows()
-    yield from scan_rows()
+    _, rows = ledger_sources(reward_links())
+    yield from rows
 
 
 def annual(rows, historical, today):
@@ -169,8 +217,9 @@ def consolidated(rows, quotes, today):
         rates = quotes.get(r['日期'], {}).get('rates', {})
         with localcontext() as ctx:
             ctx.prec = 50
-            if r.get('汇率'):
-                value = Decimal(r['金额']) * Decimal(r['汇率'])
+            manual = _manual_rate(r.get('汇率'))
+            if manual:
+                value = Decimal(r['金额']) * Decimal(manual)
             elif rates.get(r['币种']) and rates.get('CNY'):
                 value = Decimal(r['金额']) * Decimal(rates['CNY']) / Decimal(rates[r['币种']])
             else:
@@ -183,8 +232,7 @@ def consolidated(rows, quotes, today):
 
 def embed(template, historical):
     rewards = reward_links()
-    source = list(history_rows(rewards))
-    rows = source + list(scan_rows())
+    source, rows = ledger_sources(rewards)
     adjustments, audit = reconcile(source, historical)
     all_rows = rows + adjustments
     if len({r['id'] for r in all_rows}) != len(all_rows):

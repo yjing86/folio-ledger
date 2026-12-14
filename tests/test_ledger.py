@@ -509,7 +509,7 @@ class PageIds(HTMLParser):
 
 def test_data():
     original = data('日常记账/历史流水.json')
-    source = list(book.history_rows())
+    source, _ = book.ledger_sources(book.reward_links())
     excluded = {k for k,v in book.CORRECTIONS.items() if v.get('重复于')}
     assert len(source) == len({r['id'] for r in source}) == len(original)-len(excluded)
     assert {r['id'] for r in source} == {r['id'] for r in original}-excluded
