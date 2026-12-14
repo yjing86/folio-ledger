@@ -226,7 +226,7 @@ def load_today():
     return read_day(now.date(), now)
 
 
-def history():
+def history(include_failures=False):
     now = clock()
     results = []
     for offset in range(7):
@@ -235,6 +235,8 @@ def history():
             report = read_day(day, now)
         except (ValueError, OSError, OverflowError):
             print(day.isoformat(), '简报读取失败，已跳过。', file=sys.stderr)
+            if include_failures:
+                results.append(dict(date=day.isoformat(), unreadable=True, items=[], blocks=[]))
             continue
         if report is not None:
             results.append(report)
@@ -246,7 +248,7 @@ def main():
     parser.add_argument('command', nargs='?', default='status', choices=('status', 'save', 'today', 'history'))
     command = parser.parse_args().command
     if command == 'history':
-        return history()
+        return history(include_failures=True)
     if command == 'today':
         return load_today()
     now = clock()

@@ -98,7 +98,8 @@ const portal=(()=>{
     find('hello').textContent=hour<5?'夜深了':hour<11?'早上好':hour<14?'中午好':hour<18?'下午好':'晚上好'
     find('date').innerHTML=`${dateLabel(day)}，星期${'日一二三四五六'[new Date(day).getUTCDay()]}<span> · ${esc(zoneName(config.book))}时间</span>`
   }
-  const current=()=>editions?.find(e=>e.date===today())
+  const current=()=>editions?.find(e=>!e.unreadable&&e.date===today())
+  const unreadable=()=>editions?.some(e=>e.unreadable&&e.date===today())
   const readKey=()=>`folio-brief:${current().date}:${current().generatedAt}`
   function readMask(){
     try{return Number(bookStore.getItem(readKey()))||0}catch{return 0}
@@ -144,6 +145,9 @@ const portal=(()=>{
     }else if(editions===null){
       title='暂时无法读取简报'
       body='请检查本机服务，再点击下方刷新。'
+    }else if(unreadable()){
+      title='今天的简报读取失败'
+      body='文件未通过检查或暂时无法打开。请检查本机文件后刷新，其他日期仍可查看。'
     }else{
       title='今天的简报还未生成'
       body=editions.length?'可以先回看最近七日的简报，或处理待核对事项。':'简报生成后，会在这里显示今天最值得关注的变化。'
@@ -161,7 +165,7 @@ const portal=(()=>{
   find('pager').lastElementChild.onclick=()=>turn(1)
   const history=find('history')
   find('archive').onclick=()=>{
-    find('issues').innerHTML=editions?.map(e=>`<h3>${dateLabel(e.date)} · ${time(e.generatedAt)}</h3>`+
+    find('issues').innerHTML=editions?.map(e=>e.unreadable?`<h3>${dateLabel(e.date)} · 读取失败</h3>`:`<h3>${dateLabel(e.date)} · ${time(e.generatedAt)}</h3>`+
       (e.items.map(item=>`<div><small>${area[item.area]} · ${esc(item.source)}</small><b>${esc(item.title)}</b><p>${esc(item.body)}</p>${link(item)}</div>`).join('')||(!e.blocks?.length?'<p>当日没有重要新事项。</p>':''))+blocks(e,true)).join('')||
       `<p>${editions?'近七日还没有简报。':'简报暂时无法读取。'}</p>`
     history.showModal()
@@ -401,7 +405,7 @@ const portal=(()=>{
       load('briefings',signal).then(data=>{
         if(id!==request)return
         if(data?.[0]?.generatedAt!==editions?.[0]?.generatedAt)position=0
-        editions=data
+        editions=Array.isArray(data)?data:null
         brief()
       })
     ])

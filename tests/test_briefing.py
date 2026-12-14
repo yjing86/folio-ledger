@@ -105,6 +105,8 @@ class BriefingTests(unittest.TestCase):
             briefing.load_today()
         with redirect_stderr(io.StringIO()):
             self.assertEqual(briefing.history(), [])
+            self.assertEqual(briefing.history(include_failures=True),
+                             [dict(date='2028-03-01',unreadable=True,items=[],blocks=[])])
 
     def test_composed_edition_roundtrips_and_preserves_snapshot_order(self):
         blocks = [self.trend]
