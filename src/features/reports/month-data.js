@@ -5,7 +5,7 @@ function monthData(options){
 }
 
 // Dates are ledger calendar days. UTC arithmetic keeps the host time zone out of comparisons.
-function monthAverage({period,today,rows,missing=[],bucket,signed,categoryGroup,flow,count=3}){
+function monthAverage({period,today,rows,missing=[],bucket,signed,categoryGroup,flow,count=12}){
   if(!Number.isInteger(count)||count<1)throw new RangeError('比较月份数须为正整数')
   const currentMonth=today.slice(0,7)
   const partial=period===currentMonth

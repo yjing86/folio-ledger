@@ -1,5 +1,5 @@
   // An empty selection follows the ledger's current month, including at midnight.
-  let reportMode='month',selectedMonth='',changeSide='expense',comparisonCount=3
+  let reportMode='month',selectedMonth='',changeSide='expense',comparisonCount=12
   const baselineTitle=data=>data.count===1?'上月':'前 '+data.count+' 个月均值'
   function reportPage(){
     const monthly=reportMode==='month'

@@ -103,7 +103,7 @@ test('empty, transfer-only, and future periods do not create comparisons against
   assert.deepEqual(future.changes,[])
 })
 
-test('the default average compares three adjacent periods using only days elapsed in the selected month',()=>{
+test('the three-month average compares three adjacent periods using only days elapsed in the selected month',()=>{
   const m=average('2032-02','2032-02-03',[
     tx('2031-10-01','餐饮',-800),tx('2031-11-01','酒店',-80),
     tx('2031-11-02','餐饮',-40),tx('2031-11-04','餐饮',-1000),
@@ -111,7 +111,7 @@ test('the default average compares three adjacent periods using only days elapse
     tx('2032-01-01','餐饮',-45),tx('2032-01-03','餐饮',5),
     tx('2032-01-02','家庭支持',180,'transfer'),tx('2032-01-02','投资收益',6,'investment'),
     tx('2032-02-02','餐饮',-100),tx('2032-02-03','购物',-30)
-  ],[{日期:'2032-01-04'}])
+  ],[{日期:'2032-01-04'}],3)
   assert.equal(m.count,3)
   assert.equal(m.previous,'2032-01')
   assert.deepEqual(m.periods,['2031-11','2031-12','2032-01'])
@@ -139,12 +139,12 @@ test('shorter months keep their month-end total through the last comparison day'
     tx('2028-03-30','交通',-90),tx('2028-03-31','交通',-45),
     tx('2028-04-05','交通',-5)
   ]
-  const full=average('2028-04','2028-05-01',rows)
+  const full=average('2028-04','2028-05-01',rows,[],3)
   assert.equal(full.days,30)
   assert.equal(full.priorDays,31)
   assert.deepEqual(full.series.prior.slice(-4),[0,20,50,75])
   assert.equal(full.series.prior.at(-1),full.prior.expense)
-  const partial=average('2028-04','2028-04-30',rows)
+  const partial=average('2028-04','2028-04-30',rows,[],3)
   assert.equal(partial.priorDays,30)
   assert.deepEqual(partial.series.prior.slice(-3),[0,20,50])
   assert.equal(partial.prior.expense,50)
@@ -155,7 +155,7 @@ test('a missing, transfer-only or unpriced month disables the entire comparison 
     tx('2030-01-01','交通',-200),tx('2030-02-01','住房押金',-500,'transfer'),
     tx('2030-04-02','餐饮',-10),tx('2030-05-02','购物',-50),tx('2030-05-03','交通',-75)
   ]
-  const m=average('2030-05','2030-05-07',rows,[{日期:'2030-04-06'},{日期:'2030-04-07'}])
+  const m=average('2030-05','2030-05-07',rows,[{日期:'2030-04-06'},{日期:'2030-04-07'}],3)
   assert.equal(m.canCompare,false)
   assert.deepEqual(m.incomplete,['2030-02','2030-03','2030-04'])
   assert.equal(m.prior.missing,2)
@@ -179,6 +179,7 @@ test('one month preserves the original report and longer windows round both sign
   assert.equal(half.prior.net,-2)
   assert.equal(half.changes.find(c=>c.name==='购物').before,1)
   const full=average('2032-01','2032-01-07',rows,[],12)
+  assert.deepEqual(average('2032-01','2032-01-07',rows),full)
   assert.equal(full.periods[0],'2031-01')
   assert.equal(full.prior.expense,1)
   assert.equal(full.prior.net,-1)
