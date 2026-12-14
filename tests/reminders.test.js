@@ -181,3 +181,72 @@ test('waiver rollback preserves a legacy uncheck if writing its replacement fail
   assert.equal(f.counts().fees,0)
   assert.equal(f.taskState(annual,'2026-04').note,'legacy')
 })
+
+test('checking in a stale window preserves the newest note and its confirmation date',()=>{
+  const f=fixture(),record='finance-v1:2026-03:年费:annual'
+  const row=f.rows[0]
+  f.data.set(record,JSON.stringify({done:true,note:'saved in another tab',date:'2026-03-13',manual:true}))
+  row('input').checked=true
+  row('input').onchange()
+  assert.equal(row('.memo').value,'saved in another tab')
+  assert.equal(f.taskState(annual,'2026-04').date,'2026-03-13')
+  assert.equal(f.taskState(annual,'2026-04').note,'saved in another tab')
+})
+
+test('an unsaved note conflict cannot leak into a check, including after a redraw',()=>{
+  const f=fixture(),key='finance-v1:2026-03:年费:annual'
+  f.data.set(key,JSON.stringify({done:false,note:'remote'}))
+  const note=f.rows[0]('.memo')
+  note.value='local'
+  note.oninput()
+  assert.equal(f.taskState(annual,'2026-04').note,'remote')
+  f.renderChecks()
+  const row=f.rows[0]
+  row('input').checked=true
+  row('input').onchange()
+  assert.equal(f.taskState(annual,'2026-04').note,'remote')
+  assert.equal(f.taskState(annual,'2026-04').done,true)
+  assert.equal(row('.memo').value,'local')
+  assert.equal(row('.retryNote').hidden,false)
+  row('.memo').value='local update'
+  row('.memo').oninput()
+  assert.equal(f.taskState(annual,'2026-04').note,'remote')
+  assert.equal(f.find('#draftNotice').hidden,false)
+})
+
+test('corrupt records, bad dates and unreadable fee settings cannot be overwritten by a check',()=>{
+  for(const raw of ['not-json','{}','{"done":true,"date":"2030-02-31"}','{"done":"yes"}']){
+    const f=fixture(),key='finance-v1:2026-03:年费:annual'
+    f.data.set(key,raw)
+    f.renderChecks()
+    f.rows[0]('input').checked=true
+    f.rows[0]('input').onchange()
+    assert.equal(f.data.get(key),raw)
+    assert.equal(f.rows[0]('.saveFailure').hidden,false)
+  }
+  const f=fixture(),key='waiver:annual'
+  f.data.set(key,'{"2026-03":"false"}')
+  f.renderChecks()
+  const toggle=f.rows[0]('.waiver').querySelector('input')
+  toggle.checked=true
+  toggle.onchange()
+  assert.equal(f.data.get(key),'{"2026-03":"false"}')
+  assert.equal(f.counts().fees,1)
+})
+
+test('coalescing queued note edits never reverts a check from another window',()=>{
+  const f=fixture(),pending=[],note=f.rows[0]('.memo')
+  f.bookStore.change=write=>pending.push(write)
+  for(const text of ['one','two','three']){
+    note.value=text
+    note.oninput()
+  }
+  f.data.set('finance-v1:2026-03:年费:annual',JSON.stringify({done:true,manual:true,date:'2026-03-18'}))
+  pending[0]()
+  assert.equal(f.taskState(annual,'2026-04').note,'')
+  pending[1]();pending[2]()
+  const result=f.taskState(annual,'2026-04')
+  assert.equal(result.note,'three')
+  assert.equal(result.done,true)
+  assert.equal(result.date,'2026-03-18')
+})

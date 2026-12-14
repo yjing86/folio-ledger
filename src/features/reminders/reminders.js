@@ -43,29 +43,35 @@ function taskState(task, month) {
   const [type,id,title,hint,hk,free] = task
   if (type === '年费') month = feePeriod(month,task[8])
   const key = ['finance-v1',month,type,id].join(':')
-  let exempt = free
+  let exempt = free,invalid=false
   try {
     if (type === '年费') {
       const changes = JSON.parse(bookStore.getItem('waiver:'+id) || '{}')
+      if(!changes||typeof changes!=='object'||Array.isArray(changes)||
+        Object.entries(changes).some(([day,val])=>!/^\d{4}-(?:0[1-9]|1[0-2])$/.test(day)||typeof val!=='boolean'))throw Error()
       const effective = Object.keys(changes).filter(date => date <= month).sort().at(-1)
       if (effective) exempt = changes[effective]
     }
-  } catch { warning.hidden = false }
+  } catch { invalid=true;warning.hidden = false }
   const deferred = type === '年费' && hk && !free && month < config.hkStart
   let reason = deferred ? config.hkStart+' 起检查' : ''
   if (exempt) reason = type === '月费' ? '按设置免月费' : '免年费'
-  const state = {key,reason,exempt,done:Boolean(reason),note:'',date:''}
+  const state = {key,reason,exempt,invalid,done:Boolean(reason),note:'',date:''}
   try {
     const saved = bookStore.getItem(key)
-    if (saved) {
+    if (saved!==null) {
       const record = JSON.parse(saved)
+      if(!record||typeof record.done!=='boolean'||record.note!=null&&typeof record.note!=='string'||
+        record.manual!==undefined&&typeof record.manual!=='boolean'||record.date&&(
+          !/^\d{4}-\d\d-\d\d$/.test(record.date)||!Number.isFinite(Date.parse(record.date))||
+          new Date(record.date).toISOString().slice(0,10)!==record.date))throw Error()
       // 旧版在香港还款项只填写备注时也会保存默认勾选，手动确认则有日期。
       if (hk && type === '还款' && !record.date) record.done = false
       if (!record.date && record.manual !== true && type === '月费' && free) record.done = true
       if (type === '年费' && !record.date && record.manual === false) record.done = Boolean(reason)
-      return {...state,...record}
+      return {...state,done:record.done,manual:record.manual,note:record.note||'',date:record.date||''}
     }
-  } catch { warning.hidden = false }
+  } catch { state.invalid=true;warning.hidden = false }
   return state
 }
 // The annual-fee period already starts on March/September 6. Only monthly
@@ -149,7 +155,7 @@ function addTask(group,task) {
   function noteLabel() {
     summary.textContent = note.value ? '有备注' : task[0] === '年费' ? '设置' : '备注'
   }
-  note.value = reminderDrafts.get(state.key) ?? state.note
+  note.value = reminderDrafts.get(state.key)?.value ?? state.note
   note.setAttribute('aria-label',task[2]+'备注')
   checkbox.checked = state.done
   function showStatus() {
@@ -168,20 +174,37 @@ function addTask(group,task) {
     const record = {done:current.done,date:current.date,note:note.value,manual}
     try {
       const latest=taskState(task,month)
-      if(latest.note!==state.note&&note.value!==latest.note||(!noteOnly&&(latest.date!==state.date||latest.done!==state.done)&&latest.done!==record.done)){
-        if(note.value!==state.note)reminderDrafts.set(state.key,note.value)
-        checkbox.checked=latest.done
-        showFailure('另一窗口已修改此项。请核对最新记录后再保存。')
+      if(latest.invalid||state.invalid||latest.key!==state.key){
+        checkbox.checked=state.done
+        showFailure('核对周期已切换或原记录无法读取。请保留草稿并刷新，未覆盖原记录。')
         return false
+      }
+      const draft=reminderDrafts.get(state.key)
+      // A check never edits the note. A note never decides the check or its date.
+      if(noteOnly){
+        if(latest.note!==(draft?.base??state.note)&&record.note!==latest.note){
+          checkbox.checked=latest.done
+          showFailure('另一窗口修改了备注，当前草稿未覆盖它。请展开后核对。')
+          return false
+        }
+      }else{
+        record.note=latest.note
+        if((latest.date!==state.date||latest.done!==state.done)&&latest.done!==record.done){
+          checkbox.checked=latest.done
+          showFailure('另一窗口已修改此项，请核对最新记录后再保存。')
+          return false
+        }
+        if(record.done&&latest.done&&latest.date)record.date=latest.date
       }
       bookStore.setItem(state.key,JSON.stringify(record))
     } catch {
-      if (noteOnly) reminderDrafts.set(state.key,note.value)
       checkbox.checked = state.done
       showFailure(noteOnly ? '' : '勾选未保存，请检查浏览器存储后重试。')
       return false
     }
-    reminderDrafts.delete(state.key)
+    if(noteOnly)reminderDrafts.delete(state.key)
+    if(!reminderDrafts.has(state.key))note.value=record.note
+    noteLabel()
     Object.assign(state,record)
     checkbox.checked = state.done
     showFailure()
@@ -215,6 +238,12 @@ function addTask(group,task) {
     toggle.checked = state.exempt
     toggle.onchange = () => bookStore.change(()=>{
       try {
+        const current=taskState(task,month)
+        if(state.invalid||current.invalid||current.key!==state.key||current.exempt!==state.exempt||current.date!==state.date){
+          toggle.checked=current.exempt
+          showFailure('记录有变化或无法读取，请刷新后再核对免年费设置。')
+          return
+        }
         const key = 'waiver:'+task[1]
         const changes = JSON.parse(bookStore.getItem(key) || '{}')
         const previous = JSON.stringify(changes)
@@ -246,15 +275,24 @@ function addTask(group,task) {
   } else waiver.remove()
   noteLabel()
   function saveNote() {
-    reminderDrafts.set(state.key,note.value)
+    const draft={value:note.value,base:reminderDrafts.get(state.key)?.base??state.note}
+    reminderDrafts.set(state.key,draft)
     bookStore.change(()=>{
+      if(reminderDrafts.get(state.key)!==draft)return
       save(taskState(task,month),true)
-      noteLabel()
     },null,showFailure)
   }
   note.oninput = saveNote
-  retry.onclick = saveNote
-  showFailure()
+  retry.onclick = ()=>{
+    const draft=reminderDrafts.get(state.key)
+    const current=taskState(task,month)
+    if(draft&&draft.base!==current.note&&draft.value!==current.note){
+      if(!confirm('另一窗口保存的备注是“'+current.note+'”。要用当前草稿替换吗？'))return
+      draft.base=current.note
+    }
+    saveNote()
+  }
+  showFailure(state.invalid?'原记录无法读取，已暂停覆盖此项。':'')
   showStatus()
   group.append(row)
 }
