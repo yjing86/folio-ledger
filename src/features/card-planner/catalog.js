@@ -1,5 +1,12 @@
 // Keep the user's queue independent of product type, search and application status.
-function createPlannerCatalog(products,types){
+function termStatus(checked,day,expires,localDay=day){
+  const dateOk=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d
+  // Review stamps use the book date. A product's final valid day uses its own region.
+  if(!dateOk(day)||!dateOk(checked)||checked>day)return '未核对'
+  if(expires&&(!dateOk(expires)||!dateOk(localDay)||expires<localDay))return '已过期'
+  return ''
+}
+function createPlannerCatalog(products,types,unconfirmed=()=>false){
   const compact=text=>String(text??'').normalize('NFKC').toLowerCase().replace(/[\s·™®./-]/g,'')
   const aliases={'Chase':'大通 摩根大通','Bank of America':'BOA BofA 美国银行','Amex':'American Express 美国运通','Citi':'花旗','U.S. Bank':'USB US Bank','Wells Fargo':'富国银行','Capital One':'C1 第一资本'}
   const codes={csr:'csr',csp:'csp',cff:'cff',cfu:'cfu',bl:'boundless',cic:'cic',ciu:'ciu',cip:'cip',csrb:'csrb',bcp:'bcp',bce:'bce'}
@@ -36,7 +43,7 @@ function createPlannerCatalog(products,types){
       if(scopes.mine(saved.status))counts.mine++
       if(scopes.progress(saved.status))counts.progress++
       if((kind&&kind!==p.kind)||(issuer&&issuer!==p.issuer)||(category&&category!==p.category)||
-        (cost&&!fees[cost](p))||(status&&status!==(saved.status||'none')))continue
+        (cost&&(unconfirmed(p)||!fees[cost](p)))||(status&&status!==(saved.status||'none')))continue
       const {name,text}=index.get(p.id)
       if(!terms.every(t=>Object.hasOwn(codes,t)?codes[t]===p.id:text.includes(t)||compact(saved.note).includes(t)))continue
       inCatalog++
@@ -44,7 +51,10 @@ function createPlannerCatalog(products,types){
     }
     const date=item=>isMonth(item.saved.target)?item.saved.target:'z'
     matches.sort((a,b)=>{
-      if(order==='fee')return annual(a.p)-annual(b.p)
+      if(order==='fee'){
+        const left=!!unconfirmed(a.p),right=!!unconfirmed(b.p)
+        return Number(left)-Number(right)||(left?0:annual(a.p)-annual(b.p))
+      }
       if(order==='issuer')return a.p.issuer.localeCompare(b.p.issuer,'en')||a.p.name.localeCompare(b.p.name,'en')
       if(order==='month')return date(a).localeCompare(date(b))
       if(a.score!==b.score)return b.score-a.score

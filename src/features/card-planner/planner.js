@@ -10,11 +10,12 @@ const planView = (() => {
   const types = {credit:'个人信用卡',debit:'借记卡',business:'商务信用卡'}
   const esc = value=>String(value??'').replace(/[&<>"']/g,s=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]))
   const fmt = n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:Number.isInteger(n)?0:2,maximumFractionDigits:2})
-  const price = p=>p.fee===0?(p.kind==='debit'?'免月费':'免年费'):fmt(p.fee)+(p.kind==='debit'?' / 月':' / 年')
+  const price = p=>statusFor(p)?'费用待复核':p.fee===0?(p.kind==='debit'?'免月费':'免年费'):fmt(p.fee)+(p.kind==='debit'?' / 月':' / 年')
+  const statusFor=p=>config.demo&&!p.checked&&!p.validThrough?'':termStatus(p.checked||config.planDate,today(config.book),p.validThrough,today(config.us))
   /* @include features/card-planner/schedule.js */
   /* @include features/card-planner/catalog.js */
   /* @include features/card-planner/backup.js */
-  const catalog=createPlannerCatalog(products,types)
+  const catalog=createPlannerCatalog(products,types,statusFor)
   const compare = new Set()
   let kind='', lastMonth='', lastButton
   const defaultState = ()=>({cards:Object.fromEntries(priority.map(id=>[id,{status:'wish'}])),months:{},extra:[]})
@@ -134,6 +135,7 @@ const planView = (() => {
     lastMonth=ym()
     const a=assess()
     const q=summarizeQueue(products,state.cards,lastMonth)
+    const stale=kind=>q.queue.some(p=>(p.kind==='debit')===(kind==='debit')&&statusFor(p))
     const chase=q.queue.filter(p=>p.issuer==='Chase'&&p.kind!=='debit').length
     $('planSummary').textContent=monthLabel(lastMonth)+' · '+zoneName(config.us)+'时间'
     const timing=q.overdue?q.overdue+' 项待调整':q.next?monthLabel(q.next):q.queue.length?'待安排':'暂无计划'
@@ -143,8 +145,8 @@ const planView = (() => {
         ${gauge(a)}<span><small>Chase 5/24 · 估算</small><b>${a.headline}</b><span>${a.note} ${icon('arrow')}</span></span>
       </button>
       <div class="plan-budget" role="group" aria-label="准备办的卡片，按标准费用估算">
-        <div><small>计划年费</small><b>${q.credit?fmt(q.annual):'—'}</b><span>${q.credit?q.credit+' 张'+(chase?' · Chase '+chase:'信用卡'):'未选信用卡'}</span></div>
-        <div><small>计划月费</small><b>${q.debit?fmt(q.monthly):'—'}</b><span>${q.debit?q.debit+' 项 · 减免前':'未选借记卡'}</span></div>
+        <div><small>计划年费</small><b>${stale('credit')?'待复核':q.credit?fmt(q.annual):'—'}</b><span>${q.credit?q.credit+' 张'+(chase?' · Chase '+chase:'信用卡'):'未选信用卡'}</span></div>
+        <div><small>计划月费</small><b>${stale('debit')?'待复核':q.debit?fmt(q.monthly):'—'}</b><span>${q.debit?q.debit+' 项 · 减免前':'未选借记卡'}</span></div>
         <button data-plan="schedule" aria-haspopup="dialog">
           <small>申请排期 ${icon('arrow')}</small><b>${timing}</b><span>${hint}</span>
         </button>
@@ -235,9 +237,9 @@ const planView = (() => {
       <button class="product-open" data-plan="detail" aria-haspopup="dialog">
         <span class="product-top"><span class="product-image">${art(p)}</span>
           <span class="product-text"><small>${esc(p.issuer)} · ${esc(kind)}${alias?' · '+alias:''}</small>
-          <strong>${esc(p.name)}</strong><span class="price${p.fee===0?' no-fee':''}">${price(p)}</span></span>
+          <strong>${esc(p.name)}</strong><span class="price${!statusFor(p)&&p.fee===0?' no-fee':''}">${price(p)}</span></span>
         </span>
-        <span class="tagline">${esc(p.pitch)}</span>
+        <span class="tagline">${statusFor(p)?'资料'+statusFor(p)+' · 请打开官网查看最新权益':esc(p.pitch)}</span>
         ${saved.note?`<span class="plan-note">备注 · ${esc(saved.note)}</span>`:''}
       </button>
       <div class="product-bottom">
@@ -294,7 +296,7 @@ const planView = (() => {
     return [[p.url,'官网详情'],...entries].map(([url,title])=>`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(title)} ↗</a>`).join('')
   }
   const guide=p=>p.kind==='debit'?'不计入 5/24':p.kind==='business'?'按个人信报判断 5/24':'开立后通常计入 5/24'
-  const checked=p=>config.demo&&!p.checked?'演示样例':'核对日期 '+esc(p.checked||catalogDate)
+  const checked=p=>(config.demo&&!p.checked?'演示样例':'核对日期 '+esc(p.checked||catalogDate))+(statusFor(p)?' · '+statusFor(p)+'，以官网为准':'')
   function openModal(type,html){
     modal.dataset.mode=type
     content.innerHTML=html
@@ -329,7 +331,7 @@ const planView = (() => {
         <div class="memo-line"><input name="note" maxlength="500" autocomplete="off" value="${esc(s.note)}" placeholder="添加申请备注" aria-label="申请备注"><button class="primary" type="submit">保存</button></div>
         <small id="saveHint"></small>
       </form>
-      <div class="intro"><h3>${heading(p)}</h3><p>${esc(p.earn)}</p>
+      <div class="intro">${statusFor(p)?'<p class="loss">以下为上次记录，费用和适用条件需要重新核实。</p>':''}<h3>${heading(p)}</h3><p>${esc(p.earn)}</p>
       <h3>申请前核对</h3><p>${esc(p.watch)}</p>
       <h3>${p.kind==='debit'?'用卡与费用':'主要权益'}</h3>${benefits(p)}
       <details class="plan-fit"><summary>适用场景</summary><p>${esc(p.fit)}</p></details>
@@ -378,18 +380,17 @@ const planView = (() => {
   }
   function comparison(ids){
     const rows=ids.map(id=>byId.get(id))
-    const kinds=new Set(rows.map(p=>p.kind))
-    const {spread}=catalog.costRange(rows)
+    const {spread}=rows.some(statusFor)?{spread:0}:catalog.costRange(rows)
     const monthly=rows.some(p=>p.kind==='debit'&&p.fee)
-    const notice=spread?`每年固定费用相差${rows.length===3?'最多':''} ${fmt(spread)}。${monthly?'月费按 12 个月计算，':''}未扣除减免和抵扣。`:''
+    const notice=rows.some(statusFor)?'部分条款需要复核，金额请以官网为准。':spread?`每年固定费用相差${rows.length===3?'最多':''} ${fmt(spread)}。${monthly?'月费按 12 个月计算，':''}未扣除减免和抵扣。`:''
     const section=(heading,cell)=>`<div class="compare-label">${heading}</div><div class="compare-row">${rows.map(p=>`<div>${cell(p)}</div>`).join('')}</div>`
     openModal('compare',`<h2 id="planHeading">卡片对比</h2>${notice?'<p class="compare-note">'+notice+'</p>':''}
       <div class="comparison" tabindex="0" role="region" aria-label="卡片对比明细" style="--num:${rows.length}">
       <div class="compare-inner">
       <div class="compare-row compare-titles">${rows.map(p=>`<div>${art(p,false)}<small>${esc(p.issuer)} · ${types[p.kind]}</small><strong>${esc(p.name)}</strong><b>${price(p)}</b></div>`).join('')}</div>
-      ${monthly?section('标准费用折合每年',p=>fmt(catalog.annual(p))):''}
+      ${monthly?section('标准费用折合每年',p=>statusFor(p)?'待复核':fmt(catalog.annual(p))):''}
       ${section('主要区别',p=>esc(p.pitch))}
-      ${kinds.size>1?section('5/24 影响',guide):''}
+      ${section('5/24 估算',guide)}
       ${section('消费回报与开户条件',p=>esc(p.earn))}
       ${section('申请与迎新限制',p=>esc(p.watch))}
       ${section('权益与费用',benefits)}

@@ -103,3 +103,21 @@ test('planner backups preserve legacy fields and priorities, and reject foreign 
     assert.throws(()=>readPlannerBackup(raw,true,labels))
   }
 })
+
+test('a locally dated review does not expire early in a different issuer time zone',()=>{
+  const status=runInNewContext(read('src/features/card-planner/catalog.js')+'\n;termStatus')
+  assert.equal(status('2032-01-02','2032-01-02','2032-01-01','2032-01-01'),'')
+  assert.equal(status('2032-01-02','2032-01-02','2032-01-01','2032-01-02'),'已过期')
+  assert.equal(status('2032-02-31','2032-03-02'),'未核对')
+  assert.equal(status('2032-03-02','2032-03-01'),'未核对')
+  assert.equal(status('2032-01-02','2032-10-01'),'')
+})
+
+test('unconfirmed fees never surface as free, but the plan and card stay visible',()=>{
+  const rows=[card('unknown',0),card('known',95),card('free',0)]
+  const catalog=createPlannerCatalog(rows,{},p=>p.id==='unknown')
+  const search=options=>Array.from(catalog.query({unknown:{status:'wish'}},options).rows,p=>p.id)
+  assert.deepEqual(search({cost:'free'}),['free'])
+  assert.deepEqual(search({scope:'mine'}),['unknown'])
+  assert.deepEqual(search({order:'fee'}),['free','known','unknown'])
+})

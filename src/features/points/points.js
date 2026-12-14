@@ -16,6 +16,10 @@ const pointsView = (() => {
     try {p.zone=registerZone(zone)} catch {p.zone=config.book}
   }
   const localDay=p=>today(p.zone)
+  const policyOld=p=>{
+    const reviewed=p.checked||stamp,day=today(config.book)
+    return (!config.demo||p.checked)&&(!dateOK(reviewed)||reviewed>day)||!!p.validThrough&&(!dateOK(p.validThrough)||p.validThrough<localDay(p))
+  }
   const iso = date => date.toISOString().slice(0,10)
   const dateOK = d => typeof d==='string' && /^(19|20|21)\d\d-\d\d-\d\d$/.test(d) && isFinite(Date.parse(d)) && iso(new Date(d))===d
   // Clamp to the target month before moving the day, including leap years.
@@ -127,7 +131,7 @@ const pointsView = (() => {
       `<h3>待补日期</h3>${programs.filter(p=>!state(p).lots.length).map(p=>`<button class="ptButton" ${openAttr(p)}>${p.name} ›</button>`).join(' ')||'已全部登记'}`,null,'list')
   }
   function guidance(p,s){
-    if(!p.goal||s.balance===null) return ''
+    if(policyOld(p)||!p.goal||s.balance===null) return ''
     const [n,name]=p.goal, diff=n-s.balance
     return `<div class="ptGoal">${name}需 ${value(p,n)}，${diff>0?'还差 '+value(p,diff):'总量已够，须确认可用类型和余位'}。</div>`
   }
@@ -141,13 +145,14 @@ const pointsView = (() => {
     const sections=[['怎么兑换更划算',p.spend],['有效期与延期',p.validity]]
     panel(p.name,`<div class="ptRow"><div><span class="ptQuiet">${p.program} · ${zoneName(p.zone)}时间 · ${esc(s.updated)}</span><div class="ptAmount">${s.balance===null?'待补余额':value(p,s.balance)}</div></div>
       <button class="ptButton" data-action="edit">更新记录</button></div>
+      ${policyOld(p)?'<p class="ptRed">规则待复核。已登记的批次继续提醒，估算前请查官方规则。</p>':''}
       <p>${p.rule}</p>
       ${items||'<button class="ptLot ptRow" data-action="edit">尚未登记到期日 <b>＋ 添加批次</b></button>'}
       ${s.memo?'<p class="ptMemo">'+esc(s.memo)+'</p>':''}
       <p class="ptQuiet">初始记录 · ${esc(stamp)}<br>${p.note}</p>
       <div class="ptTip">${guidance(p,s)}${p.tip}<br><button data-action="calc">试算这次兑换 ›</button></div>
       ${sections.map(([title,lines])=>`<h3>${title}</h3><ul>${lines.map(x=>'<li>'+x+'</li>').join('')}</ul>`).join('')}
-      <h3>参考来源 · ${esc(stamp)}</h3>
+      <h3>参考来源 · ${esc(p.checked||stamp)}</h3>
       <div class="ptLinks">${Object.entries(p.sources).map(([label,url])=>`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${label} ↗</a>`).join('')}</div>
       <p class="ptQuiet">标为已处理仅关闭这批提醒。余额和延期后的日期需按最新账单更新。</p>
       <div role="alert" id="ptError"></div>`,p)
@@ -193,7 +198,7 @@ const pointsView = (() => {
       const estimate=row.querySelector('[name=estimate]')
       const hint=row.querySelector('small')
       let basis=b.basis||''
-      if(estimates[p.id]){
+      if(estimates[p.id]&&!policyOld(p)){
         const [title,compute]=estimates[p.id]
         const helper=document.createElement('details')
         helper.innerHTML='<summary>按活动日期估算</summary><label>'+title+
@@ -279,7 +284,8 @@ const pointsView = (() => {
       const rate=Math.round(net*base/n*10000)/10000
       out.innerHTML=`<b>净节省 ${money(net)}</b><br>每 ${fmt(base)} ${x.unit} 可省 ${money(rate)}。`
       if(net<=0) out.append('现金购买更合适。')
-      else if(comparable) out.append((rate===1?'等于':rate>1?'高于':'低于')+'标准抵扣的 '+money(1)+'。')
+      else if(comparable&&!policyOld(x)) out.append((rate===1?'等于':rate>1?'高于':'低于')+'标准抵扣的 '+money(1)+'。')
+      if(policyOld(x))out.append(' 兑换门槛待核实，未自动比较标准抵扣。')
       if(balance!==null && n>balance) out.append('按登记余额还差 '+value(x,n-balance)+'。')
     }
     pick()
