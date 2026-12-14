@@ -114,6 +114,14 @@ function focusStore(root,demo) {
 
 async function focusRequest(req,store,send,fail) {
   if (req.method === 'GET') return send(JSON.stringify({text:store.get()}))
+  return readChange(req,fail,data=>{
+    if (!focusText(data?.text) || !focusText(data?.previous) || Object.keys(data).length !== 2) return fail(400)
+    if (!store.update(data.text,data.previous)) return fail(409)
+    return send(JSON.stringify({text:data.text}))
+  })
+}
+
+async function readChange(req,fail,accept) {
   if (req.method !== 'PUT') return fail(405)
   if (req.headers.origin !== 'http://'+req.headers.host) return fail(403)
   if (!/^application\/json(?:\s*;\s*charset\s*=\s*"?utf-8"?)?$/i.test(req.headers['content-type'] || '')) {
@@ -129,9 +137,7 @@ async function focusRequest(req,store,send,fail) {
   let data
   try { data = JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks))) }
   catch { return fail(400) }
-  if (!focusText(data?.text) || !focusText(data?.previous) || Object.keys(data).length !== 2) return fail(400)
-  if (!store.update(data.text,data.previous)) return fail(409)
-  return send(JSON.stringify({text:data.text}))
+  return accept(data)
 }
 
 function dashboard(root, demo) {
@@ -229,6 +235,33 @@ export async function createPortal({
     })
     return JSON.stringify(JSON.parse(stdout))
   }
+  let demoMail
+  async function mailData(command, change) {
+    if (demo && demoMail) return demoMail
+    const options = {cwd:root,env:{...process.env,FOLIO_DEMO:demo?'1':'0',PYTHONUTF8:'1'},
+      maxBuffer:9*1024*1024,timeout:10000}
+    const child = run('python3',[regular(join(root,'scripts/mail.py')),command],options)
+    if (change) {
+      child.child.stdin.on('error',()=>{})
+      child.child.stdin.end(JSON.stringify(change))
+    }
+    const data = JSON.parse((await child).stdout)
+    if (demo) demoMail = data
+    return data
+  }
+  async function mailRequest(req,send,fail) {
+    if (req.method==='GET') return send(JSON.stringify(await mailData('view')))
+    return readChange(req,fail,async data=>{
+      if (!/^[a-f0-9]{32}$/.test(data?.id) || typeof data.done!=='boolean' ||
+          typeof data.previous!=='boolean' || Object.keys(data).length!==3) return fail(400)
+      if (demo) {
+        const row=(await mailData('view')).items.find(i=>i.id===data.id)
+        if (!row || row.state!=='待处理' || row.done!==data.previous) return fail(409)
+        row.done=data.done
+      } else if (!(await mailData('toggle',data)).ok) return fail(409)
+      return send(JSON.stringify({ok:true}))
+    })
+  }
   async function history() {
     const {stdout} = await run('python3',[regular(join(root,'scripts/briefing.py')),'history'], {
       cwd:root, env:{...process.env,FOLIO_DEMO:demo?'1':'0',PYTHONUTF8:'1'},
@@ -253,7 +286,7 @@ export async function createPortal({
     }
     function fail(code) {
       const message = {400:'请检查输入内容与长度',403:'仅允许本机同源访问',404:'没有此资源',405:'不支持此操作',
-        409:'关注点已在其他页面更新，请刷新后重试',413:'内容过长',415:'只支持 JSON'}
+        409:'记录已更新，请刷新后重试',413:'内容过长',415:'只支持 JSON'}
       return send(JSON.stringify({error:message[code] || '本机服务暂不可用'}),undefined,code)
     }
     try {
@@ -264,6 +297,7 @@ export async function createPortal({
         if (!health) return fail(503)
         return await health.handle.call(server,req,res)
       }
+      if (path === '/portal/mail') return await mailRequest(req,send,fail)
       if (path === '/portal/focus') return await focusRequest(req,focus,send,fail)
       if (req.method !== 'GET') return fail(405)
       if (path === '/portal/status') return send(JSON.stringify(status))

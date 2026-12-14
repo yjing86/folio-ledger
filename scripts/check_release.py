@@ -23,6 +23,8 @@ scripts/assets.py
 scripts/briefing.py
 scripts/career.py
 tests/test_career.py
+scripts/mail.py
+tests/test_mail.py
 scripts/portal.mjs
 scripts/start-portal.command
 skills/folio-daily-brief/SKILL.md
@@ -164,7 +166,7 @@ def main():
             sys.exit('缺少预期源文件 '+str(ALLOWED-paths))
         print('代码清单通过，共',len(paths),'个文件',flush=True)
         env={**os.environ,'FOLIO_DEMO':'1','PYTHONPATH':''}
-        for args in [('scripts/build.py','--demo'), ('tests/test_ledger.py',), ('tests/test_inbox_notes.py',), ('tests/test_assets.py',), ('tests/test_briefing.py',), ('tests/test_career.py',)]:
+        for args in [('scripts/build.py','--demo'), ('tests/test_ledger.py',), ('tests/test_inbox_notes.py',), ('tests/test_assets.py',), ('tests/test_briefing.py',), ('tests/test_career.py',), ('tests/test_mail.py',)]:
             subprocess.run([sys.executable,*args],cwd=root,check=True,env=env)
         doc=(root/'demo.html').read_text()
         if '本地数据/' in doc or 'data/local/' in doc or '/*source-rows*/' in doc or '@include ' in doc or (root/'index.html').exists():

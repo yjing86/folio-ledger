@@ -243,3 +243,29 @@ test('workspace keeps state outside the checkout and serves only referenced ledg
   assert.equal(existsSync(join(root,'../data/workspace/preferences/focus.json')),true)
   assert.equal(existsSync(join(root,'../Folio')),false)
 })
+
+test('mail only accepts local task changes, never mailbox instructions or cross-origin puts',async t=>{
+  const inputs=fixture(t)
+  const id='a'.repeat(32)
+  inputs.put('scripts/mail.py',`import json,sys
+if sys.argv[1]=='view':
+ print(json.dumps({'items':[dict(id='${id}',state='待处理',done=False)]}))
+else:
+ data=json.load(sys.stdin)
+ print(json.dumps({'ok':not data['previous']}))
+`)
+  for(const demo of [false,true]){
+    const request=await host(t,{...inputs,demo})
+    const put=(d,h=jsonHeaders)=>request('/portal/mail',h,'PUT',JSON.stringify(d))
+    const action={id,done:true,previous:false}
+    assert.equal((await request('/portal/mail')).json().items[0].done,false)
+    assert.equal((await put(action,{})).statusCode,403)
+    assert.equal((await put(action,{...jsonHeaders,origin:'https://example.invalid'})).statusCode,403)
+    assert.equal((await put({...action,move:true})).statusCode,400)
+    assert.equal((await put(action)).json().ok,true)
+    if(demo)assert.equal((await request('/portal/mail')).json().items[0].done,true)
+    assert.equal((await put({...action,previous:!demo})).statusCode,409)
+    assert.equal((await request('/portal/mail',{},'DELETE')).statusCode,405)
+    assert.equal((await request('/data/mail/digest.json')).statusCode,404)
+  }
+})
