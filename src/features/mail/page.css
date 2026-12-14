@@ -110,3 +110,8 @@
   #ml-tabs button{font-size:12px;letter-spacing:-.035em}
   #mail .ml-btn{padding:7px 10px;font-size:13px}
 }
+#ml-related:not([hidden]){display:flex;align-items:center;gap:12px;padding:12px 17px;margin:0 0 20px;font-size:14px}
+#ml-related strong,#ml-related button{color:var(--accent);white-space:nowrap;font-weight:600}
+#ml-related span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
+#ml-related button{margin-left:auto;font-size:inherit}
+@media(max-width:520px){#ml-related:not([hidden]){font-size:13px;gap:8px;padding:10px 12px}}

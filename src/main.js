@@ -52,6 +52,7 @@ function showPage(){
   else mailView.hide()
   if(current==='#career')careerView.show()
   else careerView.hide()
+  mailView.related(current)
   finance.show(current)
   if(current==='#today')portal.show()
   else portal.hide()

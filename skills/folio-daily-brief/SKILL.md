@@ -9,6 +9,8 @@ Write the briefing yourself as Codex. The local command validates, dates and sav
 
 ## Verify before writing
 
+For the scheduled edition follow the [mail handoff](mail.md). After independent finance and health work, wait for the current Asia/Shanghai mail result with `python3 scripts/mail.py wait --seconds 600` once. Reuse the result if the scheduler already ran it. Do not compose the edition while the wait is in progress. Prefer relevant actions and verified dates. Deduplicate against career deadlines and other reminders. Summarize gaps explicitly. Never expose original links or message identifiers in the briefing. Only the mail assistant operates on mailboxes.
+
 1. From the application checkout, run `python3 scripts/briefing.py status`. Use its calendar date and time zone. Stop if `demo` is true. Keep the same environment as the local service. If an edition exists, read it with `python3 scripts/briefing.py today`. Use `python3 scripts/briefing.py history` to avoid repeating resolved items from the last seven calendar days.
 2. Before choosing topics, run `python3 scripts/career.py --summary` from the project root. Check `available` first. Treat `available: false` or a failed read as a missing source. Continue with other verified sources and disclose the gap. Never convert unavailable information into zero activity.
 3. Check the results of today's finance review and current health sync independently. Prefer compact, dated summaries and verified record counts. Keep identifiers, raw notes and receipts private. Distinguish completed checks from missing access, pending imports and stale sources. Never infer a missed payment, meal, medicine or appointment from a missing entry. Browser-only changes may be unavailable to the file reader.
@@ -49,7 +51,7 @@ Pass a UTF-8 JSON object on standard input to `python3 scripts/briefing.py save`
 
 | Key | Rule |
 | --- | --- |
-| area | `health`, `finance`, `career` or `life` |
+| area | `health`, `finance`, `career`, `mail` or `life` |
 | title | Unique headline, at most 26 characters |
 | body | Unique Chinese description and next action, up to 110 characters for items and 200 for blocks |
 | source | Evidence label, at most 28 characters |
@@ -57,7 +59,7 @@ Pass a UTF-8 JSON object on standard input to `python3 scripts/briefing.py save`
 
 Each block also requires `type`. Omit `rows` and `unit` for `note`. Every other type requires `rows` with one to twelve entries in display order. Each row has exactly `label` (text, up to 26 characters) and `value`. Use a finite JSON number for `trend`, with an optional block-level `unit` of up to six characters. For all other row values, use plain text of up to 48 characters and omit the block-level unit. Include currency or units in the text if relevant. Use health rows only for administrative counts and dates. The validator verifies structure and time boundaries. You must verify factual claims against their actual sources.
 
-Allowed destinations are `#home`, `#ledger`, `#investments`, `#assets`, `#cards`, `#plan`, `#points`, `#rewards`, `#checks`, `#career`, `#health`, `#health/overview`, `#health/meals`, `#health/apple`, `#health/records`, `#health/meds` and `#health/archive`. Do not add raw links, account details, personal names, files, credentials, clinical details or private identifiers to any text field.
+Allowed destinations are `#home`, `#ledger`, `#investments`, `#assets`, `#cards`, `#plan`, `#points`, `#rewards`, `#checks`, `#mail`, `#career`, `#health`, `#health/overview`, `#health/meals`, `#health/apple`, `#health/records`, `#health/meds` and `#health/archive`. Do not add raw links, account details, personal names, files, credentials, clinical details or private identifiers to any text field.
 
 The command supplies the generation timestamp and atomically replaces only today's private file. The workspace folder is `../data/workspace/briefings`. Legacy installations use `../Folio/briefings`. Use `FOLIO_BRIEF_DIR` for an absolute override outside the project and `FOLIO_BRIEF_ZONE` for a different IANA time zone. Do not store the file in Git, exports, the finance or health source, or the dashboard HTML.
 

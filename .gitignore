@@ -36,3 +36,4 @@ node_modules/
 !/tests/portal.test.mjs
 !/skills/folio-daily-brief/
 !/skills/folio-daily-brief/SKILL.md
+!/skills/folio-daily-brief/mail.md

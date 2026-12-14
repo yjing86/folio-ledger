@@ -15,10 +15,10 @@ from folio import WORKSPACE
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DIR = WORKSPACE / 'briefings'
 MAX_BYTES = 65536
-AREAS = {'finance', 'health', 'life', 'career'}
+AREAS = {'finance', 'health', 'life', 'career', 'mail'}
 ROUTES = {
     '#home', '#ledger', '#investments', '#assets', '#cards', '#points', '#checks',
-    '#rewards', '#plan', '#career', '#health', '#health/overview', '#health/meals',
+    '#rewards', '#plan', '#career', '#mail', '#health', '#health/overview', '#health/meals',
     '#health/apple', '#health/records', '#health/meds', '#health/archive',
 }
 LIMITS = dict(title=26, body=110, source=28, action=14)

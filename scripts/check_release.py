@@ -28,6 +28,7 @@ tests/test_mail.py
 scripts/portal.mjs
 scripts/start-portal.command
 skills/folio-daily-brief/SKILL.md
+skills/folio-daily-brief/mail.md
 tests/test_briefing.py
 tests/portal.test.mjs
 scripts/build.py

@@ -1,6 +1,8 @@
 // The reader can update Orbit's task state only. Mailbox actions stay with the mail agent.
 const mailView=(()=>{
   const root=document.getElementById('mail')
+  const strip=document.getElementById('ml-related')
+  let relatedRequest,selection
   const local=location.protocol==='http:'&&location.hostname==='127.0.0.1'
   const el=id=>root.querySelector('#ml-'+id)
   const esc=v=>String(v??'').replace(/[<>"'&]/g,c=>'&#'+c.charCodeAt(0)+';')
@@ -139,8 +141,10 @@ const mailView=(()=>{
     el('heading').textContent=tabs[mode]
     const terms=el('search').value.trim().toLowerCase().split(/\s+/).filter(Boolean)
     const source=el('source').value,category=el('category').value
-    el('clear').hidden=!terms.length&&!source&&!category
+    el('clear').hidden=!terms.length&&!source&&!category&&!selection
+    if(selection)el('heading').textContent=selection.label
     rows=groups[mode].filter(i=>{
+      if(selection&&!selection.ids.has(i.id))return false
       if(source&&source!==i.source||category&&category!==i.category)return false
       const txt=[i.sender,i.title,i.summary,i.action,i.english,i.day,i.category,i.priority,finished(i)?'已完成':i.state].join(' ').toLowerCase()
       return terms.every(q=>txt.includes(q))
@@ -236,13 +240,15 @@ const mailView=(()=>{
     if(!ok)notice('未能确认修改。请刷新后核对当前状态。')
   }
   function reset(){
+    selection=null
     for(const key of ['search','source','category'])el(key).value=''
     page=0
   }
-  function open(filter='today',id){
+  function open(filter='today',id,subset){
     mode=Object.hasOwn(tabs,filter)?filter:'all'
     jump=id
     reset()
+    selection=subset
     if(location.hash!=='#mail')location.hash='mail'
     else render()
   }
@@ -253,7 +259,7 @@ const mailView=(()=>{
     const button=event.target.closest('button')
     if(!button)return
     const d=button.dataset
-    if(d.mode){mode=d.mode;page=0;render()}
+    if(d.mode){mode=d.mode;selection=null;page=0;render()}
     if(d.view)open(d.view)
     if(d.career)careerView.open('record:'+d.career)
     if(d.id)open('all',d.id)
@@ -266,5 +272,30 @@ const mailView=(()=>{
   })
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})
   setInterval(()=>{if(!document.hidden)sync()},60000)
-  return {open,show(){visible=true;sync(true)},hide(){visible=false;serial++;request?.abort()}}
+  async function related(route){
+    relatedRequest?.abort()
+    strip.hidden=true
+    strip.replaceChildren()
+    if(!local||!Object.hasOwn(targets,route))return
+    const ctrl=relatedRequest=new AbortController()
+    const timer=setTimeout(()=>ctrl.abort(),8000)
+    try{
+      const response=await fetch('/portal/mail',{cache:'no-store',signal:ctrl.signal})
+      if(!response.ok)return
+      const info=await response.json()
+      if(ctrl.signal.aborted||relatedRequest!==ctrl)return
+      const rows=info.items.filter(i=>i.target===route&&pending(i))
+      if(!rows.length)return
+      const label=targets[route]+' · 关联邮件'
+      const first=rows.sort((a,b)=>(deadline(a)?key(deadline(a)):Infinity)-(deadline(b)?key(deadline(b)):Infinity))[0]
+      strip.innerHTML='<strong>邮件待办</strong><span></span><button type="button"></button>'
+      const at=deadline(first)
+      strip.querySelector('span').textContent=(route==='#health'?'健康事项':first.title)+(at?' · '+due(at,first.estimated):'')
+      const button=strip.querySelector('button')
+      button.textContent='查看 '+rows.length+' 封 →'
+      button.onclick=()=>open('pending',rows.length===1?first.id:null,{label,ids:new Set(rows.map(i=>i.id))})
+      strip.hidden=false
+    }catch{}finally{clearTimeout(timer)}
+  }
+  return {open,related,show(){visible=true;sync(true)},hide(){visible=false;serial++;request?.abort()}}
 })()

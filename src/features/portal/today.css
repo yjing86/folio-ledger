@@ -202,3 +202,34 @@
 .fl-review progress::-webkit-progress-value{background:var(--accent)}
 .fl-review progress::-moz-progress-bar{background:var(--accent)}
 .fl-review small{font-size:12px}
+
+#fl-streams{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap);margin-bottom:var(--gap)}
+.fl-stream{display:flex;flex-direction:column;padding-block:calc(var(--space) - 4px) 12px}
+#today .fl-stream h2{font-size:18px}
+.fl-stream .fl-row button,#fl-agenda-more{display:flex;align-items:center;gap:1px;min-height:32px;color:var(--accent);font-size:13px;white-space:nowrap}
+.fl-stream .fl-row button:hover,#fl-agenda-more:hover{text-decoration:underline}
+.fl-stream .fl-i{width:15px;height:15px}
+.fl-stream>small{display:block;min-height:22px;margin-bottom:5px;font-size:12px}
+.fl-stream>.fl-stream-warning{color:var(--amber)}
+#fl-inbox,#fl-agenda{display:flex;flex-direction:column;flex:1}
+#fl-agenda{max-height:365px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.fl-stream-empty{display:grid;place-items:center;flex:1;color:var(--muted);font-size:14px;min-height:68px}
+.fl-stream-item{display:grid;grid-template-columns:50px minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;padding:10px 0;transition:color .18s}
+.fl-stream-item+.fl-stream-item{border-top:1px solid var(--line)}
+.fl-stream-item b,.fl-stream-item small{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.fl-stream-item b{font-size:15px;font-weight:580}
+.fl-stream-item small{font-size:12px;margin-top:1px}
+.fl-stream-item .fl-i{color:var(--muted);transition:transform .18s}
+.fl-stream-tag{display:grid;place-items:center;color:var(--accent);font-size:12px;font-weight:590;min-height:30px;border-radius:9px;background:color-mix(in srgb,currentColor 9%,transparent)}
+.fl-stream-date{color:var(--violet)}
+.fl-stream-hot{color:var(--red)}
+#today .fl-stream-item:focus-visible{outline-offset:-3px;border-radius:8px}
+#fl-agenda-more{align-self:center;padding-inline:8px}
+@media(hover:hover){
+  .fl-stream-item:hover,.fl-stream-item:hover .fl-i{color:var(--accent)}
+  .fl-stream-item:hover .fl-i{transform:translateX(2px)}
+}
+@media(max-width:760px){
+  #fl-streams{grid-template-columns:1fr}
+  .fl-stream-item{gap:10px}
+}
