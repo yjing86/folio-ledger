@@ -135,6 +135,7 @@ tests/month-data.test.js
 tests/ledger-sort.test.js
 tests/ledger-recovery.test.js
 tests/trends.test.js
+tests/transfer.test.js
 tests/rewards.test.js
 tests/settlement.test.js
 tests/reminders.test.js

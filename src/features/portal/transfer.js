@@ -47,16 +47,7 @@ const portalTransfer=(()=>{
     if(key==='finance-mode'){ensure(['light','dark','auto'].includes(raw));return raw}
     if(key==='finance-view'){ensure(['gallery','grid'].includes(raw));return raw}
     const v=parse(raw)
-    if(key==='finance-ledger-v2'||key==='folio-devices-v1'){
-      ensure(Array.isArray(v)&&v.every(x=>record(x)&&typeof x.id==='string')&&new Set(v.map(x=>x.id)).size===v.length)
-      if(key==='finance-ledger-v2'){
-        // Use the ledger's own validator to omit retired IDs without losing unrelated edits.
-        return finance.validateImport(v)
-      }
-      ensure(v.every(x=>/^[a-z0-9][a-z0-9-]{0,90}$/.test(x.id)&&(x.patch===null||record(x.patch))&&
-        (x.known===undefined||Number.isInteger(x.known)&&x.known>=0)))
-      finance.previewDevices(v)
-    }else if(key==='finance-us-plan-v1'){
+    if(key==='finance-us-plan-v1'){
       const packet=plannerBackup(v,config.demo,'')
       return readPlannerBackup(packet,config.demo,{wish:1,applied:1,opened:1,later:1,declined:1})
     }else if(key==='finance-quotes-v1'){
@@ -82,6 +73,18 @@ const portalTransfer=(()=>{
     }else ensure(false)
     return v
   }
+  // Recognise the old reminder namespace even after an account leaves the
+  // catalog. These entries can be archived but never restored to another card.
+  function former(key){
+    const match=/^finance-v1:(\d{4}-\d{2}):(年费|月费|还款):([^:]{1,128})$/.exec(key)
+    const suffix=/^\d{4}(?: \/ \d{4})*$/
+    if(match&&isMonth(match[1])&&(suffix.test(match[3])||
+      match[2]==='还款'&&/^[\p{L}\p{N}_. -]+\.(png|jpe?g|webp|svg|avif)$/iu.test(match[3])))return true
+    return key.startsWith('waiver:')&&suffix.test(key.slice(7))
+  }
+  function backup(entries){
+    return {format,demo:config.demo,created:new Date().toISOString(),entries}
+  }
   function snapshot(){
     const entries=[]
     const storage=window.localStorage
@@ -89,49 +92,127 @@ const portalTransfer=(()=>{
       const full=storage.key(i)
       if(!full?.startsWith(prefix))continue
       const key=full.slice(prefix.length)
-      if(!group(key))continue
+      if(!group(key)&&!former(key))continue
       const raw=bookStore.getItem(key)
-      decode(key,raw)
+      if(raw===null)throw Error('导出时本机记录已更新，请重试。')
       entries.push({key,raw})
     }
-    return {format,demo:config.demo,created:new Date().toISOString(),entries}
+    return backup(entries)
   }
-  function preview(packet){
+  function identical(a,b){
+    if(a===b)return true
+    if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false
+    const keys=Object.keys(a)
+    return keys.length===Object.keys(b).length&&keys.every(k=>Object.hasOwn(b,k)&&identical(a[k],b[k]))
+  }
+  function counts(items){
+    const seen=new Map()
+    for(const id of items)seen.set(id,(seen.get(id)||0)+1)
+    return seen
+  }
+  function device(row){
+    ensure(/^[a-z0-9][a-z0-9-]{0,90}$/.test(row.id)&&(row.patch===null||record(row.patch))&&
+      (row.known===undefined||Number.isInteger(row.known)&&row.known>=0))
+    return row
+  }
+  // Compare on validated values, but preserve the original local objects,
+  // including unrecognised metadata and previously retired ledger IDs.
+  function mergeRows(key,raw,before,mark){
+    const ledger=key==='finance-ledger-v2'
+    const local=before===null?[]:parse(before),incoming=parse(raw)
+    ensure(Array.isArray(local)&&Array.isArray(incoming))
+    const ids=new Map()
+    for(const row of local){
+      ensure(record(row)&&typeof row.id==='string'&&!ids.has(row.id))
+      ids.set(row.id,ledger?finance.validateImport([row])[0]||row:device(row))
+    }
+    if(!ledger)finance.previewDevices(local)
+    const repeats=counts(incoming.map(row=>row?.id))
+    const fresh=[]
+    incoming.forEach((row,i)=>{
+      const pos='第 '+(i+1)+' 行'
+      if(!record(row)||typeof row.id!=='string')return mark('skipped','编号无效',pos)
+      if(repeats.get(row.id)>1)return mark('skipped','包内编号重复',pos)
+      try{
+        const valid=ledger?finance.validateImport([row])[0]:device(row)
+        if(!valid)return mark('skipped','原流水已停用',pos)
+        if(ids.has(row.id))return mark(identical(valid,ids.get(row.id))?'repeat':'conflict','',pos)
+        fresh.push(valid)
+      }catch{mark('skipped','记录无效或原始来源不匹配',pos)}
+    })
+    if(!fresh.length)return
+    const merged=local.concat(fresh)
+    // Device edits may transfer a link between devices. Validate the complete
+    // group so an invalid assignment never imports just one side of the move.
+    if(!ledger){
+      try{finance.previewDevices(merged)}
+      catch{return mark('skipped','设备信息或关联流水冲突，整组新增设备需复核','',fresh.length)}
+    }
+    mark('added','','',fresh.length)
+    return JSON.stringify(merged)
+  }
+  function mergeDates(key,raw,before,mark){
+    const incoming=parse(raw),local=before===null?{}:decode(key,before)
+    ensure(record(incoming))
+    for(const [stamp,value] of Object.entries(incoming)){
+      const valid=key==='finance-quotes-v1'?validQuote([stamp,value]):isMonth(stamp)&&typeof value==='boolean'
+      if(!valid){mark('skipped','日期或数值无效');continue}
+      if(Object.hasOwn(local,stamp))mark(identical(local[stamp],value)?'repeat':'conflict','',stamp)
+      else{local[stamp]=value;mark('added')}
+    }
+    return JSON.stringify(local)
+  }
+  function preview(packet,exporting=false){
     if(packet?.format!==format||!Array.isArray(packet.entries))throw Error('请选择从「浏览器备份与迁移」导出的 JSON 文件。')
     if(packet.demo!==config.demo)throw Error('个人版与演示版不能互相导入。')
     ensure(typeof packet.created==='string'&&Number.isFinite(Date.parse(packet.created)))
-    const plan=[],totals=new Map(),seen=new Set()
-    for(const {key,raw} of packet.entries){
-      ensure(typeof key==='string'&&group(key)&&!seen.has(key))
-      seen.add(key)
-      const label=group(key)
-      const from=decode(key,raw)
-      const before=bookStore.getItem(key)
-      const local=before===null?null:decode(key,before)
-      let next=raw,count=1,added=local===null?1:0
-      if(key==='finance-ledger-v2'||key==='folio-devices-v1'){
-        const ids=new Set((local||[]).map(r=>r.id))
-        const fresh=from.filter(r=>!ids.has(r.id))
-        count=from.length
-        added=fresh.length
-        const merged=[...(local||[]),...fresh]
-        if(key==='folio-devices-v1')finance.previewDevices(merged)
-        next=JSON.stringify(merged)
-      }else if(key==='finance-quotes-v1'||key.startsWith('waiver:')){
-        const days=Object.keys(from)
-        count=days.length
-        added=days.filter(day=>!Object.hasOwn(local||{},day)).length
-        next=JSON.stringify({...from,...local})
-      }
-      if(added)plan.push({key,before,next})
-      const line=totals.get(label)||{added:0,kept:0}
-      line.added+=added
-      line.kept+=count-added
+    const plan=[],totals=new Map(),review=[],examples=[]
+    const keys=counts(packet.entries.map(row=>row?.key))
+    let added=0,issues=0
+    packet.entries.forEach((entry,index)=>{
+      const {key,raw}=entry||{}
+      const name=typeof key==='string'&&group(key)
+      const archived=!name&&typeof key==='string'&&former(key)
+      const label=name||(archived?'旧账户':'不支持的项目')
+      const line=totals.get(label)||{added:0,repeat:0,conflict:0,skipped:0}
       totals.set(label,line)
-    }
-    return {plan,totals}
+      const previous=issues
+      function mark(kind,reason='',pos='',n=1){
+        line[kind]+=n
+        if(kind==='added')added+=n
+        if(kind!=='skipped'&&kind!=='conflict')return
+        issues+=n
+        if(examples.length<10)examples.push(['第 '+(index+1)+' 项',label,pos,reason||'已有不同内容，保留本机'].filter(Boolean).join(' · '))
+      }
+      if(!name&&!archived){mark('skipped','超出财务迁移范围');return}
+      if(typeof raw!=='string'){mark('skipped','缺少有效原文');return}
+      if(archived)mark('skipped','当前卡包没有此账户')
+      else if(keys.get(key)>1)mark('skipped','包内键名重复')
+      else{
+        // A storage access error is global, not evidence of an empty local store.
+        const before=exporting?null:bookStore.getItem(key)
+        const start=line.added
+        try{
+          let next
+          if(key==='finance-ledger-v2'||key==='folio-devices-v1')next=mergeRows(key,raw,before,mark)
+          else if(key==='finance-quotes-v1'||key.startsWith('waiver:'))next=mergeDates(key,raw,before,mark)
+          else{
+            const value=decode(key,raw)
+            if(before===null){mark('added');next=raw}
+            else mark(identical(value,decode(key,before))?'repeat':'conflict')
+          }
+          if(line.added>start&&!exporting)plan.push({key,before,next})
+        }catch{mark('skipped','格式不兼容或本机记录无法核验')}
+      }
+      // A review file contains only recognised finance keys. Preserve whole
+      // raw strings, not a lossy reconstruction of a partly valid group.
+      if(issues>previous)review.push({key,raw})
+    })
+    return {plan,totals,added,issues,examples,review}
   }
-  function apply(plan){
+  function apply(result,acknowledged){
+    const {plan,issues}=result
+    if(issues&&!acknowledged)throw Error('请先确认仅补入可用项。')
     const writes=[]
     try{
       for(const item of plan){
@@ -141,11 +222,15 @@ const portalTransfer=(()=>{
         writes.push(item)
       }
     }catch(err){
+      let partial=false
       for(const {key,before,next} of writes.reverse()){
-        if(bookStore.getItem(key)!==next)continue
-        if(before===null)window.localStorage.removeItem(prefix+key)
-        else bookStore.setItem(key,before)
+        try{
+          if(bookStore.getItem(key)!==next){partial=true;continue}
+          if(before===null)window.localStorage.removeItem(prefix+key)
+          else bookStore.setItem(key,before)
+        }catch{partial=true}
       }
+      if(partial)throw Error('部分更改未能撤回，请保留原文件，刷新并重新预览。')
       throw Error(err.message==='changed'?'预览后本机记录已更新，请重新选择迁移包。':'写入失败，已撤回本次更改。请检查浏览器存储权限和可用空间。')
     }
   }
@@ -153,73 +238,111 @@ const portalTransfer=(()=>{
     const d=document.createElement('dialog')
     d.className='portal-transfer'
     d.setAttribute('aria-labelledby','ptx-title')
-    d.innerHTML=`<div class="ptx-head"><h2 id="ptx-title">浏览器备份与迁移</h2><button type="button" data-exit aria-label="关闭">×</button></div>
-      <p>在当前浏览器导出备份，或选择已有文件预览后再导入。从旧版迁移时，请先用原浏览器打开本地 index.html 导出，再回到 Orbit 导入。</p>
-      <div class="ptx-actions"><button type="button" data-backup>导出迁移包</button>
-        <button type="button" data-choose>选择迁移包</button><input type="file" accept=".json,application/json" hidden></div>
-      <section hidden><h3>导入预览</h3><table><thead><tr><th>财务内容</th><th>将补入</th><th>保留本机</th></tr></thead><tbody></tbody></table>
-        <p>相同编号的明细和设备沿用本机版本。汇率与免年费设置按日期补入，其余设置按整项保留。</p>
-        <button type="button" data-apply>确认补入并刷新</button></section>
-      <p class="ptx-status" role="status"></p>
-      <small>仅迁移此浏览器保存的财务修改和偏好，不含健康档案或原始账本。文件含私人信息，请妥善保管。</small>`
+    d.innerHTML='<div class="ptx-head"><h2 id="ptx-title">浏览器备份与迁移</h2><button type="button" data-exit aria-label="关闭">×</button></div>'+
+      '<p>在原浏览器导出迁移包，换浏览器后选择文件预览。仅补入缺少的记录，已有内容保持不变。</p>'+
+      '<div class="ptx-actions"><button type="button" data-backup>导出迁移包</button>'+
+        '<button type="button" data-choose>选择迁移包</button><input type="file" accept=".json,application/json" hidden></div>'+
+      '<section hidden><h3></h3><table><thead><tr><th>财务内容</th><th data-count>补入</th><th>重复</th><th>冲突</th><th>跳过</th></tr></thead><tbody></tbody></table>'+
+        '<details hidden><summary></summary><ul></ul></details>'+
+        '<p data-guide></p><button data-rescue type="button" hidden>另存待复核原文</button>'+
+        '<label hidden><input type="checkbox">已保留原文件，仅补入可用项</label>'+
+        '<button type="button" data-apply>确认补入并刷新</button></section>'+
+      '<p class="ptx-status" role="status"></p>'+
+      '<small>仅包含当前浏览器的财务修改与偏好，不含健康档案、邮箱或原始账本。文件含私人信息，请妥善保管。</small>'
     document.body.append(d)
     const find=sel=>d.querySelector(sel)
-    const file=find('input'), section=find('section'),status=find('[role=status]'),confirm=find('[data-apply]')
-    const close=()=>d.close()
-    d.onclose=()=>d.remove()
-    find('[data-exit]').onclick=close
+    const file=find('[type=file]'),section=find('section'),status=find('[role=status]'),confirm=find('[data-apply]')
+    const agree=find('[type=checkbox]'),rescue=find('[data-rescue]')
+    let request=0
+    d.onclose=()=>{request++;d.remove()}
+    find('[data-exit]').onclick=()=>d.close()
     find(location.protocol==='file:'?'[data-backup]':'[data-choose]').className='ptx-main'
     function message(value,error=false){
       status.classList.toggle('ptx-error',error)
       status.textContent=value
     }
     function reset(){
+      request++
       section.hidden=true
-      confirm.onclick=null
+      agree.checked=false
+      confirm.onclick=agree.onchange=rescue.onclick=null
       message('')
+    }
+    function download(source,suffix){
+      const blob=new Blob([JSON.stringify(source)],{type:'application/json'})
+      if(blob.size>maxBytes)return message('文件超过 16 MB，请按模块分开备份。',true)
+      const a=document.createElement('a')
+      a.href=URL.createObjectURL(blob)
+      a.download='folio-'+(config.demo?'demo-':'')+'browser-'+suffix+today()+'.json'
+      d.append(a)
+      a.click()
+      a.remove()
+      setTimeout(()=>URL.revokeObjectURL(a.href),10000)
+      message('已请求下载。请在下载目录确认文件。')
+    }
+    function show(packet,exporting){
+      const result=preview(packet,exporting)
+      const {plan,totals,added,issues,examples,review}=result
+      find('h3').textContent=(exporting?'导出预览':'导入预览')+' · '+new Date(packet.created).toLocaleString('zh-CN',{dateStyle:'medium',timeStyle:'short'})
+      find('[data-count]').textContent=exporting?'可用':'补入'
+      const body=find('tbody')
+      body.replaceChildren()
+      for(const [label,line] of totals){
+        const row=body.insertRow()
+        for(const text of [label,line.added,line.repeat,line.conflict,line.skipped])row.insertCell().textContent=text
+      }
+      const details=find('details')
+      details.hidden=!issues
+      details.open=false
+      find('summary').textContent=issues+' 项需要复核'+(issues>examples.length?' · 显示前 '+examples.length+' 条提示':'')
+      find('ul').replaceChildren(...examples.map(example=>{
+        const li=document.createElement('li')
+        li.textContent=example
+        return li
+      }))
+      const needsConsent=!!issues&&!!plan.length
+      section.hidden=false
+      find('label').hidden=!needsConsent
+      rescue.hidden=exporting||!review.length
+      rescue.onclick=()=>download(backup(review),'review-')
+      confirm.hidden=!exporting&&!plan.length
+      confirm.disabled=needsConsent
+      agree.onchange=()=>{confirm.disabled=!agree.checked}
+      const guide=find('[data-guide]')
+      if(exporting){
+        guide.textContent=issues?'整包保留旧账户和异常记录原文。当前无法核对的部分在导入时另列，不自动写入。':'整包保留本机财务修改、勾选和偏好。'
+        confirm.textContent='下载完整迁移包'
+        confirm.onclick=()=>download(packet,'')
+      }else{
+        guide.textContent='重复项内容相同。冲突项保留本机版本。'+(issues?'跳过项不写入。待复核原文只包含已识别的财务项目，按原数据组另存。请保留原文件。':'')
+        confirm.textContent='确认补入 '+added+' 项并刷新'
+        if(!plan.length)message('没有可补入的项目。本机记录保持不变。')
+        confirm.onclick=()=>{
+          try{apply(result,agree.checked);d.close();location.reload()}
+          catch(e){reset();message(e.message,true)}
+        }
+      }
     }
     find('[data-backup]').onclick=()=>{
       reset()
       try{
         const source=snapshot()
-        if(!source.entries.length)return message('当前浏览器没有保存过财务修改或偏好，可以直接关闭。')
-        const blob=new Blob([JSON.stringify(source)],{type:'application/json'})
-        ensure(blob.size<=maxBytes)
-        const a=document.createElement('a')
-        a.href=URL.createObjectURL(blob)
-        a.download='folio-'+(config.demo?'demo-':'')+'browser-'+today()+'.json'
-        d.append(a)
-        a.click()
-        a.remove()
-        setTimeout(()=>URL.revokeObjectURL(a.href),10000)
-        message('已生成迁移包。请在下载目录确认文件。')
+        if(!source.entries.length)return message('当前浏览器没有保存过财务修改或偏好。')
+        show(source,true)
       }catch{message('无法导出，请核对本机记录和浏览器存储权限。',true)}
     }
     find('[data-choose]').onclick=()=>{reset();file.click()}
     file.onchange=async()=>{
-      const chosen=file.files[0]
+      const chosen=file.files[0],id=++request
       file.value=''
       if(!chosen)return
       try{
         if(chosen.size>maxBytes)throw Error('文件过大，请选择 16 MB 以内的迁移包。')
-        const packet=parse(await chosen.text())
-        const {plan,totals}=preview(packet)
-        if(!d.open)return
-        find('h3').textContent='导入预览 · '+new Date(packet.created).toLocaleString('zh-CN',{dateStyle:'medium',timeStyle:'short'})
-        const body=find('tbody')
-        body.replaceChildren()
-        for(const [label,{added,kept}] of totals){
-          const row=body.insertRow()
-          for(const text of [label,added,kept])row.insertCell().textContent=text
-        }
-        section.hidden=false
-        confirm.hidden=!plan.length
-        if(!plan.length)message('没有需要补入的项目。当前浏览器数据保持不变。')
-        confirm.onclick=()=>{
-          try{apply(plan);close();location.reload()}
-          catch(e){reset();message(e.message,true)}
-        }
-      }catch(e){message(e instanceof SyntaxError?'无法读取 JSON 文件，请检查迁移包。':e.message,true)}
+        const raw=await chosen.text()
+        if(id===request&&d.open)show(parse(raw),false)
+      }catch(e){
+        if(id===request&&d.open)message(e instanceof SyntaxError?'无法读取 JSON 文件，请检查迁移包。':e.message,true)
+      }
     }
     d.showModal()
   }

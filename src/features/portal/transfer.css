@@ -1,5 +1,5 @@
 dialog.portal-transfer{
-  width:min(500px,94vw);padding:var(--pad);max-height:90dvh;overscroll-behavior:contain;
+  width:min(590px,94vw);padding:var(--pad);max-height:90dvh;overscroll-behavior:contain;
   background:var(--panel);color:var(--ink);border:1px solid var(--line);font-size:14px
 }
 .portal-transfer :is(.ptx-head,.ptx-actions){display:flex;align-items:center;gap:10px;justify-content:space-between}
@@ -15,10 +15,25 @@ dialog.portal-transfer{
 .portal-transfer table{margin-block:8px;width:100%;min-width:0;font-size:13px;table-layout:fixed}
 .portal-transfer :is(th,td){background:none;color:inherit;text-align:right;position:static;font-weight:480;padding:7px 0;white-space:normal;box-shadow:none}
 .portal-transfer th{font-size:12px;color:var(--muted)}
-.portal-transfer :is(td,th):first-child{width:48%;text-align:left;background:none;position:static}
+.portal-transfer :is(td,th):first-child{width:34%;text-align:left;background:none;position:static}
 .portal-transfer td:nth-child(2){color:var(--accent)}
 .portal-transfer [data-apply]{width:100%}
 .portal-transfer .ptx-status{color:var(--accent);font-size:13px}
 .portal-transfer .ptx-error{color:var(--red)}
 .portal-transfer [hidden],.portal-transfer .ptx-status:empty{display:none}
 @media(hover:hover){.portal-transfer button:hover{filter:brightness(.94)}}
+.portal-transfer details{background:var(--soft);border-radius:var(--control-radius);padding:10px 12px}
+.portal-transfer summary{color:var(--amber);font-weight:580;cursor:pointer;font-size:13px}
+.portal-transfer ul{font-size:12px;line-height:1.65;list-style:none;margin:8px 0 0;padding:0;color:var(--muted)}
+.portal-transfer li+li{padding-top:5px}
+.portal-transfer [data-rescue]{width:100%;color:var(--accent);margin-bottom:10px}
+.portal-transfer label{display:flex;gap:8px;align-items:center;cursor:pointer;min-height:44px;margin-bottom:7px}
+.portal-transfer input[type=checkbox]{appearance:auto;width:18px;height:18px;accent-color:var(--action);flex:none}
+.portal-transfer [data-apply]:disabled{opacity:.48;cursor:not-allowed}
+.portal-transfer :is(td,th){overflow-wrap:anywhere}
+@media(max-width:400px){
+  dialog.portal-transfer{padding:16px}
+  .portal-transfer h2{font-size:18px}
+  .portal-transfer :is(label,button){font-size:13px}
+  .portal-transfer table{font-size:12px}
+}
