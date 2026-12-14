@@ -1,10 +1,14 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {createPortal} from '../scripts/portal.mjs'
+import {createHash} from 'node:crypto'
+import {createPortal,reuseProblem} from '../scripts/portal.mjs'
 import {mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync,
   existsSync, statSync, readFileSync, readdirSync, linkSync} from 'node:fs'
 import {dirname,join} from 'node:path'
 import {tmpdir} from 'node:os'
+
+const versionURL='/portal/status?version=1'
+const binding='\n  const loaded=/*orbit-contract:1*/null\n'
 
 // Synthetic files only. Dispatch to the actual server listener without requiring a network port.
 function fixture(t) {
@@ -18,8 +22,8 @@ function fixture(t) {
   }
   const dataDir=join(root,'journal')
   const appDir=join(root,'connector')
-  put('index.html','<script>let state=1</script><img src="data/local/卡面/card.png">')
-  put('demo.html', '<script>let state=2</script><div style="background-image:url(\'data/demo/卡面/sample.svg\')"></div>'+
+  put('index.html','<script>'+binding+'let state=1</script><img src="data/local/卡面/card.png">')
+  put('demo.html', '<script>'+binding+'let state=2</script><div style="background-image:url(\'data/demo/卡面/sample.svg\')"></div>'+
     '<script type="application/json">{"src":"data/demo/设备资产/图片/d1.webp","art":"data/demo/待办卡/卡面/test.jpg"}</script>')
   put('data/local/卡面/card.png','local-image')
   put('data/demo/卡面/sample.svg','demo-image')
@@ -69,7 +73,7 @@ async function host(t,opts) {
 
 test('loopback host, origins, navigation restrictions and cache policy are enforced',async t=>{
   const get=await host(t,fixture(t))
-  for(const path of ['/','/health/','/api/health','/portal/briefings','/portal/career','/portal/career-summary','/portal/health-summary','/portal/focus']){
+  for(const path of ['/',versionURL,'/health/','/api/health','/portal/briefings','/portal/career','/portal/career-summary','/portal/health-summary','/portal/focus']){
     for(const headers of [{host:'other'},{origin:'null'},{origin:'http://127.0.0.1:4828'},{'sec-fetch-site':'same-site'}]) {
       assert.equal((await get(path,headers)).statusCode,403)
     }
@@ -405,4 +409,54 @@ test('calendar prevents overlapping app launches and releases its guard after co
   assert.equal((await first).statusCode,200)
   assert.equal((await put([calendar.deadline])).statusCode,200)
   assert.equal(opened.length,2)
+})
+
+test('versioned status identifies this workspace only and keeps the old status contract',async t=>{
+  const inputs=fixture(t),a=await host(t,inputs)
+  const b=await host(t,inputs),other=await host(t,fixture(t))
+  const instance=(await a(versionURL)).json()
+  assert.deepEqual(instance,(await b(versionURL)).json())
+  assert.equal(instance.restart,false)
+  assert.deepEqual(Object.keys(instance).sort(),['app','demo','health','page','restart','runtime','workspace'])
+  for (const k of ['workspace','page','runtime'])assert.match(instance[k],/^[a-f0-9]{64}$/)
+  assert.equal(reuseProblem(instance,(await b(versionURL)).json()),'')
+  assert.match(reuseProblem((await other(versionURL)).json(),instance),/其他服务或工作台/)
+  assert.match(reuseProblem(null,instance),/其他服务或工作台/)
+  assert.match(reuseProblem((await a('/portal/status')).json(),instance),/版本/)
+  for(const change of [{app:'other'},{demo:true},{health:false},{restart:true},{runtime:'x'},{page:'x'}]){
+    assert.match(reuseProblem({...instance,...change},instance),/保留草稿/)
+  }
+  const page=await a('/')
+  assert.ok(!page.body.includes(inputs.root))
+  const script=page.body.match(/<script>([\s\S]*?)<\/script>/)[1]
+  const payload=JSON.parse(script.match(/const loaded=(.*)/)[1])
+  const {workspace,runtime}=instance
+  assert.deepEqual(payload,{workspace,runtime,page:instance.page})
+  const hash=createHash('sha256').update(script).digest('base64')
+  assert.ok(page.headers['Content-Security-Policy'].includes("'sha256-"+hash+"'"))
+})
+
+test('an outdated page requires rebuilding, a new page is hot-loaded and changed service code requires restart',async t=>{
+  const inputs=fixture(t),a=await host(t,inputs)
+  const stamp=async()=> (await a(versionURL)).json()
+  const first=await stamp()
+  inputs.put('index.html','<div>old /*orbit-contract:1*/null</div>')
+  assert.equal((await stamp()).page,null)
+  assert.equal((await a('/')).statusCode,409)
+  assert.match((await a('/')).body,/build.py/)
+  assert.doesNotMatch((await a('/')).body,/old/)
+  inputs.put('index.html','<script>'+binding+'let state=20</script>')
+  const updated=await stamp()
+  assert.notEqual(first.page,updated.page)
+  assert.equal(updated.runtime,first.runtime)
+  assert.equal(updated.restart,false)
+  assert.match((await a('/')).body,/state=20/)
+  inputs.put('connector/server/progress.mjs','export const version=2')
+  const stale=await stamp()
+  assert.equal(stale.restart,true)
+  const next=await host(t,inputs)
+  const fresh=(await next(versionURL)).json()
+  assert.equal(fresh.restart,false)
+  assert.notEqual(fresh.runtime,first.runtime)
+  assert.match(reuseProblem(stale,fresh),/旧的 Orbit 服务/)
 })

@@ -141,14 +141,59 @@ async function readChange(req,fail,accept) {
   return accept(data)
 }
 
-function dashboard(root, demo) {
+const contract=/^  const loaded=\/\*orbit-contract:1\*\/null$/m
+const rebuild='网页与本机服务版本不匹配。请先保留草稿，再运行 python3 scripts/build.py 重新生成网页。'
+const restart='无法确认已有服务的版本。请先保留草稿，确认并关闭旧的 Orbit 服务后再双击启动。'
+const conflict='该端口由其他服务或工作台使用。请先保留草稿，确认原来的 Orbit 服务，避免混用浏览器记录。'
+const digest=value=>createHash('sha256').update(value).digest('hex')
+
+// The launcher compares only opaque identifiers. No paths, preferences or
+// journal values enter the stamp. Child Python processes reload on each call.
+function runtimeStamp(root,health,dataDir,demo,unified) {
+  const directory=path=>{
+    const {dev,ino}=statSync(path,{bigint:true})
+    return [String(dev),String(ino)]
+  }
+  const identity=[directory(root),unified]
+  const files=['portal.mjs','ical.mjs'].map(name=>join(project,'scripts',name))
+  if (health) {
+    const code=resolve(health.page,'../..')
+    identity.push(directory(code))
+    if (!demo) identity.push(directory(dataDir))
+    const names=['app','http','store','nutrition','progress','sheets']
+    if (demo) names.push('demo')
+    for (const name of names) files.push(join(code,'server',name+'.mjs'))
+  }
+  const workspace=digest(JSON.stringify(identity))
+  const fingerprint=()=>digest(JSON.stringify(files.map(path=>{
+    try { return digest(readFileSync(regular(path))) }
+    catch { return null }
+  })))
+  const runtime=fingerprint()
+  return {workspace,runtime,changed:()=>runtime!==fingerprint()}
+}
+
+export function reuseProblem(active,expected) {
+  if (active?.app!=='folio'||active.demo!==expected.demo) return conflict
+  if (!active.workspace||!active.runtime||active.restart!==false) return restart
+  if (active.health!==expected.health) return restart
+  if (active.workspace!==expected.workspace) return conflict
+  if (active.runtime!==expected.runtime||expected.restart) return restart
+  if (!active.page||active.page!==expected.page) return rebuild
+  return ''
+}
+
+function dashboard(root, demo, stamp) {
   const path = join(root, demo ? 'demo.html' : 'index.html')
   let cached
   return () => {
     const info = statSync(regular(path), {bigint:true})
-    const key = [info.ino,info.mtimeNs,info.size].join(':')
+    const key = [info.ino,info.ctimeNs,info.mtimeNs,info.size].join(':')
     if (key === cached?.key) return cached
-    const html = readFileSync(path,'utf8').replace(/\r\n?/g,'\n')
+    const source = readFileSync(path,'utf8').replace(/\r\n?/g,'\n')
+    const revision = contract.test(source) ? digest(key) : null
+    const {workspace,runtime}=stamp
+    const html = source.replace(contract,'  const loaded='+JSON.stringify({workspace,runtime,page:revision}))
     const hashes = Array.from(html.matchAll(/<script>([\s\S]*?)<\/script>/g),
       m => "'sha256-" + createHash('sha256').update(m[1]).digest('base64') + "'")
     const policy = common + "frame-ancestors 'none'; frame-src 'self'; " +
@@ -160,7 +205,7 @@ function dashboard(root, demo) {
     for (const [,name,folder] of html.matchAll(refs)) {
       if (demo === (folder === '演示数据' || folder === 'data/demo')) art.add('/'+name)
     }
-    cached = {key, html, policy, art}
+    cached = {key, html, policy, art, revision}
     return cached
   }
 }
@@ -263,10 +308,13 @@ export async function createPortal({
   dataDir ||= resolve(root,unified ? '../data/health/health_dashboard' : '../../Health/health_dashboard')
   const health = await attachHealth(appDir,dataDir,demo)
   const server = health?.server ?? createServer()
-  const page = dashboard(root,demo)
+  const stamp = runtimeStamp(root,health,dataDir,demo,unified)
+  const page = dashboard(root,demo,stamp)
   const focus = focusStore(root,demo)
   const filename = demo ? '/demo.html' : '/index.html'
   const status = {app:'folio',demo,health:!!health}
+  const version = () => ({...status,workspace:stamp.workspace,runtime:stamp.runtime,
+    restart:stamp.changed(),page:page().revision})
   let brief
   const careers = new Map()
   async function applications(summary) {
@@ -365,7 +413,7 @@ export async function createPortal({
       if (path === '/portal/mail') return await mailRequest(req,send,fail)
       if (path === '/portal/focus') return await focusRequest(req,focus,send,fail)
       if (req.method !== 'GET') return fail(405)
-      if (path === '/portal/status') return send(JSON.stringify(status))
+      if (path === '/portal/status') return send(JSON.stringify(req.url==='/portal/status?version=1'?version():status))
       if (path === '/portal/career' || path === '/portal/career-summary') {
         if (!careers.has(path)) careers.set(path, applications(path.endsWith('-summary')).finally(()=>careers.delete(path)))
         return send(await careers.get(path))
@@ -379,7 +427,8 @@ export async function createPortal({
         return send(JSON.stringify(await brief))
       }
       if (path === '/' || path === filename) {
-        const {html,policy} = page()
+        const {html,policy,revision} = page()
+        if (!revision) return send(rebuild,'text/plain; charset=utf-8',409)
         res.setHeader('Content-Security-Policy',policy)
         return send(html,'text/html; charset=utf-8')
       }
@@ -412,7 +461,7 @@ export async function createPortal({
       else res.destroy()
     }
   })
-  return {server,status}
+  return {server,status,version}
 }
 
 async function start() {
@@ -422,7 +471,11 @@ async function start() {
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw Error('请检查端口。')
   try { regular(resolve(project,demo?'demo.html':'index.html')) }
   catch { throw Error('请先在项目目录运行 python3 scripts/build.py'+(demo?' --demo':'')) }
-  const {server,status} = await createPortal({demo})
+  const {server,status,version} = await createPortal({demo})
+  if (!version().page) {
+    server.close()
+    throw Error(demo?rebuild.replace('build.py','build.py --demo'):rebuild)
+  }
   const launch = url => {
     console.log('Orbit · '+url)
     if (values.open && process.platform==='darwin') execFile('open',[url])
@@ -436,9 +489,14 @@ async function start() {
     server.close()
     if (error.code==='EADDRINUSE' && values.open) {
       const url = 'http://'+local+':'+port+'/'
-      const response = await fetch(url+'portal/status',{signal:AbortSignal.timeout(1500),redirect:'error'})
-      const active = await response.json()
-      if (response.ok && active.app==='folio' && active.demo===demo) return launch(url)
+      let active
+      try {
+        const response = await fetch(url+'portal/status?version=1',{signal:AbortSignal.timeout(1500),redirect:'error'})
+        if (response.ok) active = await response.json()
+      } catch {}
+      const problem = reuseProblem(active,version())
+      if (problem) throw Error(problem)
+      return launch(url)
     }
     throw Error('无法启动本机服务，请检查端口 '+port+' 是否已被占用。')
   }

@@ -65,6 +65,7 @@ src/features/portal/edition.js
 src/features/portal/today.css
 src/features/portal/landscape.html
 src/features/portal/transfer.js
+src/features/portal/version.js
 src/features/health/bridge.js
 src/features/health/health.css
 src/features/health/theme.css
@@ -136,6 +137,7 @@ tests/ledger-sort.test.js
 tests/ledger-recovery.test.js
 tests/trends.test.js
 tests/transfer.test.js
+tests/version.test.js
 tests/rewards.test.js
 tests/settlement.test.js
 tests/reminders.test.js
