@@ -22,7 +22,10 @@ const mailView=(()=>{
   const clock=new Intl.DateTimeFormat('zh-CN',{timeZone:zone,hourCycle:'h23',hour:'2-digit',minute:'2-digit'})
   const day=t=>t.length===10?t:today(zone,new Date(t))
   const stamp=t=>`${day(t).replaceAll('-','/')}${t.length===10?'':' '+clock.format(new Date(t))}`
-  const short=t=>day(t)===data.date?'今天':day(t).slice(0,4)===data.date.slice(0,4)?day(t).slice(5).replace('-','/'):day(t).replaceAll('-','/')
+  const short=t=>{
+    const current=today(zone),value=day(t)
+    return value===current?'今天':value.slice(0,4)===current.slice(0,4)?value.slice(5).replace('-','/'):value.replaceAll('-','/')
+  }
   const key=t=>t.length===10?Date.parse(t+'T23:59:59.999+08:00'):Date.parse(t)
   const due=(t,approx=false)=>`${approx?'约 ':''}${short(t)}${t.length===10?'':' '+clock.format(new Date(t))}`
   const finished=i=>i.done||i.state==='已完成'
@@ -295,7 +298,9 @@ const mailView=(()=>{
       button.textContent='查看 '+rows.length+' 封 →'
       button.onclick=()=>open('pending',rows.length===1?first.id:null,{label,ids:new Set(rows.map(i=>i.id))})
       strip.hidden=false
-    }catch{}finally{clearTimeout(timer)}
+    }catch{
+      if(!ctrl.signal.aborted)strip.hidden=true
+    }finally{clearTimeout(timer)}
   }
   return {open,related,show(){visible=true;sync(true)},hide(){visible=false;serial++;request?.abort()}}
 })()
