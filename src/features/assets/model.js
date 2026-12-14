@@ -4,6 +4,7 @@ const assetSpan=(from,to)=>Math.round((Date.parse(to)-Date.parse(from))/assetDay
 const assetDate=(date,n)=>new Date(Date.parse(date)+n*assetDay).toISOString().slice(0,10)
 const assetLinks=a=>[...a.links,...a.extras.flatMap(e=>e.links),...a.saleLinks]
 const assetCurrencies=a=>[a.currency,a.saleCurrency,...a.extras.map(e=>e.currency)].filter(Boolean)
+const expenseRoles={accessory:'配件',repair:'维修',cover:'保障服务',installment:'分期本金',finance:'分期费用',other:'其他费用'}
 const assetCategories=['手机','电脑与平板','影像','穿戴与音频','外设与存储','智能家居','交通','其他']
 function validateAsset(a,iso){
   const money=v=>typeof v==='number'&&v>=0&&v<1e12&&Number.isFinite(v)&&Math.abs(v*100-Math.round(v*100))<.01
@@ -22,6 +23,7 @@ function validateAsset(a,iso){
     a.tags&&(!Array.isArray(a.tags)||!a.tags.every(s=>text(s,80)))||
     a.photo&&(!text(a.photo,280000)||!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(a.photo))||
     !Array.isArray(a.extras)||!a.extras.every(e=>e&&ids(e.candidates||[])&&text(e.name,160)&&e.name?.trim()&&
+      (!e.role||Object.hasOwn(expenseRoles,e.role))&&(e.role!=='installment'||e.included===true)&&
       money(e.amount)&&(!e.currency||code(e.currency))&&rate(e.rate)&&(!e.date||iso(e.date))&&ids(e.links)))
     throw Error('请核对设备名称、日期、币种、金额和关联记录。')
   const linked=assetLinks(a)
@@ -79,19 +81,29 @@ function assetModel({today,fx,rows,base}){
       const {linked,invalid,total,native,goalTotal,estimated,refundIssue}=evidence(ids,kind==='sale',currency,goalCurrency)
       const follow=Boolean(sync&&ids.length&&!invalid&&!refundIssue)
       const record={日期:date||a.date,金额:String(amount),币种:currency,汇率:rate||''}
-      const q=project(record,base)
+      const q=!date&&kind==='extra'&&currency!==base&&!rate?null:project(record,base)
       const delta=native===null?null:native-Math.round(amount*100)
       const value=follow?total:(q?.value??null)
       const standalone=kind==='buy'&&a.standalone===true&&!ids.length
       const review=!standalone&&(invalid||!!refundIssue||!ids.length||(!follow&&delta!==0)||!!(follow&&total===null))
       const goalValue=goalCurrency&&goalCurrency!==base?(follow?goalTotal:(project(record,goalCurrency)?.value??null)):value
+      const receipts=linked.filter(r=>assetBillAllowed(r,kind==='sale')).map(r=>({row:r,quote:project(r,base)}))
+      const returns=follow?receipts.filter(({row,quote})=>row.类型==='退款'&&quote&&row.日期>date&&date):[]
       const result={standalone,goalValue,kind,name,amount,date,currency,rate,ids,follow,invalid,refundIssue,included,linked,candidates,
-        delta,total,value,native,estimated:follow?!!estimated:!!q?.estimated,review}
+        delta,total,value,native,estimated:follow?!!estimated:!!q?.estimated,review,receipts,returns,quote:q}
       parts.push(result)
       return result
     }
     const buy=part('buy','购入',a.price,a.date,a.currency,a.rate,a.links,a.sync,false,a.candidates)
     const extras=a.extras.map(e=>part('extra',e.name,e.amount,e.date,e.currency||a.currency,e.rate,e.links,e.sync,!!e.included,e.candidates))
+    const multiple=buy.receipts.filter(r=>r.row.类型==='支出').length>1
+    buy.bundle=multiple
+    if(multiple&&!a.bundleVerified)buy.review=true
+    for(const [n,p] of extras.entries()){
+      p.role=a.extras[n].role||'other'
+      p.outside=!!p.date&&(p.date<a.date||ended&&p.date>a.end)
+      if(p.outside||!p.date&&!p.follow)p.review=true
+    }
     const sale=ended&&(a.sale||a.saleLinks.length)?part('sale','转卖',a.sale||0,a.end,a.saleCurrency||a.currency,a.saleRate,a.saleLinks,a.saleSync,false,a.saleCandidates):null
     const counted=parts.filter(p=>!p.included)
     const missing=counted.some(p=>p.value===null)
@@ -106,9 +118,15 @@ function assetModel({today,fx,rows,base}){
     const required=target&&goalCost!==null?Math.max(1,Math.ceil(goalCost*10/target)):0
     const eta=required&&required<3000000?assetDate(a.date,required-1):null
     const warranty=a.warranty&&!ended?assetSpan(day,a.warranty):null
-    const review=parts.some(p=>p.review)||missing
+    const additional=extras.filter(p=>!p.included)
+    const additions=additional.some(p=>p.value===null)?null:additional.reduce((n,p)=>n+p.value,0)
+    const included=extras.filter(p=>p.included)
+    const paidParts=included.filter(p=>p.role==='installment')
+    const paid=paidParts.some(p=>p.value===null)?null:paidParts.reduce((n,p)=>n+p.value,0)
+    const excess=buy.value!==null&&included.reduce((n,p)=>n+(p.value||0),0)>buy.value
+    const review=parts.some(p=>p.review)||missing||excess
     const estimated=counted.some(p=>p.estimated)
-    return {a,status,ended,days,parts,buy,extras,sale,missing,invested,recovered,cost,daily,target,required,eta,warranty,review,estimated}
+    return {a,status,ended,days,parts,buy,extras,sale,missing,invested,recovered,cost,additions,excess,paid,paidParts,daily,target,required,eta,warranty,review,estimated}
   }
   return {evaluate,index,project,evidence}
 }
@@ -131,7 +149,12 @@ function costAt(item,date){
   if(date<item.a.date)return 0
   if(item.missing)return null
   let n=item.invested
-  for(const p of item.extras)if(p.date&&p.date>date&&p.value!==null)n-=p.value
+  // A principal payment is a receipt against the total, not another purchase.
+  for(const p of item.extras)if(p.date&&p.date>date&&p.value!==null&&p.role!=='installment'&&!(p.included&&item.excess))n-=p.value
+  for(const p of item.parts){
+    if(p.included||p.kind==='sale'||date<p.date)continue
+    for(const refund of p.returns)if(date<refund.row.日期)n+=refund.quote.value
+  }
   if(item.ended&&date>=item.a.end)n-=item.recovered
   return n
 }
@@ -139,7 +162,10 @@ function assetTimeline(items,end){
   const start=items.filter(i=>i.days&&!i.missing).map(i=>i.a.date).sort()[0]||end
   const dates=new Set([start,end])
   for(const i of items)if(!i.missing&&i.days){
-    for(const p of i.parts)if(p.date&&p.date>=start&&p.date<=end)dates.add(p.date)
+    for(const p of i.parts){
+      if(p.date&&p.date>=start&&p.date<=end)dates.add(p.date)
+      for(const {row} of p.returns)if(row.日期>=start&&row.日期<=end)dates.add(row.日期)
+    }
   }
   return [...dates].sort().map(date=>({date,value:items.reduce((n,i)=>n+(costAt(i,date)||0),0)}))
 }

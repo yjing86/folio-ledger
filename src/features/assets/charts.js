@@ -96,7 +96,8 @@ function dailyChart(item){
   const last=item.days-1
   const times=new Set([0,last])
   for(let n=1;n<=100;n++)times.add(Math.round(last*(n/100)**2))
-  for(const p of item.parts)if(p.date){
+  const milestones=item.parts.flatMap(p=>[p,...p.returns.map(r=>({date:r.row.日期}))])
+  for(const p of milestones)if(p.date){
     const day=assetSpan(item.a.date,p.date)
     if(day>0&&day<=last){times.add(day-1);times.add(day)}
   }

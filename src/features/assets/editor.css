@@ -103,3 +103,7 @@ dialog.ae-modal{
   #asset-bills .ae-results label{gap:8px;font-size:13px}
   #asset-bills .ae-filter{gap:6px}
 }
+
+#asset-editor .ae-kind{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px;margin:8px 0 12px}
+#asset-editor .ae-kind select{width:auto;max-width:65%;font:inherit}
+#asset-editor .ae-check:has([data-included]:disabled){color:var(--muted);cursor:default}

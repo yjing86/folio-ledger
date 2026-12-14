@@ -71,5 +71,9 @@ function createAssetStore(seed,iso,storage){
   read()
   return {write,read,key,version,all:()=>[...items.values()],get:id=>items.get(id),error:()=>error,
     snapshot:()=>[...changes.values()],preview:list=>materialize(list).size,
-    restore:list=>{materialize(list);commit(new Map(list.map(r=>[r.id,r])))}}
+    restore:(list,expected)=>{
+      if(storage.getItem(key)!==expected)throw Error('预览后设备记录有更新，请先重新核对。')
+      materialize(list)
+      commit(new Map(list.map(r=>[r.id,r])))
+    }}
 }

@@ -129,3 +129,20 @@
 #equipmentChecks button{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;margin-top:8px;border-top:1px solid var(--line);padding-block:10px}
 #equipmentChecks small{display:block;font-size:12px;color:var(--muted)}
 #equipmentChecks b{color:var(--accent);white-space:nowrap}
+
+.as-cost-details{border-top:1px solid var(--line);padding:14px 0;margin-top:12px}
+.as-cost-details>div{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:8px;align-items:center;font-variant-numeric:tabular-nums}
+.as-cost-details>div span{display:grid;gap:3px;overflow-wrap:anywhere}
+.as-cost-details b{font-size:15px;font-weight:620}
+.as-cost-details>div span:not(:first-child){text-align:center}
+.as-cost-details>div span:last-child{text-align:right}
+.as-cost-details :is(i,small,p){font-size:12px;color:var(--muted);font-style:normal}
+#as-dialog .as-cost-details p{margin-top:8px;font-size:13px;line-height:1.5}
+.as-evidence{margin:0}
+.as-evidence summary{font-size:13px;cursor:pointer;color:var(--accent);padding:5px 0}
+.as-evidence ul{margin:4px 0 6px;padding:0;list-style:none;background:var(--soft);border-radius:var(--control-radius)}
+.as-evidence li{padding:12px;display:grid;gap:5px;overflow-wrap:anywhere}
+.as-evidence li+li{border-top:1px solid var(--line)}
+.as-evidence li>div{display:flex;justify-content:space-between;flex-wrap:wrap;gap:5px;font-size:14px}
+.as-evidence button{justify-self:start}
+@media(max-width:380px){.as-cost-details>div{display:grid;grid-template-columns:minmax(0,1fr)}.as-cost-details>div span{display:flex;align-items:center;justify-content:space-between;gap:12px}.as-cost-details i{display:none}}

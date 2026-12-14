@@ -159,6 +159,7 @@ function createAssetEditor(api){
       const name=extra?'费用金额':sale?'转卖回款':'购入价格'
       container.innerHTML=`
         ${extra?`<div class="ae-extra-head"><input aria-label="费用名称" data-label maxlength="80" placeholder="费用名称，如换屏" value="${esc(raw.name)}"><button type="button" data-remove>移除</button></div>`:''}
+        ${extra?`<label class="ae-kind">费用性质<select data-role>${Object.entries(expenseRoles).map(([v,label])=>'<option value="'+v+'" '+(v===(raw.role||'other')?'selected':'')+'>'+label+'</option>').join('')}</select></label>`:''}
         <div class="ae-money">
           <label>${title}日期<input type="date" data-date min="1900-01-01" max="${day}" value="${esc(raw.date)}"></label>
           <label>${name}<input data-amount inputmode="decimal" placeholder="${sale?'未出售填 0':'0.00'}" maxlength="15" value="${esc(raw.amount)}"></label>
@@ -172,6 +173,7 @@ function createAssetEditor(api){
         </div>
         <div class="ae-refs"></div>
         ${kind==='purchase'?`<label class="ae-check" data-separate><input type="checkbox" data-standalone ${raw.standalone?'checked':''}>购价单独记录，无需关联流水</label>`:''}
+        <label class="ae-check" data-bundle hidden><input type="checkbox" ${raw.bundleVerified?'checked':''}>已核对多笔购入流水，未重复包含分期本金</label>
         <label class="ae-check" data-sync-label><input type="checkbox" data-sync ${raw.sync?'checked':''}>以关联流水的金额计算</label>`
       const find=s=>container.querySelector(s)
       const amount=find('[data-amount]'),currency=find('[data-code]'),date=find('[data-date]')
@@ -190,6 +192,15 @@ function createAssetEditor(api){
           if(valid(row,sale))sums.set(row.币种,(sums.get(row.币种)||0)+cents(row)*(row.类型==='退款'?-1:1))
         }
         return sums
+      }
+      if(extra){
+        const role=find('[data-role]'),included=find('[data-included]')
+        role.onchange=()=>{
+          if(role.value==='installment')included.checked=true
+          else if(included.disabled)included.checked=!!raw.included&&raw.role!=='installment'
+          included.disabled=role.value==='installment'
+        }
+        role.onchange()
       }
       const checkLinks=()=>api.evidence(ids,sale,code(),field('target').value.trim()?$('[data-purchase] [data-code]').value.trim().toUpperCase():null)
       function renderLinks(){
@@ -216,7 +227,12 @@ function createAssetEditor(api){
           notice.textContent=refundIssue+'。保留原金额和关联记录，核对支出后可启用同步。'
           find('.ae-refs').append(notice)
         }
-        if(kind==='purchase')find('[data-separate]').hidden=!!ids.length
+        if(kind==='purchase'){
+          find('[data-separate]').hidden=!!ids.length
+          const bundle=find('[data-bundle]')
+          bundle.hidden=ids.filter(id=>bills.get(id)?.类型==='支出').length<2
+          if(bundle.hidden||JSON.stringify(ids)!==JSON.stringify(raw.links))bundle.querySelector('input').checked=false
+        }
       }
       const entry={container,sale,ids:()=>ids,read(){
         const text=amount.value.trim()
@@ -235,7 +251,8 @@ function createAssetEditor(api){
         }
         const data={...raw,amount:value,date:date.value,currency:code(),rate:actual,links:[...ids],sync:sync.checked}
         if(kind==='purchase')data.standalone=!ids.length&&find('[data-standalone]').checked
-        if(extra)Object.assign(data,{name:label.value.trim(),included:find('[data-included]').checked})
+        if(kind==='purchase')data.bundleVerified=find('[data-bundle] input').checked
+        if(extra)Object.assign(data,{name:label.value.trim(),role:find('[data-role]').value,included:find('[data-included]').checked})
         return data
       }}
       parts.add(entry)
@@ -325,9 +342,10 @@ function createAssetEditor(api){
       for(const item of parts)if(item!==purchase&&item!==disposal){
         const data=item.read()
         if(!data)return
+        if(data.role==='installment'&&buy.sync)return problem('分期本金已包含在总购价。请保留总价并关闭购入流水金额同步，或直接在购入项关联全部分期。',item.container.querySelector('[data-role]'))
         extras.push(data)
       }
-      const next={...a,name:title,category,finish:field('finish').value.trim(),price:buy.amount,currency:buy.currency,date:buy.date,rate:buy.rate,links:buy.links,sync:buy.sync,standalone:buy.standalone,
+      const next={...a,name:title,category,finish:field('finish').value.trim(),price:buy.amount,currency:buy.currency,date:buy.date,rate:buy.rate,links:buy.links,sync:buy.sync,standalone:buy.standalone,bundleVerified:buy.bundleVerified,
         end:sell?.date||'',sale:sell?.amount||0,saleCurrency:sell?.currency||'',saleRate:sell?.rate||'',saleLinks:sell?.links||[],
         saleSync:sell?.sync||false,extras,warranty,target:Number(goal),favorite:favorite.getAttribute('aria-pressed')==='true',
         idle:status.value==='idle',note:field('note').value.trim(),tags:[...new Set(field('tags').value.split(/[,，、]/).map(t=>t.trim()).filter(Boolean))]}

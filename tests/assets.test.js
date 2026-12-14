@@ -178,3 +178,49 @@ test('device conflicts leave the newer edit available and concurrent changes to 
   assert.equal(b.get('first').favorite,true)
   assert.equal(b.get('second').favorite,true)
 })
+
+test('installment principal stays inside the recorded price, with financing charges billed separately',()=>{
+  const asset={...base,standalone:true,extras:[
+    {name:'payment',role:'installment',amount:40,date:'2026-03-09',links:[],included:true},
+    {name:'interest',role:'finance',amount:3,date:'2026-03-09',links:[]}
+  ]}
+  const value=make()(validateAsset(asset,()=>true))
+  assert.equal(value.paid,4000)
+  assert.equal(value.additions,300)
+  assert.equal(value.cost,10300)
+  assert.equal(costAt(value,'2026-03-07'),10000)
+  assert.throws(()=>validateAsset({...asset,extras:[{...asset.extras[0],included:false}]},()=>true))
+  assert.throws(()=>validateAsset({...asset,extras:[{...asset.extras[0],role:'unknown'}]},()=>true))
+})
+test('repairs net their own refunds on the posting date and retain each exchange rate',()=>{
+  const rows=[bill,{...bill,id:'credit',日期:'2026-03-10',类型:'退款',金额:'10',汇率:'7.1'}]
+  const asset={...base,standalone:true,extras:[{role:'repair',name:'screen',date:'2026-03-08',
+    links:['bill','credit'],amount:30,currency:'USD',sync:true}]}
+  const item=make(rows)(asset)
+  assert.equal(item.additions,14500)
+  assert.equal(item.cost,24500)
+  assert.equal(costAt(item,'2026-03-07'),10000)
+  assert.equal(costAt(item,'2026-03-09'),31600)
+  assert.equal(costAt(item,'2026-03-10'),24500)
+  assert.deepEqual(Array.from(item.extras[0].receipts,p=>p.quote.value),[21600,7100])
+})
+test('multiple purchase charges require review and sale freezes the number of days',()=>{
+  const rows=[bill,{...bill,id:'another'},{...bill,id:'resale',币种:'CNY',类型:'收入',金额:'120',日期:'2026-03-09'}]
+  const source={...base,links:['bill','another'],sync:true,end:'2026-03-09',sale:120,saleLinks:['resale'],saleSync:true}
+  const item=make(rows)(source)
+  assert.ok(item.review)
+  const verified=make(rows)({...source,bundleVerified:true})
+  assert.equal(verified.review,false)
+  assert.equal(verified.days,3)
+  assert.equal(verified.cost,31200)
+  assert.equal(verified.daily,10400)
+  assert.equal(costAt(verified,'2031-01-01'),verified.cost)
+})
+test('backup cannot replace newer device edits after preview',()=>{
+  let stored=null
+  const db={getItem:()=>stored,setItem:(_,value)=>{stored=value}}
+  const s=createAssetStore([{...base,links:[]}],()=>true,db)
+  s.write({...base,links:[],favorite:true})
+  assert.throws(()=>s.restore([],null),/更新/)
+  assert.equal(s.get('test').favorite,true)
+})
