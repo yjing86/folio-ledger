@@ -18,38 +18,72 @@ const planView = (() => {
   const compare = new Set()
   let kind='', lastMonth='', lastButton
   const defaultState = ()=>({cards:Object.fromEntries(priority.map(id=>[id,{status:'wish'}])),months:{},extra:[]})
+  const storageWarning=$('planWarning').textContent
+  function readPlan(){
+    const raw=bookStore.getItem(key)
+    if(raw===null)return defaultState()
+    const parsed=JSON.parse(raw)
+    if(!parsed?.cards||!parsed.months||!Array.isArray(parsed.extra))throw Error('Invalid plan')
+    return parsed
+  }
   function loadPlan(){
-    try {
-      const parsed = JSON.parse(bookStore.getItem(key))
-      if (!parsed) return defaultState()
-      if (parsed.cards && parsed.months && Array.isArray(parsed.extra)) return parsed
-    } catch {}
-    $('planWarning').hidden=false
-    return defaultState()
+    try {return readPlan()}
+    catch {
+      $('planWarning').textContent=storageWarning
+      $('planWarning').hidden=false
+      return defaultState()
+    }
   }
   let state = loadPlan()
   let scope=products.some(p=>state.cards[p.id]?.status==='wish')?'mine':'all'
-  function persist(next){
+  let reloadAfterClose=false
+  function syncPlan(){
+    if(modal.open){
+      reloadAfterClose=true
+      return
+    }
+    reloadAfterClose=false
+    state=loadPlan()
+    if(!root.hidden)refresh()
+  }
+  function saveError(message){
+    if(!modal.open){
+      $('planWarning').textContent=message
+      $('planWarning').hidden=false
+      return false
+    }
+    let warning=$('planSaveError')
+    if(!warning){
+      warning=document.createElement('div')
+      warning.id='planSaveError'
+      warning.setAttribute('role','alert')
+      warning.className='loss'
+      content.prepend(warning)
+    }
+    warning.textContent=message
+    modal.scrollTop=0
+    return false
+  }
+  function persist(next,id){
     try {
+      // Treat the card and its opening month as one change. A schedule, record
+      // edit or restore covers the whole snapshot and must never replace a newer one.
+      const latest=readPlan()
+      if(JSON.stringify(latest)!==JSON.stringify(state)){
+        if(!id||JSON.stringify(latest.cards[id])!==JSON.stringify(state.cards[id])||latest.months[id]!==state.months[id]){
+          syncPlan()
+          return saveError(modal.open?'另一窗口已修改计划，本次未保存。请保留需要的内容，关闭后重新打开核对。':'另一窗口已修改此卡，已刷新计划。请核对后重试。')
+        }
+        next={...latest,cards:{...latest.cards,[id]:next.cards[id]},
+          months:next.months===state.months?latest.months:{...latest.months,[id]:next.months[id]}}
+      }
       bookStore.setItem(key,JSON.stringify(next))
       state=next
+      reloadAfterClose=false
       $('planWarning').hidden=true
       return true
     } catch {
-      $('planWarning').hidden=false
-      if(modal.open){
-        let warning=$('planSaveError')
-        if(!warning){
-          warning=document.createElement('div')
-          warning.id='planSaveError'
-          warning.setAttribute('role','alert')
-          warning.className='loss'
-          content.prepend(warning)
-        }
-        warning.textContent='未能保存，请检查浏览器存储权限后重试。'
-        modal.scrollTop=0
-      }
-      return false
+      return saveError('未能保存，请检查本地开卡记录和浏览器存储权限后重试。')
     }
   }
   const ym = ()=>today(config.us).slice(0,7)
@@ -185,7 +219,7 @@ const planView = (() => {
   function saveCard(id,patch,opened){
     const cards={...state.cards,[id]:{...state.cards[id],...patch}}
     const months=opened===undefined?state.months:{...state.months,[id]:opened}
-    return persist({...state,cards,months})
+    return persist({...state,cards,months},id)
   }
   function makeCard(p){
     const saved=state.cards[p.id]||{}, wish=saved.status==='wish'
@@ -273,6 +307,7 @@ const planView = (() => {
   function close(){
     if (!modal.open) return
     modal.close()
+    if(reloadAfterClose)syncPlan()
     if(lastButton?.isConnected) lastButton.focus({preventScroll:true})
   }
   const benefits=p=>'<ul>'+p.benefits.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul>'
@@ -498,12 +533,7 @@ const planView = (() => {
     refresh()
     reveal(root.querySelectorAll('#planHighlights button,.product'),30,12)
   }
-  bookStore.watch(e=>{
-    if((e.key===key||!e.key)&&!modal.open){
-      state=loadPlan()
-      if(!root.hidden)refresh()
-    }
-  })
+  bookStore.watch(e=>{if(e.key===key||!e.key)syncPlan()})
   function updateMonth(){
     if(!root.hidden && !modal.open && lastMonth!==ym())refresh()
   }

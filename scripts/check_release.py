@@ -126,6 +126,7 @@ src/styles/navigation.css
 src/styles/theme.css
 tests/assets.test.js
 tests/planner-catalog.test.js
+tests/plan-conflicts.test.js
 tests/month-data.test.js
 tests/ledger-sort.test.js
 tests/trends.test.js
