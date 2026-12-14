@@ -19,8 +19,7 @@ function createAssetEditor(api){
   const editor=modal('asset-editor','ae-title'), picker=modal('asset-bills','ae-bill-title')
   const close=()=>{picker.close();editor.close()}
   const options=values=>[...new Set(values)].filter(Boolean).map(v=>`<option value="${esc(v)}"></option>`).join('')
-  const valid=(row,sale)=>row?.状态==='已入账'&&!['历史补充','年度结算'].includes(row.来源)&&
-    (sale?row.类型==='收入':['支出','退款'].includes(row.类型))
+  const valid=assetBillAllowed
   const links=a=>[...(a.links||[]),...(a.saleLinks||[]),...(a.extras||[]).flatMap(x=>x.links||[])]
   function owners(except){
     const used=new Map()
@@ -192,10 +191,11 @@ function createAssetEditor(api){
         }
         return sums
       }
+      const checkLinks=()=>api.evidence(ids,sale,code(),field('target').value.trim()?$('[data-purchase] [data-code]').value.trim().toUpperCase():null)
       function renderLinks(){
         find('.ae-refs').innerHTML=ids.map(id=>{
           const r=bills.get(id)
-          const text=valid(r,sale)?[r.日期,rowName(r)].join(' · '):'原流水缺失或状态已变'
+          const text=valid(r,sale)?[r.日期,r.类型,rowName(r)].join(' · '):'原流水缺失或状态已变'
           const value=valid(r,sale)?(r.类型==='退款'?'−':'')+rowAmount(r):''
           return `<div><span title="${esc(text)}">${esc(text)}</span><b>${esc(value)}</b><button type="button" data-unlink="${esc(id)}" aria-label="解除关联 ${esc(text)}">${icon('close')}</button></div>`
         }).join('')
@@ -207,7 +207,15 @@ function createAssetEditor(api){
         const suggested=candidates.filter(id=>valid(bills.get(id),sale)&&!ids.includes(id)).length
         find('.ae-association small').textContent=[ids.length?'已关联 '+ids.length+' 笔':'',suggested?suggested+' 笔候选':''].filter(Boolean).join(' · ')
         find('[data-sync-label]').hidden=!ids.length
-        if(!ids.length)sync.checked=false
+        const {refundIssue}=checkLinks()
+        sync.disabled=!!refundIssue
+        if(!ids.length||refundIssue)sync.checked=false
+        if(refundIssue){
+          const notice=document.createElement('small')
+          notice.setAttribute('role','status')
+          notice.textContent=refundIssue+'。保留原金额和关联记录，核对支出后可启用同步。'
+          find('.ae-refs').append(notice)
+        }
         if(kind==='purchase')find('[data-separate]').hidden=!!ids.length
       }
       const entry={container,sale,ids:()=>ids,read(){
@@ -220,7 +228,11 @@ function createAssetEditor(api){
         if(!/^[A-Z]{3}$/.test(code()))return fail('请输入三位币种代码，如 CNY、USD。',currency)
         const actual=code()==='CNY'?'':rate.value.trim()
         if(actual&&!fx.validRate(actual))return fail('请填写有效汇率，或留空自动取价。',rate)
-        if(sync.checked&&ids.some(id=>!valid(bills.get(id),sale)))return fail('请先解除不可用的流水，或取消金额同步。',sync)
+        if(sync.checked){
+          const {invalid,refundIssue}=checkLinks()
+          if(invalid)return fail('请先解除不可用的流水，或取消金额同步。',sync)
+          if(refundIssue)return fail(refundIssue+'，请核对流水或取消金额同步。',sync)
+        }
         const data={...raw,amount:value,date:date.value,currency:code(),rate:actual,links:[...ids],sync:sync.checked}
         if(kind==='purchase')data.standalone=!ids.length&&find('[data-standalone]').checked
         if(extra)Object.assign(data,{name:label.value.trim(),included:find('[data-included]').checked})
@@ -228,7 +240,7 @@ function createAssetEditor(api){
       }}
       parts.add(entry)
       currency.oninput=updateCurrency
-      currency.onchange=()=>{currency.value=code();updateCurrency()}
+      currency.onchange=()=>{currency.value=code();updateCurrency();renderLinks()}
       find('.ae-refs').onclick=e=>{
         const btn=e.target.closest('[data-unlink]')
         if(!btn)return
@@ -240,10 +252,11 @@ function createAssetEditor(api){
         for(const other of parts)if(other!==entry&&!other.container.hidden)for(const id of other.ids())used.set(id,'本设备的其他记录')
         pickBills({ids,candidates,sale,used,title,amount:Math.round(+amount.value*100),code:code(),date:date.value,apply(next){
           ids=next
-          const first=bills.get(ids[0])
-          const sums=totals()
-          if(!amount.value&&sums.size===1&&valid(first,sale)&&sums.get(first.币种)>0){
-            amount.value=(sums.get(first.币种)/100).toFixed(2)
+          const charges=ids.map(id=>bills.get(id)).filter(r=>valid(r,sale)&&r.类型!=='退款')
+          const first=charges[0],sums=totals()
+          if(!amount.value&&first&&sums.size===1&&!checkLinks().invalid){
+            // Keep the gross amount as a fallback if a linked bill changes.
+            amount.value=(charges.reduce((n,row)=>n+cents(row),0)/100).toFixed(2)
             date.value=first.日期
             currency.value=first.币种
             rate.value=ids.length===1?first.汇率||'':''

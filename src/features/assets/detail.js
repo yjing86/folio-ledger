@@ -4,8 +4,8 @@ function trace(ids,label){
 function transaction(p){
   const amount=money(p.follow&&p.native!==null?p.native:Math.round(p.amount*100),p.currency)
   const subtitle=[p.date||'日期待补',p.included?'已含在总价':p.kind==='extra'?'另计费用':'',
-    p.standalone?'单独记录 · 无需关联':p.invalid?'原明细已变更':p.follow?'随明细同步':p.ids.length?'保留原价':'未关联'].filter(Boolean)
-  const diff=!p.follow&&p.delta!=null&&p.delta!==0?`账单${p.delta>0?'多':'少'} ${money(Math.abs(p.delta),p.currency)}`:''
+    p.standalone?'单独记录 · 无需关联':p.invalid?'原明细已变更':p.refundIssue?p.refundIssue+'，保留原价':p.follow?'随明细同步':p.ids.length?'保留原价':'未关联'].filter(Boolean)
+  const diff=p.refundIssue?'退款待核':!p.follow&&p.delta!=null&&p.delta!==0?`账单${p.delta>0?'多':'少'} ${money(Math.abs(p.delta),p.currency)}`:''
   const groups=[...new Set(p.linked.filter(Boolean).map(r=>[...new Set([categoryGroup(r),r.分类].filter(Boolean))].join(' › ')))]
   const hints=p.candidates.filter(id=>model.index.has(id)&&!p.ids.includes(id))
   return `<div class="as-charge">

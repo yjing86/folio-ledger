@@ -99,3 +99,68 @@ test('a finish is optional and does not affect costs or transaction links',()=>{
   assert.throws(()=>validateAsset({...base,finish:'X'.repeat(49)},()=>true))
   assert.throws(()=>validateAsset({...base,finish:{}},()=>true))
 })
+
+test('a refund without posted spending keeps the original device price and its evidence',()=>{
+  const refund={...bill,id:'refund',类型:'退款',币种:'CNY',金额:'25'}
+  const record={...base,price:1000,links:['refund'],sync:true,target:5}
+  const item=make([refund])(record)
+  assert.equal(item.invested,100000)
+  assert.equal(item.cost,100000)
+  assert.equal(item.required,200)
+  assert.equal(item.buy.follow,false)
+  assert.match(item.buy.refundIssue,/支出/)
+  assert.equal(item.buy.total,-2500)
+  assert.equal(item.buy.linked[0],refund)
+  assert.deepEqual(record.links,['refund'])
+  assert.equal(record.price,1000)
+  assert.equal(item.review,true)
+  assert.equal(assetTotals([item]).review,1)
+  assert.equal(make([refund])({...record,sync:false}).review,true)
+})
+
+test('payment and refund must have a nonnegative net, including after currency conversion',()=>{
+  const payment={...bill,币种:'CNY',金额:'100'}
+  const refund={...bill,id:'refund',类型:'退款',金额:'15.00'}
+  const record={...base,links:['refund','bill'],sync:true}
+  const negative=make([refund,payment])(record)
+  assert.equal(negative.buy.total,-800)
+  assert.equal(negative.cost,10000)
+  assert.match(negative.buy.refundIssue,/超过/)
+  assert.equal(negative.review,true)
+  const masked=make([{...payment,金额:'10',币种:'USD',汇率:'8'},{...refund,金额:'11',汇率:'7'}])(record)
+  assert.equal(masked.buy.total,300)
+  assert.equal(masked.review,true)
+  assert.equal(masked.invested,10000)
+  const full=make([{...refund,币种:'CNY',金额:'100'},payment])(record)
+  assert.equal(full.cost,0)
+  assert.equal(full.review,false)
+  assert.equal(full.buy.follow,true)
+  for(const update of [{状态:'待确认'},{金额:'0'},{金额:'-1'},{来源:'历史补充'}]){
+    const changed=make([refund,{...payment,...update}])(record)
+    assert.equal(changed.review,true)
+    assert.equal(changed.invested,10000)
+  }
+})
+
+test('a refund reduces only its associated accessory or repair, with resale kept separate',()=>{
+  const rows=[
+    {...bill,id:'included',币种:'CNY',金额:'10'},
+    {...bill,id:'repair',币种:'CNY',金额:'40'},
+    {...bill,id:'refund',类型:'退款',币种:'CNY',金额:'5'},
+    {...bill,id:'sale',类型:'收入',币种:'CNY',金额:'180'}
+  ]
+  const record={...base,standalone:true,end:'2026-03-10',saleSync:true,saleLinks:['sale'],extras:[
+    {name:'case',date:'2026-03-08',included:true,amount:10,links:['included'],sync:true},
+    {name:'repair',date:'2026-03-09',amount:40,links:['repair','refund'],sync:true}
+  ]}
+  const item=make(rows)(record)
+  assert.equal(item.review,false)
+  assert.equal(item.invested,13500)
+  assert.equal(item.recovered,18000)
+  assert.equal(item.cost,-4500)
+  assert.deepEqual(Array.from(assetTimeline([item],'2026-03-10'),p=>p.value),[9000,10000,13500,-4500])
+  const over=make(rows.map(r=>r.id==='refund'?{...r,金额:'50'}:r))(record)
+  assert.equal(over.review,true)
+  assert.equal(over.extras[1].value,4000)
+  assert.equal(over.invested,14000)
+})

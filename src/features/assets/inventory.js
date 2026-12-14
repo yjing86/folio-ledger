@@ -53,6 +53,7 @@ function createInventory({rows,categoryGroup,fmt,cents,fx,today,iso,esc,view,rat
     if(frame)frame.outerHTML=fallback()
   },true)
   const editor=createAssetEditor({rows,all:store.all,fmt,fx,cents,esc,today,iso,art,currencies,categories:assetCategories,
+    evidence:(...args)=>model.evidence(...args),
     save(a){
       const id=store.write(a)
       if(!a.id)reset()
@@ -101,7 +102,7 @@ function createInventory({rows,categoryGroup,fmt,cents,fx,today,iso,esc,view,rat
   function card(i){
     const a=i.a
     const [title,subtitle=a.category]=productName(a.name)
-    const flag=i.missing?'缺汇率':i.parts.some(p=>p.invalid)?'关联已变更':!i.buy.ids.length&&!i.buy.standalone?'待关联':
+    const flag=i.missing?'缺汇率':i.parts.some(p=>p.refundIssue)?'退款待核':i.parts.some(p=>p.invalid)?'关联已变更':!i.buy.ids.length&&!i.buy.standalone?'待关联':
       i.warranty!==null&&i.warranty>=0&&i.warranty<=30?'保修将到期':scope==='review'?
         (i.buy.review?'购入价差':i.sale?.review?'回款待核':'附加费待核'):''
     return `<div class="as-item" data-device="${a.id}">

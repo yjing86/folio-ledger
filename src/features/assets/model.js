@@ -28,6 +28,8 @@ function validateAsset(a,iso){
   if(new Set(linked).size!==linked.length)throw Error('同一笔明细只能关联一次，请检查二次消费。')
   return a
 }
+const assetBillAllowed=(r,sale)=>r?.状态==='已入账'&&!['历史补充','年度结算'].includes(r.来源)&&
+  (sale?r.类型==='收入':['支出','退款'].includes(r.类型))&&Number.isFinite(+r.金额)&&+r.金额>0
 function assetModel({today,fx,rows,base}){
   const index=new Map(rows.map(r=>[r.id,r]))
   const day=today()
@@ -44,35 +46,46 @@ function assetModel({today,fx,rows,base}){
     }
     return null
   }
+  // A refund can offset a charge, but it cannot establish a purchase on its
+  // own. Keep the links for review even if a later edit removes the charge.
+  function evidence(ids,sale,currency,goalCurrency){
+    const linked=ids.map(id=>index.get(id))
+    const invalid=linked.some(r=>!assetBillAllowed(r,sale))
+    function convert(code){
+      if(!ids.length||invalid)return {total:null}
+      const converted=linked.map(r=>project(r,code))
+      if(converted.some(v=>!v))return {total:null}
+      const total=converted.reduce((n,c,i)=>n+(linked[i].类型==='退款'?-1:1)*c.value,0)
+      return {total,estimated:converted.some(v=>v.estimated)}
+    }
+    const {total,estimated}=convert(base)
+    const native=currency===base?total:convert(currency).total
+    const goalTotal=!goalCurrency||goalCurrency===base?total:goalCurrency===currency?native:convert(goalCurrency).total
+    // Rate differences can hide an over-refund in the original bill currency.
+    const source=linked[0]?.币种
+    const original=source&&source!==base&&source!==currency&&linked.every(r=>r?.币种===source)
+      ?convert(source).total:null
+    const refundIssue=invalid||sale||!ids.length?'':!linked.some(r=>r.类型==='支出')?'缺少对应支出':
+      [total,native,goalTotal,original].some(n=>n<0)?'退款超过关联支出':''
+    return {linked,invalid,total,native,goalTotal,estimated,refundIssue}
+  }
   function evaluate(a){
     const ended=!!a.end&&a.end<=day
     const status=ended?'retired':a.date>day?'future':a.idle?'idle':'active'
     const days=Math.max(0,1+assetSpan(a.date,ended?a.end:day))
     const parts=[]
     function part(kind,name,amount,date,currency,rate,ids,sync,included=false,candidates=[]){
-      const linked=ids.map(id=>index.get(id))
-      const sale=kind==='sale'
-      const invalid=linked.some(r=>!r||r.状态!=='已入账'||['历史补充','年度结算'].includes(r.来源)||
-        !(sale?['收入']:['支出','退款']).includes(r.类型))
-      const follow=Boolean(sync&&ids.length&&!invalid)
+      const goalCurrency=a.target?a.currency:null
+      const {linked,invalid,total,native,goalTotal,estimated,refundIssue}=evidence(ids,kind==='sale',currency,goalCurrency)
+      const follow=Boolean(sync&&ids.length&&!invalid&&!refundIssue)
       const record={日期:date||a.date,金额:String(amount),币种:currency,汇率:rate||''}
-      function convert(code){
-        const q=project(record,code)
-        if(!ids.length||invalid)return {q,total:null}
-        const converted=linked.map(r=>project(r,code))
-        if(converted.some(v=>!v))return {q,total:null}
-        const total=converted.reduce((n,c,i)=>n+(linked[i].类型==='退款'?-1:1)*c.value,0)
-        return {q,total,estimated:converted.some(v=>v.estimated)}
-      }
-      const {q,total,estimated}=convert(base)
-      const native=currency===base?total:convert(currency).total
+      const q=project(record,base)
       const delta=native===null?null:native-Math.round(amount*100)
       const value=follow?total:(q?.value??null)
       const standalone=kind==='buy'&&a.standalone===true&&!ids.length
-      const review=!standalone&&(invalid||!ids.length||(!follow&&delta!==0)||!!(follow&&total===null))
-      const basis=a.target&&base!==a.currency?convert(a.currency):null
-      const goalValue=basis?(follow?basis.total:(basis.q?.value??null)):value
-      const result={standalone,goalValue,kind,name,amount,date,currency,rate,ids,follow,invalid,included,linked,candidates,
+      const review=!standalone&&(invalid||!!refundIssue||!ids.length||(!follow&&delta!==0)||!!(follow&&total===null))
+      const goalValue=goalCurrency&&goalCurrency!==base?(follow?goalTotal:(project(record,goalCurrency)?.value??null)):value
+      const result={standalone,goalValue,kind,name,amount,date,currency,rate,ids,follow,invalid,refundIssue,included,linked,candidates,
         delta,total,value,native,estimated:follow?!!estimated:!!q?.estimated,review}
       parts.push(result)
       return result
@@ -97,7 +110,7 @@ function assetModel({today,fx,rows,base}){
     const estimated=counted.some(p=>p.estimated)
     return {a,status,ended,days,parts,buy,extras,sale,missing,invested,recovered,cost,daily,target,required,eta,warranty,review,estimated}
   }
-  return {evaluate,index,project}
+  return {evaluate,index,project,evidence}
 }
 function assetTotals(items){
   const totals={invested:0,cost:0,recovered:0,daily:0,missing:0,estimated:0,active:0,review:0,priced:0}
