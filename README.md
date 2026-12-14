@@ -151,7 +151,7 @@ For years from 2026 onward, use **统计 → 年度 → 年度投资结算** to 
 
 ### Transaction dates and exchange rates
 
-Folio preserves the calendar date where the transaction occurred. Imports with an explicit UTC offset can be converted into the specified IANA time zone. A receipt's file timestamp or inbox folder date does not set the transaction date. Account checks, points reminders, and application months follow the relevant regional calendar.
+Folio preserves the entered calendar date. Imports with an explicit UTC offset can be converted into the specified IANA time zone. The importer never chooses a payment date from a file timestamp. If the owner elects to book purchases by screenshot date, the reviewer supplies the capture date explicitly. When capture metadata is missing, the reviewer uses the dated shortcut filename or receipt day and documents the fallback. Account checks, points reminders, and application months follow the relevant regional calendar.
 
 A manually entered settlement rate takes priority. For the current ledger day, the browser requests [Coinbase reference rates](https://docs.cdp.coinbase.com/coinbase-app/track-apis/exchange-rates) on opening and every five minutes while the page is visible. The displayed timestamp records when Folio retrieved the quote. Today's converted totals can change as quotes update.
 
