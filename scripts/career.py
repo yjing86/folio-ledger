@@ -7,7 +7,9 @@ import sys
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-LOCAL = Path(__file__).resolve().parents[2] / 'Folio' / 'applications'
+from folio import WORKSPACE
+
+LOCAL = WORKSPACE / 'applications'
 CN = timezone(timedelta(hours=8))
 PHASES = (('screen', '初筛'), ('assessment', '笔试测评'), ('interview', '面试'), ('offer', 'Offer'))
 CLOSED = ('已拒绝', '其他结束', '已获 Offer')

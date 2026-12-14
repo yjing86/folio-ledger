@@ -60,8 +60,12 @@ function regular(path) {
 const focusText = v => typeof v === 'string' && [...v].length <= 500 &&
   !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ud800-\udfff]/u.test(v)
 
+function hasWorkspace(root) {
+  return lstatSync(resolve(root,'../data/workspace'),{throwIfNoEntry:false})?.isDirectory() === true
+}
+
 function focusStore(root,demo) {
-  const home = resolve(root,'../Folio')
+  const home = resolve(root,hasWorkspace(root) ? '../data/workspace' : '../Folio')
   const dir = join(home,'preferences')
   const path = join(dir,'focus.json')
   let memory = ''
@@ -202,10 +206,13 @@ function authorized(req, port) {
 }
 
 export async function createPortal({
-  root = project, demo = false, appDir = process.env.FOLIO_HEALTH_APP || resolve(root,'../Folio/health-app'),
-  dataDir = process.env.FOLIO_HEALTH_DATA || resolve(root,'../../Health/health_dashboard')
+  root = project, demo = false, appDir = process.env.FOLIO_HEALTH_APP,
+  dataDir = process.env.FOLIO_HEALTH_DATA
 } = {}) {
   root = realpathSync(root)
+  const unified = hasWorkspace(root)
+  appDir ||= resolve(root,unified ? '../data/health/renal-journal' : '../Folio/health-app')
+  dataDir ||= resolve(root,unified ? '../data/health/health_dashboard' : '../../Health/health_dashboard')
   const health = await attachHealth(appDir,dataDir,demo)
   const server = health?.server ?? createServer()
   const page = dashboard(root,demo)
@@ -293,6 +300,13 @@ export async function createPortal({
       try { name = decodeURIComponent(path) } catch { return fail(400) }
       const type = images[extname(name).toLowerCase()]
       if (!type || !page().art.has(name)) return fail(404)
+      // Only allow the ledger root to point outside the app, and only to the
+      // designated sibling. Keep checking each referenced artwork path below it.
+      if (unified && !demo && name.startsWith('/本地数据/')) {
+        const store = resolve(root,'../data/finance')
+        if (realpathSync(join(root,'本地数据')) !== store) return fail(404)
+        return send(readFileSync(regular(join(store,name.slice('/本地数据/'.length)))),type)
+      }
       return send(readFileSync(regular(join(root,name))),type)
     } catch (error) {
       if (!res.headersSent) fail(error.code==='ENOENT' ? 404 : 500)

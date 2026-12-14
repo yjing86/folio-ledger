@@ -3,6 +3,8 @@ set -eu
 cd "$(dirname "$0")"
 if [[ -f portal.mjs && -f ../package.json ]]; then
   cd ..
+elif [[ -f app/scripts/portal.mjs ]]; then
+  cd app
 elif [[ -f 银行卡管理/scripts/portal.mjs ]]; then
   cd 银行卡管理
 elif [[ ! -f scripts/portal.mjs ]]; then

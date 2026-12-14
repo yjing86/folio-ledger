@@ -225,3 +225,21 @@ test('demo focus remains ephemeral even with existing personal preferences',asyn
   const reopened=await host(t,{...inputs,demo:true})
   assert.deepEqual((await reopened(focusURL)).json(),{text:''})
 })
+
+test('workspace keeps state outside the checkout and serves only referenced ledger art',async t=>{
+  const inputs=fixture(t)
+  const {root,put}=inputs
+  mkdirSync(join(root,'../data/workspace'),{recursive:true})
+  put('../data/finance/卡面/card.png','wallet')
+  put('../data/finance/卡面/unused.png','hidden')
+  put('index.html','<img src="本地数据/卡面/card.png"><img src="本地数据/卡面/other.png">')
+  symlinkSync('../data/finance',join(root,'本地数据'))
+  symlinkSync('unused.png',join(root,'../data/finance/卡面/other.png'))
+  const request=await host(t,inputs)
+  const image=name=>request(encodeURI('/本地数据/卡面/'+name+'.png'))
+  assert.equal((await image('card')).body,'wallet')
+  for(const name of ['other','unused']) assert.equal((await image(name)).statusCode,404)
+  assert.equal((await edit(request,'local')).statusCode,200)
+  assert.equal(existsSync(join(root,'../data/workspace/preferences/focus.json')),true)
+  assert.equal(existsSync(join(root,'../Folio')),false)
+})

@@ -10,8 +10,10 @@ from tempfile import NamedTemporaryFile
 import unicodedata
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from folio import WORKSPACE
+
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_DIR = ROOT.parent / 'Folio' / 'briefings'
+DEFAULT_DIR = WORKSPACE / 'briefings'
 MAX_BYTES = 65536
 AREAS = {'finance', 'health', 'life', 'career'}
 ROUTES = {
