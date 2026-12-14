@@ -28,11 +28,11 @@ main{width:min(1240px,92%);padding-top:20px}
 #folio-commands section button{display:flex;align-items:center;justify-content:space-between;gap:13px;text-align:left;padding:11px 14px;border-radius:12px;width:100%;font-size:15px;font-weight:560}
 #folio-commands section small{color:var(--muted);font-size:12px;font-weight:400;text-align:right}
 #folio-commands section button:is(:hover,:focus-visible),#folio-commands:has(input:focus) section:not(:hover) button:first-child{background:var(--selection);color:var(--accent)}
-@media(max-width:1110px){
+@media(max-width:1200px){
   #appnav #clockText{display:none}
   #appnav .pages a{padding:9px 10px;gap:5px}
 }
-@media(max-width:940px){
+@media(max-width:1020px){
   #appnav{flex-wrap:wrap;gap:14px}
   #appnav .pages{width:100%;order:3;justify-content:space-between;margin:0}
   #appnav .pages a{flex:1}
@@ -52,7 +52,7 @@ main{width:min(1240px,92%);padding-top:20px}
   .pages.subpages a{font-size:13px;padding:7px 10px}
   .pages.subpages svg{display:none}
 }
-@media(max-width:480px){
+@media(max-width:540px){
   #appnav .pages svg{display:none}
   #appnav .pages a{font-size:14px;gap:3px}
   #appnav #badge:not(:empty){font-size:10px;padding:0 4px}
@@ -81,7 +81,7 @@ html{scroll-padding-top:calc(var(--fl-bar,64px) + 14px)}
 #appnav.fl-pinned .brand svg{transform:scale(.91)}
 #appnav:has(#clock[open]){top:0}
 #jump{top:var(--fl-bar,64px)}
-@media(max-width:940px){
+@media(max-width:1020px){
   #appnav{margin-bottom:20px;padding-bottom:7px}
 }
 @media print{#appnav,#jump{position:static}}

@@ -202,7 +202,27 @@ const careerView=(()=>{
       if(signature!==prior||force){
         data=next;configure();prior=signature
       }else if(!dispose)flow()
-      if(jumpTo){const index=jumpTo==='due'?2:3;jumpTo='';requestAnimationFrame(()=>{if(visible)selectTab(index,true)})}
+      if(jumpTo){
+        const jump=jumpTo
+        jumpTo=''
+        requestAnimationFrame(()=>{
+          if(!visible)return
+          if(!jump.startsWith('record:'))return selectTab(jump==='due'?2:3,true)
+          const id=jump.slice(7)
+          const linked=data.records.find(r=>String(r.id)===id||r.attempts.some(a=>String(a.id)===id))
+          if(linked){
+            reset()
+            tab=4
+            choice={title:'邮件关联投递',ids:new Set([linked.id])}
+            render();go()
+            const detail=el('results').querySelector('details')
+            if(detail)detail.open=true
+          }else{
+            el('note').hidden=false
+            el('note').textContent='原邮件对应的投递编号已变更，请按公司名核对。'
+          }
+        })
+      }
     }catch(err){
       if(id!==serial)return
       el('at').textContent='读取失败'

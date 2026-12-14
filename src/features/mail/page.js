@@ -1,0 +1,270 @@
+// The reader can update Orbit's task state only. Mailbox actions stay with the mail agent.
+const mailView=(()=>{
+  const root=document.getElementById('mail')
+  const local=location.protocol==='http:'&&location.hostname==='127.0.0.1'
+  const el=id=>root.querySelector('#ml-'+id)
+  const esc=v=>String(v??'').replace(/[<>"'&]/g,c=>'&#'+c.charCodeAt(0)+';')
+  const svg=path=>`<svg class="fl-i" aria-hidden="true" viewBox="0 0 24 24"><path d="${path}"/></svg>`
+  const icons={
+    today:'M3 6h18v13H3zM3 6l9 7 9-7',pending:'M5 3h14v18H5zM8 9l2 2 5-5M9 16h6',
+    calendar:'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4M8 15h3',
+    done:'M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9ZM8 12l3 3 5-6',
+    all:'M4 6h16v14H4zM2 3h20v5H2zM9 12h6'
+  }
+  const tabs={today:'今日摘要',pending:'待处理',calendar:'日程',done:'已完成',all:'全部摘要'}
+  const providers={gmail:'Gmail',outlook:'Outlook'}
+  const states={ready:'已整理',partial:'部分完成',failed:'检查失败',waiting:'等待整理',stale:'待更新'}
+  const targets={'#career':'求职进展','#checks':'账户提醒','#points':'积分里程','#rewards':'银行奖励','#assets':'设备资产','#health':'健康总览','#health/records':'检查记录','#ledger':'明细','#cards':'银行卡','#home':'财务总览','#plan':'开卡计划'}
+  const categories=['求职','财务','学校','生活','健康','设备','积分','其他']
+  const zone='Asia/Shanghai'
+  const clock=new Intl.DateTimeFormat('zh-CN',{timeZone:zone,hourCycle:'h23',hour:'2-digit',minute:'2-digit'})
+  const day=t=>t.length===10?t:today(zone,new Date(t))
+  const stamp=t=>`${day(t).replaceAll('-','/')}${t.length===10?'':' '+clock.format(new Date(t))}`
+  const short=t=>day(t)===data.date?'今天':day(t).slice(0,4)===data.date.slice(0,4)?day(t).slice(5).replace('-','/'):day(t).replaceAll('-','/')
+  const key=t=>t.length===10?Date.parse(t+'T23:59:59.999+08:00'):Date.parse(t)
+  const due=(t,approx=false)=>`${approx?'约 ':''}${short(t)}${t.length===10?'':' '+clock.format(new Date(t))}`
+  const finished=i=>i.done||i.state==='已完成'
+  const pending=i=>i.state==='待处理'&&!finished(i)
+  const deadline=i=>i.deadline||i.eventAt
+  const priority={'紧急':0,'重要':1,'一般':2}
+  const size=15
+  let visible=false,data,serial=0,request,signature='',busy=false,mode='today',page=0,jump,rows=[]
+  root.innerHTML=`<div class="fl-head">
+    <div><h1>邮件</h1><small id="ml-date"></small></div>
+    <button id="ml-refresh" class="ml-btn" title="重新读取已整理的邮件">${svg('M20 11a8 8 0 1 0-1 5M20 4v7h-7')}刷新</button>
+  </div>
+  <div id="ml-note" role="status" class="fl-panel"></div>
+  <div id="ml-body" hidden>
+    <div class="fl-panel" id="ml-tabs" role="group" aria-label="邮件视图">${Object.entries(tabs).map(([id,title])=>`<button data-mode="${id}" aria-pressed="false"><span>${svg(icons[id])}${title}</span><b></b></button>`).join('')}</div>
+    <div id="ml-columns">
+      <section class="fl-panel" id="ml-list" tabindex="-1">
+        <div class="fl-row"><h2 id="ml-heading"></h2><small id="ml-count" aria-live="polite"></small></div>
+        <div id="ml-options">
+          <input id="ml-search" type="search" autocomplete="off" aria-label="在当前视图搜索" placeholder="搜索发件人、主题或摘要">
+          <select id="ml-source" aria-label="来源邮箱"><option value="">全部邮箱</option><option value="gmail">Gmail</option><option value="outlook">Outlook</option></select>
+          <select id="ml-category" aria-label="邮件分类"><option value="">全部分类</option>${categories.map(c=>`<option>${c}</option>`).join('')}</select>
+          <button id="ml-clear" hidden>重置</button>
+        </div>
+        <div id="ml-rows"></div>
+        <div id="ml-pages"><button class="ml-btn" id="ml-back">上一页</button><span></span><button class="ml-btn" id="ml-next">下一页</button></div>
+        <p id="ml-hint">仅整理摘要与待办。标记完成只更新 Orbit，不改变原邮箱。</p>
+      </section>
+      <div id="ml-side">
+        <section class="fl-panel"><div class="fl-row"><h2>近期日程</h2><button data-view="calendar">查看全部</button></div><div id="ml-agenda"></div></section>
+        <section class="fl-panel"><div class="fl-row"><h2>邮箱检查</h2><small>北京时间</small></div><div id="ml-sync"></div>
+        <details id="ml-history"><summary>处理记录</summary><div></div></details></section>
+      </div>
+    </div>
+  </div>`
+  el('note').textContent='正在读取邮件摘要…'
+  el('refresh').hidden=!local
+  if(!local)el('note').innerHTML=`邮件保存在本机。双击「启动 Orbit.command」后，<a href="http://127.0.0.1:${config.demo?4821:4820}/#mail">进入邮件页 ↗</a>`
+
+  function linkFor(item){
+    if(!item.link)return ''
+    try{
+      const u=new URL(item.link)
+      const hosts=item.source==='gmail'?['mail.google.com']:['outlook.office.com','outlook.office365.com','outlook.live.com']
+      if(u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&hosts.includes(u.hostname)){
+        return `<a class="ml-btn" href="${esc(u.href)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">查看原邮件 ↗</a>`
+      }
+    }catch{}
+    return ''
+  }
+  function timing(item){
+    return [[item.deadline,'截止'],[item.eventAt,'日程']].filter(([t])=>t).map(([at,label])=>
+      `<time datetime="${esc(at)}" class="${key(at)<Date.now()&&!finished(item)?'ml-late':''}">${label} · ${esc(due(at,item.estimated))}</time>`).join('')
+  }
+  function message(item,index,expand){
+    const done=finished(item)
+    const urgent=!done&&item.priority==='紧急'
+    const target=Object.hasOwn(targets,item.target)?item.target:''
+    const canEdit=item.state==='待处理'
+    return `<details class="ml-item" data-id="${esc(item.id)}" ${expand?'open':''}>
+      <summary>
+        <span class="ml-meta">${urgent?'<strong>紧急</strong>':!done&&item.priority==='重要'?'<strong class="ml-important">重要</strong>':''}<b>${esc(item.category)}</b>
+          <span>${esc(item.sender)} · ${esc(providers[item.source])}</span><time title="${esc(stamp(item.receivedAt))}">${esc(due(item.receivedAt))}</time></span>
+        <span class="ml-title">${esc(item.title)}</span>
+        <span class="ml-excerpt">${esc(item.summary)}</span>
+        <span class="ml-foot"><span class="${done?'ml-ok':pending(item)?'ml-open':''}">${done?'已完成':esc(item.state)}</span>${timing(item)}</span>
+        ${svg('m6 9 6 6 6-6')}
+      </summary>
+      <div class="ml-detail">
+        ${item.action?`<p><b>下一步</b>${esc(item.action)}</p>`:''}
+        ${item.english?`<p lang="en">${esc(item.english)}</p>`:''}
+        <small>收到于 ${esc(stamp(item.receivedAt))} · 北京时间${item.estimated?' · 时间为推算，请核对原件':''}</small>
+        <div>${linkFor(item)}${target==='#career'&&item.careerId?`<button class="ml-btn" data-career="${esc(item.careerId)}">查看对应投递 →</button>`:target?`<a class="ml-btn" href="${target}">${targets[target]} →</a>`:''}
+          ${canEdit?`<button class="ml-btn" data-toggle="${index}">${item.done?'恢复待办':svg(icons.done)+'标记完成'}</button>`:''}
+        </div>
+      </div>
+    </details>`
+  }
+  function collect(){
+    const all=[...data.items].sort((a,b)=>key(b.receivedAt)-key(a.receivedAt))
+    const tasks=all.filter(pending).sort((a,b)=>{
+      const aDue=deadline(a),bDue=deadline(b)
+      return (aDue?key(aDue):Infinity)-(bDue?key(bDue):Infinity)||priority[a.priority]-priority[b.priority]
+    })
+    const agenda=[]
+    for(const item of all.filter(i=>!finished(i))){
+      if(item.deadline&&pending(item))agenda.push({...item,at:item.deadline,kind:'截止'})
+      if(item.eventAt)agenda.push({...item,at:item.eventAt,kind:'日程'})
+    }
+    agenda.sort((a,b)=>key(a.at)-key(b.at))
+    return {today:all.filter(i=>i.day===data.date).sort((a,b)=>priority[a.priority]-priority[b.priority]),
+      pending:tasks,calendar:agenda,done:all.filter(finished),all}
+  }
+  function side(calendar){
+    const upcoming=calendar.filter(i=>key(i.at)>=Date.now()).slice(0,4)
+    el('agenda').innerHTML=upcoming.map(i=>`<button data-id="${esc(i.id)}">
+      <span class="ml-badge"><small>${+day(i.at).slice(5,7)} 月</small><b>${day(i.at).slice(-2)}</b></span>
+      <span><b>${esc(i.title)}</b><small>${i.kind} · ${esc(due(i.at,i.estimated))}</small></span>
+      ${svg('m9 6 6 6-6 6')}</button>`).join('')||'<p>已整理邮件中暂无后续日程。</p>'
+    el('sync').innerHTML=Object.entries(providers).map(([key,label])=>{
+      const status=data.sources[key]
+      const result=status==='error'?'检查失败':status==='ok'?(data.status==='stale'?'上次成功':'已检查'):'待检查'
+      return `<div class="fl-row"><b>${label}</b><span class="${status==='ok'?'ml-ok':status==='error'?'ml-late':''}">${result}</span></div>`
+    }).join('')
+    el('history').querySelector('div').innerHTML=data.runs.map(run=>`<p>${esc(run.checkedAt?stamp(run.checkedAt):run.day)} · ${esc(states[run.status]||'待核对')}<br>${run.initial?'首次整理':'整理'} ${esc(run.count)} 条 · 静默归档 ${esc(run.archived)} 封</p>`).join('')||'<p>暂无整理记录。</p>'
+  }
+  function render(){
+    if(!data)return
+    const groups=collect()
+    side(groups.calendar)
+    el('tabs').querySelectorAll('button').forEach(btn=>{
+      const id=btn.dataset.mode
+      btn.setAttribute('aria-pressed',id===mode)
+      btn.querySelector('b').textContent=groups[id].length
+    })
+    el('heading').textContent=tabs[mode]
+    const terms=el('search').value.trim().toLowerCase().split(/\s+/).filter(Boolean)
+    const source=el('source').value,category=el('category').value
+    el('clear').hidden=!terms.length&&!source&&!category
+    rows=groups[mode].filter(i=>{
+      if(source&&source!==i.source||category&&category!==i.category)return false
+      const txt=[i.sender,i.title,i.summary,i.action,i.english,i.day,i.category,i.priority,finished(i)?'已完成':i.state].join(' ').toLowerCase()
+      return terms.every(q=>txt.includes(q))
+    })
+    const total=Math.ceil(rows.length/size)
+    const wanted=rows.findIndex(i=>i.id===jump)
+    if(wanted>=0)page=Math.floor(wanted/size)
+    page=Math.max(0,Math.min(page,total-1))
+    const start=page*size
+    el('count').textContent=`${rows.length} ${mode==='calendar'?'项 · 北京时间':'封'}`
+    const expanded=new Set([...el('rows').querySelectorAll('details[open]')].map(d=>d.dataset.id))
+    let date=''
+    el('rows').innerHTML=rows.slice(start,start+size).map((item,n)=>{
+      let title=''
+      if(mode==='calendar'&&date!==day(item.at)){
+        date=day(item.at)
+        title=`<h3>${esc(date.replaceAll('-',' / '))}${date===data.date?' · 今天':''}</h3>`
+      }
+      return title+message(item,start+n,wanted>=0?item.id===jump:expanded.has(item.id))
+    }).join('')
+    if(!rows.length){
+      const empty=!el('clear').hidden?'没有匹配的邮件':mode==='today'&&data.status!=='ready'?'今日摘要尚未齐全':'暂时没有相关记录'
+      el('rows').innerHTML=`<div class="ml-empty">${svg(icons[mode])}${empty}
+        ${mode!=='all'?'<button data-view="all">浏览全部摘要</button>':''}</div>`
+    }
+    el('pages').hidden=total<2
+    el('pages').querySelector('span').textContent=`${page+1} / ${total}`
+    el('back').disabled=!page
+    el('next').disabled=page+1>=total
+    if(wanted>=0)requestAnimationFrame(()=>el('rows').querySelector('details[open]')?.scrollIntoView({block:'center'}))
+    jump=null
+  }
+  function notice(text){
+    el('note').hidden=!text
+    el('note').textContent=text||''
+  }
+  function display(){
+    const notices={waiting:'等待今日邮件整理。可先查看已保存的记录。',stale:'尚未收到今天的整理结果。以下是上次保存的记录。',partial:'部分邮箱未完成检查，今日摘要可能不完整。',failed:'本次邮箱检查失败，历史待办仍保留。'}
+    notice(notices[data.status])
+    el('date').textContent=(config.demo?'演示数据 · ':'')+(data.checkedAt?stamp(data.checkedAt)+' 更新 · ':'')+'北京时间'
+    el('body').hidden=false
+    render()
+  }
+  async function sync(force=false){
+    if(!visible||!local||busy)return
+    request?.abort()
+    const id=++serial,ctrl=request=new AbortController()
+    const timer=setTimeout(()=>ctrl.abort(),12000)
+    el('refresh').disabled=true
+    try{
+      const res=await fetch('/portal/mail',{cache:'no-store',signal:ctrl.signal})
+      const next=await res.json()
+      if(id!==serial)return
+      if(!res.ok||!Array.isArray(next.items))throw Error()
+      const sig=JSON.stringify(next)
+      if(sig!==signature||force||jump){
+        data=next
+        display()
+        signature=sig
+      }
+    }catch{
+      if(id===serial){
+        signature=''
+        notice(data?'无法刷新本机记录，仍显示上次读取的内容。':'邮件数据暂时不可用，请确认本机服务已启动后刷新。')
+      }
+    }finally{
+      clearTimeout(timer)
+      if(id===serial)el('refresh').disabled=false
+    }
+  }
+  async function toggle(item,button){
+    if(busy||item?.state!=='待处理')return
+    busy=true
+    button.disabled=true
+    request?.abort()
+    serial++
+    const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),12000)
+    let ok=false
+    try{
+      const r=await fetch('/portal/mail',{method:'PUT',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({id:item.id,done:!item.done,previous:item.done}),signal:ctrl.signal})
+      ok=r.ok&&(await r.json()).ok
+    }catch{}finally{
+      clearTimeout(timeout)
+      busy=false
+      button.disabled=false
+    }
+    if(ok){
+      item.done=!item.done
+      window.dispatchEvent(new Event('orbit-mail-changed'))
+    }
+    await sync(true)
+    if(!ok)notice('未能确认修改。请刷新后核对当前状态。')
+  }
+  function reset(){
+    for(const key of ['search','source','category'])el(key).value=''
+    page=0
+  }
+  function open(filter='today',id){
+    mode=Object.hasOwn(tabs,filter)?filter:'all'
+    jump=id
+    reset()
+    if(location.hash!=='#mail')location.hash='mail'
+    else render()
+  }
+  for(const id of ['search','source','category'])el(id).oninput=()=>{page=0;render()}
+  el('clear').onclick=()=>{reset();render()}
+  el('refresh').onclick=()=>sync(true)
+  root.addEventListener('click',event=>{
+    const button=event.target.closest('button')
+    if(!button)return
+    const d=button.dataset
+    if(d.mode){mode=d.mode;page=0;render()}
+    if(d.view)open(d.view)
+    if(d.career)careerView.open('record:'+d.career)
+    if(d.id)open('all',d.id)
+    if(d.toggle!==undefined)toggle(rows[Number(d.toggle)],button)
+    if(button===el('back')||button===el('next')){
+      page+=button===el('next')?1:-1
+      render()
+      el('list').scrollIntoView({block:'start'})
+    }
+  })
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})
+  setInterval(()=>{if(!document.hidden)sync()},60000)
+  return {open,show(){visible=true;sync(true)},hide(){visible=false;serial++;request?.abort()}}
+})()

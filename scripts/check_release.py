@@ -52,6 +52,8 @@ src/features/career/sankey.js
 src/features/career/sankey.css
 src/features/career/page.js
 src/features/career/page.css
+src/features/mail/page.css
+src/features/mail/page.js
 src/features/portal/shell.css
 src/features/portal/today.js
 src/features/portal/edition.js
