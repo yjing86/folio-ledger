@@ -460,3 +460,16 @@ test('an outdated page requires rebuilding, a new page is hot-loaded and changed
   assert.notEqual(fresh.runtime,first.runtime)
   assert.match(reuseProblem(stale,fresh),/旧的 Orbit 服务/)
 })
+
+test('a damaged clinical file or empty lab history cannot disable other health views',async t=>{
+  for(const health of ['malformed',{records:[]}]){
+    const inputs=fixture(t)
+    inputs.put('journal/health-data.json',health)
+    const get=await host(t,inputs)
+    assert.equal((await get('/portal/status')).json().health,true)
+    assert.equal((await get('/health/')).statusCode,200)
+    const status=(await get('/portal/health-summary')).json()
+    assert.equal(status.records,health==='malformed'?null:0)
+    assert.equal(status.meals,1)
+  }
+})

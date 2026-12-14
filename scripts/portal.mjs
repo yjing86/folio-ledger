@@ -227,8 +227,16 @@ async function attachHealth(appDir, dataDir, demo) {
     } else {
       dataDir = realpathSync(dataDir)
       if (dataDir === code || dataDir.startsWith(code+'/')) throw Error('Invalid data directory')
-      const {records} = JSON.parse(readFileSync(regular(join(dataDir,'health-data.json')),'utf8'))
-      if (!Array.isArray(records) || !records.length) throw Error('Missing health records')
+      // Check the directory without coupling meals and Apple Health to
+      // the presence of lab results. Each endpoint validates its own input.
+      let present=false
+      for(const source of ['health-data.json','meals.json','apple-health.json']){
+        const file=join(dataDir,source)
+        if(!lstatSync(file,{throwIfNoEntry:false}))continue
+        regular(file)
+        present=true
+      }
+      if(!present)throw Error('Missing journal directory')
     }
     const server = app(dataDir,demo)
     // Reuse the original server and its port-aware request handler, including
