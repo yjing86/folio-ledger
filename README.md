@@ -1,6 +1,6 @@
 # Folio
 
-Folio is a local-first personal assistant with a Simplified Chinese web interface. **今日** brings a daily AI briefing, review tasks and current snapshots together. **财务**, **健康**, **设备** and **提醒** open the underlying workspaces. Use Command-K or Control-K to find a feature, start a transaction or log a meal.
+Folio is a local-first personal assistant with a Simplified Chinese web interface. **今日** brings a daily AI briefing, review tasks and current snapshots together. **财务**, **求职**, **健康**, **设备** and **提醒** open the underlying workspaces. Use Command-K or Control-K to find a feature, start a transaction or log a meal.
 
 [Daily briefing](skills/folio-daily-brief/SKILL.md) · [Finance review](skills/folio-daily-review/SKILL.md) · [iPhone shortcuts](shortcuts/README.md) · [Monthly reports](#monthly-reports) · [Equipment](#equipment)
 
@@ -12,6 +12,14 @@ With Node.js 20.11 or later and Python 3.10 or later, run `npm run preview` to b
 - **Finance.** The static build still supports the original ledger, cards, rewards, points, application planning, reports and equipment. Browser edits belong to the exact origin. To move from a local file, use **迁移旧版浏览器记录** in the original browser, export the private file, then open the same control at the new address. Review the counts before importing. Existing destination records take precedence. Treat the transfer file as sensitive.
 - **Optional health workspace.** This repository contains the visual integration and adapter only. `FOLIO_HEALTH_APP` points to a trusted, compatible local journal code directory (default `../Folio/health-app`). `FOLIO_HEALTH_DATA` points to its separate private store. The journal supplies the server modules and web assets. Without it, the other workspaces remain usable. Never install untrusted code at that path. No separate mobile app is needed.
 - **Meal imports.** An authorized external workflow may read a verified private Google Sheet into the journal's meal store. The portal uses local files. It never writes to the sheet, exports medical records to the ledger, or embeds private briefings in the HTML build.
+
+## Career tracker
+
+Open **求职** to review pending deadlines, weekly activity and application outcomes. Select a Sankey node or ribbon to inspect the matching roles. Counts at the top can overlap. The diagram groups each role once by its furthest recorded stage. Invitations and confirmed completions have different labels. The weekly chart uses the first date in the submission evidence, which can differ from the submission date.
+
+The optional read-only adapter looks for `../Folio/applications/config.json` outside the checkout. Set `source` to the absolute path of a UTF-8 CSV with columns 编号, 公司, 岗位, 地点, 通知截止日期, 状态, 提交时间/证据 and 求职类别. Optional `threads` is a list of local Codex thread IDs for navigation. Optional `employers` maps aliases to display names for counting. Keep the original tracker where existing workflows maintain it. The local dashboard rereads it on entry, refresh and roughly once per minute while visible.
+
+An optional private `evidence.json` beside the configuration maps row IDs to reviewed annotations. Each requires `match` and `status` to equal the source company and status. Review mismatches before reapplying the annotation. Fields include `screen`, `assessment`, `interview` (invited, recorded or done), `offer` (received or accepted), `event`, `deadline` (ISO timestamp with offset), `estimated`, `summary` and `sameAs` (original row ID for a repeated application). Only reviewed entries with `applied: true` from the adjacent `归档/历史岗位筛查.csv` are included. Prefix archive IDs with `archive-`. Check the local summary with `python3 scripts/career.py --summary`. Neither private files nor summaries belong in Git or a shared build. The demo server uses synthetic data.
 
 ## Standalone finance dashboard
 
@@ -94,7 +102,7 @@ Refunds reduce spending. The cumulative surplus tracks personal results. Bank ba
 
 ### Monthly reports
 
-Open **统计 → 月度**. By default the baseline is the mean of the preceding three months. Select one, three, six or twelve months. The current month compares the same elapsed days in the ledger time zone, capped at each month’s end. Completed months compare full calendar months. A missing period or exchange rate suppresses comparisons. Priced rows remain visible.
+Open **统计 → 月度**. By default the baseline is the mean of the preceding twelve months. Select one, three, six or twelve months. The current month compares the same elapsed days in the ledger time zone, capped at each month’s end. Completed months compare full calendar months. A missing period or exchange rate suppresses comparisons. Priced rows remain visible.
 
 - Review income, spending after refunds and surplus. Select **怎么算** beside a month to see purchases, refunds, tuition when applicable, average spending per calendar day, and transfers in each direction.
 - Move along the cumulative spending chart to inspect a day. Switch the category table between expenses and income. Select a category or its baseline to inspect the contributing transactions. The baseline drill-down lists all matching records and their sum before averaging.
