@@ -43,12 +43,25 @@ def annual_fee(item):
         return '免收'
     return f"{item['feeCurrency']}{item['annualFee']:,}"
 
+def annual_check(item):
+    # A product waiver can cover the current card even when its tariff is nonzero.
+    if item.get('feeWaiver') == 'card-term':
+        return '卡片有效期内免年费 · 到期续卡时重新核对', True
+    if item['annualFee'] == 0:
+        return '免收年费', True
+    return annual_fee(item) + ' / 年 · ' + item.get('feeRule', '核对减免条件'), False
+
 def credit(item):
     title = '主卡标准年费' if item['annualFee'] else '年费'
+    amount = annual_fee(item)
     rule = escape(item.get('feeRule', ''))
     note = escape(item.get('feeNote', ''))
+    if item.get('feeWaiver') == 'card-term':
+        if item['annualFee']:
+            note = f'主卡标准年费 {amount}。' + note
+        title, amount = '本卡年费', '有效期内免收'
     return f"""<section class="fee-info">
-    <div><span>{title}</span><strong>{annual_fee(item)}</strong></div>
+    <div><span>{title}</span><strong>{amount}</strong></div>
     <p class="fee-rule">{rule}</p><p>{note}</p>
     <div class="fee-links">{source(item)}</div></section>"""
 
@@ -113,8 +126,8 @@ def build_checks(groups):
                     tasks.append(['还款', acct['last4'], label, '确认已还清或本期无需还款', hk, False, region, Path(acct['art']).stem])
                 if kind != '美国信用卡':
                     suffix = ' / '.join(a['last4'] for a in accounts)
-                    hint = '免收年费' if item['annualFee'] == 0 else annual_fee(item) + ' / 年 · ' + item.get('feeRule', '核对减免条件')
-                    tasks.append(['年费', suffix, title + ' ' + suffix, hint, hk, item['annualFee'] == 0, '香港年费' if hk else '内地信用卡年费', art])
+                    hint, exempt = annual_check(item)
+                    tasks.append(['年费', suffix, title + ' ' + suffix, hint, hk, exempt, '香港年费' if hk else '内地信用卡年费', art])
     for task in tasks:
         task.append(SETTINGS.get('美国时区','America/Los_Angeles') if task[6].startswith('美国') else
                     'Asia/Hong_Kong' if task[4] else 'Asia/Shanghai')
