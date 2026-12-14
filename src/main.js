@@ -36,7 +36,7 @@ function showPage(){
       const active=link.hash===section
       link.setAttribute('aria-current',active?'page':'false')
       if(active){
-        document.title=link.dataset.title+' · Folio'
+        document.title=link.dataset.title+' · Orbit'
         if(group===money&&financial)money.scrollLeft=link.offsetLeft-(money.clientWidth-link.offsetWidth)/2
         if(old!==link)motion(link.querySelector('svg'),[{transform:'translateY(2px) scale(.85)'},{transform:'translateY(-1px) scale(1.08)'},{transform:'none'}],260)
       }

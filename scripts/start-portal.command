@@ -6,7 +6,7 @@ if [[ -f portal.mjs && -f ../package.json ]]; then
 elif [[ -f 银行卡管理/scripts/portal.mjs ]]; then
   cd 银行卡管理
 elif [[ ! -f scripts/portal.mjs ]]; then
-  printf '%s\n' '找不到 Folio 项目，请把启动文件放在项目目录或其上一级。'
+  printf '%s\n' '找不到 Orbit 项目，请把启动文件放在项目目录或其上一级。'
   exit 1
 fi
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"

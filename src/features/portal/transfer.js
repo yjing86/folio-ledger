@@ -154,7 +154,7 @@ const portalTransfer=(()=>{
     d.className='portal-transfer'
     d.setAttribute('aria-labelledby','ptx-title')
     d.innerHTML=`<div class="ptx-head"><h2 id="ptx-title">浏览器迁移</h2><button type="button" data-exit aria-label="关闭">×</button></div>
-      <p>用原来的浏览器打开更新后的本地 index.html，在这里导出迁移包。再通过 Folio 统一入口打开此窗口，选择文件核对后导入。</p>
+      <p>用原来的浏览器打开更新后的本地 index.html，在这里导出迁移包。再通过 Orbit 统一入口打开此窗口，选择文件核对后导入。</p>
       <div class="ptx-actions"><button type="button" data-backup>导出迁移包</button>
         <button type="button" data-choose>选择迁移包</button><input type="file" accept=".json,application/json" hidden></div>
       <section hidden><h3>导入预览</h3><table><thead><tr><th>财务内容</th><th>将补入</th><th>保留本机</th></tr></thead><tbody></tbody></table>

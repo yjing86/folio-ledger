@@ -311,7 +311,7 @@ async function start() {
   catch { throw Error('请先在项目目录运行 python3 scripts/build.py'+(demo?' --demo':'')) }
   const {server,status} = await createPortal({demo})
   const launch = url => {
-    console.log('Folio · '+url)
+    console.log('Orbit · '+url)
     if (values.open && process.platform==='darwin') execFile('open',[url])
   }
   try {

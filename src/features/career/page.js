@@ -49,7 +49,7 @@ const careerView=(()=>{
   el('at').textContent=local?'正在读取投递表…':'离线文件'
   el('note').hidden=local
   el('refresh').hidden=!local
-  if(!local)el('note').innerHTML=`投递记录保留在本机。双击「启动 Folio.command」后，<a href="http://127.0.0.1:${config.demo?4821:4820}/#career">进入求职页 ↗</a>`
+  if(!local)el('note').innerHTML=`投递记录保留在本机。双击「启动 Orbit.command」后，<a href="http://127.0.0.1:${config.demo?4821:4820}/#career">进入求职页 ↗</a>`
   function configure(){
     const records=data.records,applied=records.filter(r=>r.applied)
     filters=[

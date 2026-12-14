@@ -139,7 +139,7 @@ const healthView=(()=>{
   function offline(){
     disconnect()
     const help=config.demo?'请运行本机演示服务，预览独立的示例健康档案。':
-      '在 Finance 文件夹双击「启动 Folio.command」，再打开本机助手。原健康看板也可以独立启动。'
+      '双击「启动 Orbit.command」，再打开本机助手。原健康看板也可以独立启动。'
     root.innerHTML=`<div class="health-offline">
       <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21 4 13a5.5 5.5 0 0 1 8-8 5.5 5.5 0 0 1 8 8zM2 12h5l2-4 4 8 2-4h7"/></svg>
       <h1>健康档案</h1><p>${local?'健康服务暂不可用。':''}${help}</p>

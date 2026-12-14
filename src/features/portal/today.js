@@ -27,7 +27,7 @@ const portal=(()=>{
         <button id="fl-add">${svg('M5 12h14M12 5v14')}记一笔</button>
       </div>
     </div>
-    <div id="fl-offline" hidden><span>当前打开的是离线文件。双击「启动 Folio.command」即可查看求职、健康和每日简报。</span><a href="http://127.0.0.1:${config.demo?4821:4820}/">打开完整版 ${arrow}</a></div>
+    <div id="fl-offline" hidden><span>当前打开的是离线文件。双击「启动 Orbit.command」即可查看求职、健康和每日简报。</span><a href="http://127.0.0.1:${config.demo?4821:4820}/">打开完整版 ${arrow}</a></div>
     <div class="fl-top">
       <div class="fl-brief">
         <div class="fl-brow">${icon('today')}${local?'AI 每日简报':'本月收支'}<span id="fl-stamp"></span></div>
@@ -247,7 +247,7 @@ const portal=(()=>{
     const info=find('journal')
     info.innerHTML=heading('health','健康档案')
     if(!health){
-      info.innerHTML+=`<strong>${!local?'本机查看':health===undefined?'读取中…':'暂不可用'}</strong><small>${!local?'从 Folio 启动器打开健康模块':health===undefined?'正在连接健康模块':'检查健康目录与本机服务'}</small>`
+      info.innerHTML+=`<strong>${!local?'本机查看':health===undefined?'读取中…':'暂不可用'}</strong><small>${!local?'从 Orbit 启动器打开健康模块':health===undefined?'正在连接健康模块':'检查健康目录与本机服务'}</small>`
       return
     }
     const {records,latest,meals,drive,checked,conflicts}=health

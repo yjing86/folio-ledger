@@ -6,7 +6,7 @@ import json
 import os
 import re
 
-args = argparse.ArgumentParser(description='Build a standalone Folio dashboard.')
+args = argparse.ArgumentParser(description='Build a standalone Orbit dashboard.')
 args.add_argument('--demo', action='store_true', help='Use only the synthetic dataset.')
 if args.parse_args().demo:
     os.environ['FOLIO_DEMO'] = '1'

@@ -1,10 +1,12 @@
-# Folio
+# Orbit
 
-Folio is a local-first personal assistant with a Simplified Chinese web interface. **今日** brings a daily AI briefing, review tasks and current snapshots together. **财务**, **求职**, **健康**, **设备** and **提醒** open the underlying workspaces. Use Command-K or Control-K to find a feature, start a transaction or log a meal.
+Orbit is a local-first personal workspace with a Simplified Chinese web interface. **今日** brings a daily AI briefing, review tasks and current snapshots together. **财务**, **求职**, **健康**, **设备** and **提醒** open the underlying workspaces. Use Command-K or Control-K to find a feature, start a transaction or log a meal.
 
 [Daily briefing](skills/folio-daily-brief/SKILL.md) · [Finance review](skills/folio-daily-review/SKILL.md) · [iPhone shortcuts](shortcuts/README.md) · [Monthly reports](#monthly-reports) · [Equipment](#equipment)
 
 ## Web assistant
+
+Orbit retains the original Folio storage keys, private directories, loopback address and signed shortcut names. On macOS the launcher can be named `启动 Orbit.command`. The original launcher opens the same workspace.
 
 With Node.js 20.11 or later and Python 3.10 or later, run `npm run preview` to build the sample dashboard and serve it at `http://127.0.0.1:4821/`. The preview uses fictional data and ephemeral focus preferences. For personal use, configure the private data source, run `npm run build`, then `npm start`. The macOS launcher `scripts/start-portal.command` starts the service and opens `http://127.0.0.1:4820/`. Leave the service running while using the site. It is intended for a trusted, single-user computer. Do not expose its port to the network or host the generated pages publicly.
 
@@ -29,7 +31,7 @@ Use Python 3.10 or later with an IANA time zone database. From the repository ro
 python3 scripts/build.py --demo
 ```
 
-Open `demo.html`. On the first build, Folio creates fictional transactions, cards, and accounts in `data/demo/`. Later builds reuse the same dataset. The demo has separate browser storage and cannot read the private receipt inbox.
+Open `demo.html`. On the first build, Orbit creates fictional transactions, cards, and accounts in `data/demo/`. Later builds reuse the same dataset. The demo has separate browser storage and cannot read the private receipt inbox.
 
 To explore the reports, open **银行奖励** (Bank rewards), select a bank, and open a payment. Then find the same payment under **统计 → 年度 → 历年汇总** (Reports → Annual summary). The reward is already part of the year's income.
 
@@ -138,24 +140,24 @@ Grouping changes the presentation without altering the imported records. Tuition
 
 - **Converted totals.** Choose CNY, USD, or HKD to convert each payment from its original currency using the rate for its posting date. Missing quotes are flagged. Those payments remain visible in the original currency and are excluded from converted totals and shares.
 - **Original currency.** Choose a filter such as `仅 USD` (USD only) to restrict the view to payments received in that currency. The `原币到账` breakdown also links to the relevant transactions.
-- **Eligibility.** Posted income categorized as `银行奖励` is included. A `返现奖励` (cashback) entry also qualifies if it has a linked bank receipt or Folio can identify the bank from the merchant. Ordinary merchant cashback stays outside the bank reward subtotal.
+- **Eligibility.** Posted income categorized as `银行奖励` is included. A `返现奖励` (cashback) entry also qualifies if it has a linked bank receipt or Orbit can identify the bank from the merchant. Ordinary merchant cashback stays outside the bank reward subtotal.
 - **Income and withholding.** Net receipts count once as ordinary income. The annual table shows `含银行奖励` (including bank rewards) under `普通收入` (ordinary income). Select the subtotal to inspect the exact transactions. Withholding is shown for reference from the receipt and is never deducted a second time.
 
-Each receipt's `关联流水` must identify a different retained income record in `日常记账/历史流水.json`. At build time, Folio applies the receipt's `到账日期` (posting date), `币种` (currency), and `确认到账` (net amount received) to that record. Editing a payment in the browser updates the reward and income views together. The original gross amount and withholding terms remain on the receipt.
+Each receipt's `关联流水` must identify a different retained income record in `日常记账/历史流水.json`. At build time, Orbit applies the receipt's `到账日期` (posting date), `币种` (currency), and `确认到账` (net amount received) to that record. Editing a payment in the browser updates the reward and income views together. The original gross amount and withholding terms remain on the receipt.
 
 ### Historical reconciliation and investment settlements
 
-Open **统计 → 年度 → 历史对账与补充项** to compare imported transactions with the original annual statements. Folio records differences as read-only, year-level adjustments. These adjustments have no invented transaction day and do not affect monthly totals, spending categories, or median purchase size. Later edits and additional transactions change the working totals without rewriting the original export.
+Open **统计 → 年度 → 历史对账与补充项** to compare imported transactions with the original annual statements. Orbit records differences as read-only, year-level adjustments. These adjustments have no invented transaction day and do not affect monthly totals, spending categories, or median purchase size. Later edits and additional transactions change the working totals without rewriting the original export.
 
-For years from 2026 onward, use **统计 → 年度 → 年度投资结算** to enter the full year's net investment result in CNY. Use a negative amount for a loss or zero for a flat year. Until settlement, only posted investment transactions count. After settlement, Folio adds the difference between the entered result and the recorded net amount. It recalculates that difference when transactions or rates change. You can revise or undo the settlement without deleting the underlying transactions.
+For years from 2026 onward, use **统计 → 年度 → 年度投资结算** to enter the full year's net investment result in CNY. Use a negative amount for a loss or zero for a flat year. Until settlement, only posted investment transactions count. After settlement, Orbit adds the difference between the entered result and the recorded net amount. It recalculates that difference when transactions or rates change. You can revise or undo the settlement without deleting the underlying transactions.
 
 ### Transaction dates and exchange rates
 
-Folio preserves the entered calendar date. Imports with an explicit UTC offset can be converted into the specified IANA time zone. The importer never chooses a payment date from a file timestamp. If the owner elects to book purchases by screenshot date, the reviewer supplies the capture date explicitly. When capture metadata is missing, the reviewer uses the dated shortcut filename or receipt day and documents the fallback. Account checks, points reminders, and application months follow the relevant regional calendar.
+Orbit preserves the entered calendar date. Imports with an explicit UTC offset can be converted into the specified IANA time zone. The importer never chooses a payment date from a file timestamp. If the owner elects to book purchases by screenshot date, the reviewer supplies the capture date explicitly. When capture metadata is missing, the reviewer uses the dated shortcut filename or receipt day and documents the fallback. Account checks, points reminders, and application months follow the relevant regional calendar.
 
 A manually entered settlement rate takes priority. For the current ledger day, the browser requests [Coinbase reference rates](https://docs.cdp.coinbase.com/coinbase-app/track-apis/exchange-rates) on opening and every five minutes while the page is visible. The displayed timestamp records when Folio retrieved the quote. Today's converted totals can change as quotes update.
 
-For earlier dates, Folio uses saved quotes and [Frankfurter daily rates](https://frankfurter.dev/v1/) from January 2026 onward. If a daily quote is unavailable, it looks back up to seven days. Each converted amount is rounded to two decimal places before aggregation. The browser and file cache may have fetched quotes at different times. Rate requests use fixed public URLs and contain no transaction details.
+For earlier dates, Orbit uses saved quotes and [Frankfurter daily rates](https://frankfurter.dev/v1/) from January 2026 onward. If a daily quote is unavailable, it looks back up to seven days. Each converted amount is rounded to two decimal places before aggregation. The browser and file cache may have fetched quotes at different times. Rate requests use fixed public URLs and contain no transaction details.
 
 ```sh
 python3 scripts/transactions.py rates   # Refresh the file cache
@@ -168,7 +170,7 @@ Use `单笔修正` in `设置.json` for exceptions keyed by transaction ID. For 
 
 Download the signed [Folio Capture](shortcuts/Folio%20Capture.shortcut) and [Folio Note](shortcuts/Folio%20Note.shortcut) workflows. Follow the [setup guide](shortcuts/README.md) to select your own iCloud folder. The optional macOS workflow uses an iPhone Shortcut to save files and a local task to interpret them. The CLI accepts structured transactions and keeps the original evidence in iCloud.
 
-By default, the inbox is **iCloud Drive → 快捷指令 → 记账待导入**. If the repository is directly under `~/Desktop/Finance/`, Folio checks the sibling `记账待导入/` directory first, then the Shortcuts inbox. With Desktop syncing enabled, the former is accessible from **iCloud Drive → 桌面 → Finance**. Files are deduplicated by content across both locations.
+By default, the inbox is **iCloud Drive → 快捷指令 → 记账待导入**. If the repository is directly under `~/Desktop/Finance/`, Orbit checks the sibling `记账待导入/` directory first, then the Shortcuts inbox. With Desktop syncing enabled, the former is accessible from **iCloud Drive → 桌面 → Finance**. Files are deduplicated by content across both locations.
 
 Save files at the inbox root or in `YYYY-MM-DD/` subdirectories. Files from a single share can use the naming pattern `YYYY-MM-DD_HHmmssSSS_123456_01.png` and a matching `.txt` name. The six-digit value identifies the batch and the final number identifies a file within it.
 
