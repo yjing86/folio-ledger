@@ -28,12 +28,17 @@ const folioCommands=(()=>{
   const popup=document.createElement('dialog')
   popup.id='folio-commands'
   popup.setAttribute('aria-label','查找功能')
-  popup.innerHTML=`<div><input type="search" placeholder="想要做什么？" aria-label="查找功能" autocomplete="off"><button type="button" title="关闭搜索">Esc</button></div><section></section>`
+  popup.innerHTML=`<div><input type="search" placeholder="想要做什么？" aria-label="查找功能" autocomplete="off"><button type="button" aria-label="关闭搜索" title="关闭搜索">Esc</button></div><span class="ob-sr" role="status" aria-atomic="true"></span><section aria-label="搜索结果"></section>`
   document.body.append(popup)
   const input=popup.querySelector('input'),out=popup.querySelector('section')
+  const feedback=popup.querySelector('[role=status]')
+  let composing=false
+  input.addEventListener('compositionstart',()=>{composing=true})
+  input.addEventListener('compositionend',()=>{composing=false})
   const close=()=>popup.close()
   const open=()=>{
     if(document.querySelector('dialog[open]'))return
+    composing=false
     input.value=''
     render()
     popup.showModal()
@@ -50,27 +55,40 @@ const folioCommands=(()=>{
       btn.onclick=()=>{
         close()
         if(typeof action==='function')action()
-        else location.hash=action
+        else if(location.hash===action){
+          window.scrollTo(0,0)
+          focusPageContent()
+        }else{
+          keyboardRoute=true
+          location.hash=action
+        }
       }
       out.append(btn)
     }
-    if(!out.childElementCount)out.textContent='没有找到相关功能'
+    feedback.textContent=out.childElementCount?out.childElementCount+' 个匹配功能':'没有找到相关功能'
+    if(!out.childElementCount)out.textContent=feedback.textContent
     out.scrollTop=0
   }
   popup.querySelector('button').onclick=close
   input.oninput=render
   popup.addEventListener('keydown',e=>{
-    if(e.key==='Enter'&&e.target===input){e.preventDefault();out.firstElementChild?.click()}
-    if(!['ArrowUp','ArrowDown'].includes(e.key))return
+    if(composing||e.isComposing||e.keyCode===229)return
+    if(e.key==='Escape'){e.preventDefault();close();return}
+    if(e.key==='Enter'&&e.target===input){e.preventDefault();if(!e.repeat)out.firstElementChild?.click();return}
+    if(!['ArrowUp','ArrowDown'].includes(e.key)||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return
     e.preventDefault()
-    if(e.key==='ArrowUp')(e.target.previousElementSibling||input).focus()
-    else (e.target===input?out.firstElementChild:e.target.nextElementSibling)?.focus()
+    const order=[input,...out.children]
+    const from=Math.max(0,order.indexOf(e.target))
+    const step=e.key==='ArrowUp'?-1:1
+    order[(from+step+order.length)%order.length].focus()
   })
   popup.onclick=e=>{if(e.target===popup)close()}
   document.getElementById('folio-find').onclick=open
   window.addEventListener('keydown',e=>{
+    if(e.isComposing||e.keyCode===229||e.altKey||e.shiftKey)return
     if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){
       e.preventDefault()
+      if(e.repeat)return
       if(popup.open)close()
       else open()
     }

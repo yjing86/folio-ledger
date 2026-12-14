@@ -242,6 +242,7 @@ const portal=(()=>{
     const btn=document.createElement('button')
     btn.type='button'
     btn.className='ob-event-main'
+    btn.dataset.keep=row.key
     const parts=lead.split(' ')
     const leadText=stamp&&parts.length===2?esc(parts[0])+' <b>'+esc(parts[1])+'</b>':esc(lead)
     btn.innerHTML='<span class="ob-event-time">'+leadText+'</span><span class="ob-event-title"><strong>'+esc(title)+'</strong><small>'+esc(meta.join(' · '))+'</small></span>'+next
@@ -308,6 +309,7 @@ const portal=(()=>{
       ['warranty','设备保修提醒',+document.getElementById('equipmentChecks')?.dataset.count,'assets']
     ].filter(row=>row[2]>0)
     const box=find('list')
+    const active=box.contains(document.activeElement)?document.activeElement:null
     box.replaceChildren()
     const expand=find('expand')
     const count=actions.length+work.length
@@ -326,6 +328,7 @@ const portal=(()=>{
     for(const [kind,title,n,target] of work.slice(0,expanded?work.length:Math.max(0,4-actions.length))){
       const btn=document.createElement('button')
       const text=esc(title)
+      btn.dataset.keep=kind+':'+target
       btn.innerHTML=`<span class="fl-chip fl-${kind}">${svg(actionIcons[kind])}</span>${text}<b>${n}</b>${next}`
       btn.onclick=()=>{
         if(target==='expired')return careerView.open('expired')
@@ -342,6 +345,21 @@ const portal=(()=>{
       const incomplete=!!ledger.warning||local&&(!jobs||jobs.stale||mail?.status!=='ready'||!health||health.conflicts==null)
       const note=ledger.warning?'请检查本机账本提示':jobs?.stale?'有投递记录待核对':health&&health.conflicts==null?'未读取餐食状态':!local?'此处仅含离线财务提醒':!jobs?'未读取求职数据':mail?.status!=='ready'?mailStatus():health?'可以继续查看今日近况':'健康数据尚未接入本页'
       box.innerHTML+=`<div class="fl-clear">${incomplete?'':svg('M21 12a9 9 0 1 1-4-7M8 11l4 4L22 4')}<b>${incomplete?'部分来源尚未就绪':'暂时没有待核对项'}</b><small>${esc(note)}</small></div>`
+    }
+    if(active){
+      const keep=active.dataset.keep||active.closest('.ob-event')?.querySelector('.ob-event-main')?.dataset.keep
+      const matched=Array.from(box.querySelectorAll('[data-keep]')).find(b=>b.dataset.keep===keep)
+      let target=matched
+      if(matched&&active.closest('.ob-event-links')){
+        const links=matched.parentNode.querySelectorAll('.ob-event-links button')
+        target=Array.from(links).find(b=>b.textContent===active.textContent)||matched
+      }
+      if(target)target.focus({preventScroll:true})
+      else{
+        const title=box.closest('.fl-tasks')?.querySelector('h2')||box
+        title.tabIndex=-1
+        title.focus({preventScroll:true})
+      }
     }
   }
   const heading=(name,label)=>`<span class="fl-row"><span class="fl-chip">${icon(name)}</span>${label}${next}</span>`

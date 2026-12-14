@@ -25,6 +25,19 @@ if(!bookStore.available||location.protocol==='file:'){
   note.textContent=bookStore.available?'离线文件与本机服务的浏览器记录分开保存。切换入口前请先从「今日」导出迁移包。':bookStore.unavailable
   document.getElementById('appnav').after(note)
 }
+function focusPageContent(){
+  if(document.querySelector('dialog[open]'))return
+  const page=Object.values(sectionsByHash).map(id=>document.getElementById(id)).find(el=>!el.hidden)
+  if(!page)return
+  const start=Array.from(page.querySelectorAll('h1')).find(el=>el.getClientRects().length)||page
+  if(!start.hasAttribute('tabindex'))start.tabIndex=-1
+  if(start===page&&!page.hasAttribute('aria-label'))page.setAttribute('aria-label',document.title)
+  start.focus({preventScroll:true})
+}
+document.getElementById('ob-skip').onclick=()=>{
+  window.scrollTo(0,0)
+  focusPageContent()
+}
 function showPage(){
   dismissUndo()
   if(dialog.open)dialog.close()
@@ -64,8 +77,16 @@ function showPage(){
   if(current==='#today')portal.show()
   else portal.hide()
   enterPage(sectionsByHash[current])
+  // Native fragment navigation targets divs, which otherwise drop keyboard focus.
+  if(keyboardRoute&&(document.activeElement===document.body||document.activeElement.closest('#appnav,#money-nav')))focusPageContent()
+  keyboardRoute=false
 }
 /* @include features/ledger/ledger.js */
 /* @include features/portal/today.js */
+let keyboardRoute=false
+window.addEventListener('click',event=>{
+  const link=event.target.closest?.('a[href^="#"]')
+  keyboardRoute=!!link&&event.detail===0&&link.hash!==location.hash
+},true)
 window.addEventListener('hashchange',showPage)
 showPage()

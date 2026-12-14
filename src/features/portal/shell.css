@@ -196,3 +196,34 @@ main>div[id]:target{scroll-margin-top:calc(var(--fl-fold,0px) + 16px)}
 #folio-commands section button>span{flex:none}
 #folio-commands section small{color:var(--muted);font-size:12px;font-weight:400;text-align:right}
 #folio-commands section button:is(:hover,:focus-visible),#folio-commands:has(input:focus) section:not(:hover) button:first-child{background:var(--selection);color:var(--accent)}
+
+/* Text magnification can leave the layout viewport wide while the rail itself
+   is narrow. Fit controls to their actual space, including the reminder count. */
+#appnav{container:orbit-rail / inline-size;flex-wrap:wrap}
+#appnav .pages{min-width:0}
+@media(min-width:991px){
+  @container orbit-rail (max-width:900px){
+    #appnav .pages{order:3;width:100%;justify-content:space-between;gap:2px}
+    #appnav .pages a{flex:1;padding-inline:3px;gap:4px;font-size:13px}
+  }
+}
+@media(min-width:591px){
+  @container orbit-rail (max-width:535px){
+    #appnav .pages{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0}
+    #appnav .pages a{min-height:44px;flex-direction:column;font-size:12px;line-height:1.3;gap:4px}
+    #appnav .pages a[aria-current=page]::after{inset-inline:16%}
+    #appnav #badge:not(:empty){
+      position:absolute;top:-3px;left:calc(50% + 3px);min-width:14px;max-width:calc(50% - 2px);
+      height:15px;border-radius:6px;padding:0 3px;font-size:9px;
+      background:var(--accent);color:var(--panel);box-shadow:0 0 0 2px var(--panel)
+    }
+    #appnav .app-actions{gap:2px}
+    #appnav .brand{font-size:19px;gap:4px}
+    #appnav .brand svg{width:25px;height:25px}
+    #clock{position:static}
+    .clock-pop{max-width:100%;top:47px;right:0}
+    #clockText,#folio-find kbd{display:none}
+    #folio-find,#clock summary{min-width:32px;padding-inline:2px}
+    #mode button{width:31px;min-height:32px}
+  }
+}
