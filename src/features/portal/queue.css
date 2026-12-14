@@ -1,0 +1,27 @@
+.fl-top>.fl-tasks{min-width:0}
+#today #fl-list{justify-content:flex-start;gap:0}
+#fl-streams:has(section[hidden]){grid-template-columns:minmax(0,1fr)}
+#fl-streams[hidden],#fl-streams section[hidden]{display:none}
+.ob-event{--time-rail:88px;min-width:0;flex:none;display:grid;grid-template-columns:minmax(0,1fr);align-items:center}
+.ob-event+.ob-event,#fl-list .ob-event+button{border-top:1px solid var(--line)}
+#today .ob-event .ob-event-main{display:grid;grid-template-columns:var(--time-rail) minmax(0,1fr) 16px;align-items:center;text-align:left;gap:12px;width:100%;padding:11px 0;min-height:62px;max-height:none;color:var(--ink);font-size:15px}
+#today .ob-event-main:hover strong{color:var(--accent)}
+.ob-event-time{display:flex;flex-direction:column;align-items:flex-start;align-self:stretch;justify-content:center;color:var(--accent);border-inline-end:1px solid var(--line);font-size:13px;line-height:1.4;font-weight:580;font-variant-numeric:tabular-nums}
+.ob-event-time b{font-size:15px}
+.ob-event[data-urgency=bad] .ob-event-time{color:var(--red)}
+.ob-event[data-urgency=warn] .ob-event-time{color:var(--amber)}
+.ob-event-main svg{width:15px;color:var(--muted)}
+.ob-event-title{display:grid;gap:4px;min-width:0}
+.ob-event-title strong{font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#today .ob-event-title small{font-size:12px;color:var(--muted);line-height:1.45;overflow-wrap:anywhere}
+.ob-event-links{display:flex;flex-wrap:wrap;margin:-6px 0 5px calc(var(--time-rail) + 12px);gap:0 15px}
+#today .ob-event .ob-event-links button{flex:none;display:inline-flex;border:0;width:auto;font-size:13px;color:var(--accent);min-height:32px;padding:3px 0}
+#today .ob-event-links button:hover{text-decoration:underline}
+#today #fl-expand{min-height:36px;margin-top:auto}
+#today #fl-list>.fl-review{order:3;margin-top:10px}
+@media(max-width:480px){
+  .ob-event{--time-rail:62px}
+  .ob-event-title strong{white-space:normal;overflow-wrap:anywhere;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  #today .ob-event .ob-event-main{gap:9px}
+  .ob-event-links{margin-left:calc(var(--time-rail) + 9px)}
+}

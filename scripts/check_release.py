@@ -16,6 +16,9 @@ SHORTCUTS = {
 }
 ALLOWED = set('''
 .gitignore
+tests/priorities.test.js
+src/features/portal/priorities.js
+src/features/portal/queue.css
 tests/write-gate.test.js
 src/lib/write-gate.js
 README.md
