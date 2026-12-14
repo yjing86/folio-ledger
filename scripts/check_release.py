@@ -56,6 +56,7 @@ src/features/career/sankey.css
 src/features/career/page.js
 src/features/career/page.css
 src/features/mail/page.css
+src/features/mail/agenda.js
 src/features/mail/page.js
 src/features/portal/shell.css
 src/features/portal/today.js
@@ -125,6 +126,7 @@ src/styles/motion.css
 src/styles/navigation.css
 src/styles/theme.css
 tests/assets.test.js
+tests/agenda.test.js
 tests/planner-catalog.test.js
 tests/plan-conflicts.test.js
 tests/month-data.test.js

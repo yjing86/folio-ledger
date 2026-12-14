@@ -1,0 +1,21 @@
+const {test}=require('node:test')
+const assert=require('node:assert/strict')
+const fs=require('node:fs')
+const vm=require('node:vm')
+const file=require('node:path').join(__dirname,'../src/features/mail/agenda.js')
+const state=vm.runInNewContext(fs.readFileSync(file,'utf8')+';agendaState')
+test('a meeting stays visible up to but excluding its end',()=>{
+  const at='2031-01-05T21:00:00-08:00',end='2031-01-06T07:00:00Z'
+  assert.equal(state(at,end,Date.parse(at)-1),'next')
+  assert.equal(state(at,end,Date.parse(at)),'live')
+  assert.equal(state(at,end,Date.parse(end)-1),'live')
+  assert.equal(state(at,end,Date.parse(end)),'past')
+})
+test('all-day events and deadlines use distinct Beijing day boundaries',()=>{
+  const before=Date.parse('2031-01-06T15:59:59.999Z')
+  assert.equal(state('2031-01-05','2031-01-07',before),'live')
+  assert.equal(state('2031-01-05','2031-01-07',before+1),'past')
+  assert.equal(state('2031-01-06',null,before),'next')
+  assert.equal(state('2031-01-06',null,before+1),'past')
+  assert.equal(state('bad',null,before),'past')
+})

@@ -181,7 +181,7 @@ const portal=(()=>{
     const at=item.eventAt||item.deadline
     return jobs?.upcoming.find(job=>{
       const same=at&&dueAt(at)===dueAt(job.deadline)
-      if(item.careerId)return String(job.id)===String(item.careerId)&&(!at||same)
+      if(item.careerId)return [job.id,...(job.attemptIds||[])].some(id=>String(id)===String(item.careerId))&&(!at||same)
       return same&&job.company&&[item.title,item.sender].some(s=>s?.toLowerCase().includes(job.company.toLowerCase()))
     })
   }
@@ -224,24 +224,26 @@ const portal=(()=>{
         dueAt(a.deadline)-dueAt(b.deadline)||Date.parse(b.receivedAt)-Date.parse(a.receivedAt))
     streamRows('inbox',important.slice(0,3).map(item=>({
       lead:item.category,title:mailTitle(item),
-      detail:[item.source==='gmail'?'Gmail':'Outlook',item.priority,item.state].join(' · '),
+      detail:[item.source==='gmail'?'Gmail':'Outlook',item.priority,item.review?'变更待复核':item.state].join(' · '),
       tone:item.priority==='紧急'?'fl-stream-hot':'',
       open:()=>mailView.open('all',item.id)
     })),mail?.status==='ready'?'今天没有重要新邮件或未完成事项':'暂时没有可显示的邮件摘要')
 
     const now=Date.now(),day=today()
     const agenda=(jobs?.upcoming||[]).map(j=>({
-      at:j.deadline,estimated:j.estimated,title:j.company,kind:j.event||'求职截止',open:()=>careerView.open('due')
+      at:j.deadline,estimated:j.estimated,title:j.company,kind:(j.needsReview?'时间待复核 · ':'')+(j.event||'求职截止'),open:()=>careerView.open('record:'+j.id)
     }))
     for(const item of items){
-      if(!pendingMail(item))continue
-      for(const at of new Set([item.eventAt,item.deadline])){
+      if(item.done||item.state==='已完成')continue
+      for(const at of new Set([item.eventAt,pendingMail(item)&&item.deadline])){
         if(!at||matchingJob({...item,eventAt:at}))continue
-        agenda.push({at,estimated:item.estimated,title:mailTitle(item),
+        agenda.push({at,end:at===item.eventAt?item.eventEndAt:null,estimated:item.estimated,title:mailTitle(item),
           kind:item.category+(at===item.eventAt?' · 预约':' · 截止'),open:()=>mailView.open('all',item.id)})
       }
     }
-    const upcoming=agenda.filter(e=>dueAt(e.at)>=now&&Number.isFinite(dueAt(e.at))).sort((a,b)=>dueAt(a.at)-dueAt(b.at))
+    const upcoming=agenda.map(e=>({...e,phase:agendaState(e.at,e.end,now)}))
+      .filter(e=>e.phase!=='past')
+      .sort((a,b)=>(b.phase==='live')-(a.phase==='live')||dueAt(a.at)-dueAt(b.at))
     const meta=[zoneName(config.book)+'时间']
     if(!jobs)meta.push(jobs===undefined?'正在读取求职表':'求职表未连接')
     if(mail?.status!=='ready')meta.push('邮件待更新')
@@ -250,7 +252,8 @@ const portal=(()=>{
       const rawDay=dateOnly(row.at)
       const date=rawDay?row.at:today(config.book,new Date(row.at))
       const label=date===day?'今天':(date.slice(0,4)!==day.slice(0,4)?date.slice(2,4)+'/':'')+(+date.slice(5,7))+'/'+(+date.slice(-2))
-      const hour=rawDay?'未注明时刻':time(row.at)
+      const hour=rawDay?(row.end?'全天':'未注明时刻'):time(row.at)
+      if(row.phase==='live')return {lead:'进行中',title:row.title,detail:label+' '+hour+' · '+row.kind,tone:'fl-stream-hot',open:row.open}
       return {lead:label,title:row.title,detail:(row.estimated?'预计 · ':'')+hour+' · '+row.kind,
         tone:date===day?'fl-stream-hot':'fl-stream-date',open:row.open}
     }),jobs&&mail?.status==='ready'?'暂无即将到来的日程或截止事项':'已读取的记录中暂无日程')
@@ -265,8 +268,8 @@ const portal=(()=>{
   function todo(){
     const {counts,review}=reminderSummary()
     const nextJob=jobs?.upcoming[0]
-    const separate=mail?.items.filter(i=>pendingMail(i)&&!matchingJob(i))||[]
-    const mailLabel=mail?.items.some(i=>pendingMail(i)&&matchingJob(i))?'其他邮件待办':'邮件待办'
+    const separate=mail?.items.filter(i=>pendingMail(i)&&(i.review||!matchingJob(i)))||[]
+    const mailLabel=mail?.items.some(i=>pendingMail(i)&&!i.review&&matchingJob(i))?'其他邮件待办':'邮件待办'
     const work=[
       ['mail',mailLabel,separate.length,'mail'],
       ['career','求职待办',jobs?.upcoming.length,'career'],
@@ -282,7 +285,7 @@ const portal=(()=>{
     box.replaceChildren()
     const expand=find('expand')
     expand.hidden=work.length<=4
-    expand.textContent=expanded?'收起':`另有 ${work.length-4} 项待办`
+    expand.textContent=expanded?'收起':`另有 ${work.length-4} 类待办`
     expand.setAttribute('aria-expanded',String(expanded))
     if(review.total&&work.length<=2){
       const info=document.createElement('div')
@@ -294,7 +297,7 @@ const portal=(()=>{
     }
     for(const [kind,title,n,target] of work.slice(0,expanded?work.length:4)){
       const btn=document.createElement('button')
-      const text=kind==='career'?`<span class="fl-job"><span>${esc(title)} · ${esc(nextJob.company)}</span><small>${nextJob.estimated?'约 ':''}${dateLabel(today(config.book,new Date(nextJob.deadline)))} ${time(nextJob.deadline)} ${esc(nextJob.event)}</small></span>`:esc(title)
+      const text=kind==='career'?`<span class="fl-job"><span>${esc(title)} · ${esc(nextJob.company)}</span><small>${nextJob.needsReview?'待复核 · ':nextJob.estimated?'约 ':''}${dateLabel(today(config.book,new Date(nextJob.deadline)))} ${time(nextJob.deadline)} ${esc(nextJob.event)}</small></span>`:esc(title)
       btn.innerHTML=`<span class="fl-chip fl-${kind}">${svg(actionIcons[kind])}</span>${text}<b>${n}</b>${next}`
       btn.onclick=()=>{
         if(target==='mail')return mailView.open('pending',null,{label:mailLabel,ids:new Set(separate.map(i=>i.id))})

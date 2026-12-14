@@ -1,4 +1,5 @@
 // Calendar export and task state are local. Mailbox actions stay with the mail agent.
+/* @include features/mail/agenda.js */
 const mailView=(()=>{
   const root=document.getElementById('mail')
   const strip=document.getElementById('ml-related')
@@ -233,10 +234,12 @@ const mailView=(()=>{
       pending:tasks,calendar:agenda,done:all.filter(finished),all}
   }
   function side(calendar){
-    const upcoming=calendar.filter(i=>key(i.at)>=Date.now()).slice(0,4)
+    const now=Date.now()
+    const state=i=>agendaState(i.at,i.kind==='日程'?i.eventEndAt:null,now)
+    const upcoming=calendar.filter(i=>state(i)!=='past').slice(0,4)
     el('agenda').innerHTML=upcoming.map(i=>`<button data-id="${esc(i.id)}">
       <span class="ml-badge"><small>${+day(i.at).slice(5,7)} 月</small><b>${day(i.at).slice(-2)}</b></span>
-      <span><b>${esc(i.title)}</b><small>${i.kind} · ${esc(due(i.at,i.estimated))}</small></span>
+      <span><b>${esc(i.title)}</b><small>${state(i)==='live'?'进行中':i.kind} · ${esc(due(i.at,i.estimated))}</small></span>
       ${svg('m9 6 6 6-6 6')}</button>`).join('')||'<p>已整理邮件中暂无后续日程。</p>'
     el('sync').innerHTML=Object.entries(providers).map(([key,label])=>{
       const status=data.sources[key]
@@ -326,6 +329,8 @@ const mailView=(()=>{
         data=next
         display()
         signature=sig
+      }else if(!el('agenda').contains(document.activeElement)){
+        side(collect().calendar)
       }
     }catch{
       if(id===serial){
