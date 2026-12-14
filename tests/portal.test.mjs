@@ -27,6 +27,7 @@ function fixture(t) {
   put('data/demo/设备资产/图片/d1.webp','device-image')
   put('data/demo/待办卡/卡面/test.jpg','plan-image')
   put('scripts/briefing.py','import os,sys,json\nassert sys.argv[1]=="history"\nprint(json.dumps([{"demo":os.getenv("FOLIO_DEMO")}]))\n')
+  put('scripts/career.py','import os,sys,json\nprint(json.dumps({"demo":os.getenv("FOLIO_DEMO"),"summary":"--summary" in sys.argv}))\n')
   put('src/features/health/theme.css','body{}')
   put('connector/web/index.html','<html lang="zh-CN"><head></head><body></body></html>')
   put('connector/server/app.mjs',[
@@ -68,7 +69,7 @@ async function host(t,opts) {
 
 test('loopback host, origins, navigation restrictions and cache policy are enforced',async t=>{
   const get=await host(t,fixture(t))
-  for(const path of ['/','/health/','/api/health','/portal/briefings','/portal/health-summary','/portal/focus']){
+  for(const path of ['/','/health/','/api/health','/portal/briefings','/portal/career','/portal/career-summary','/portal/health-summary','/portal/focus']){
     for(const headers of [{host:'other'},{origin:'null'},{origin:'http://127.0.0.1:4828'},{'sec-fetch-site':'same-site'}]) {
       assert.equal((await get(path,headers)).statusCode,403)
     }
@@ -83,6 +84,8 @@ test('loopback host, origins, navigation restrictions and cache policy are enfor
   assert.match(page.headers['Content-Security-Policy'],/script-src 'sha256-/)
   assert.equal(page.headers['Referrer-Policy'],'no-referrer')
   assert.deepEqual((await get('/portal/briefings')).json(),[{demo:'0'}])
+  assert.deepEqual((await get('/portal/career')).json(),{demo:'0',summary:false})
+  assert.deepEqual((await get('/portal/career-summary')).json(),{demo:'0',summary:true})
   assert.deepEqual((await get('/portal/status')).json(),{app:'folio',demo:false,health:true})
 })
 
@@ -115,6 +118,7 @@ test('demo uses disposable journal data, synthetic briefs and only explicitly li
   assert.equal((await get('/api/health')).json().records.length,1)
   assert.equal((await get('/portal/health-summary')).json().latest,'2023-06-01')
   assert.deepEqual((await get('/portal/briefings')).json(),[{demo:'1'}])
+  assert.deepEqual((await get('/portal/career')).json(),{demo:'1',summary:false})
   assert.equal((await get(encodeURI('/data/demo/卡面/sample.svg'))).body,'demo-image')
   assert.equal((await get(encodeURI('/data/demo/设备资产/图片/d1.webp'))).body,'device-image')
   assert.equal((await get(encodeURI('/data/demo/待办卡/卡面/test.jpg'))).body,'plan-image')

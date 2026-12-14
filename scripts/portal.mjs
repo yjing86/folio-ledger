@@ -213,6 +213,15 @@ export async function createPortal({
   const filename = demo ? '/demo.html' : '/index.html'
   const status = {app:'folio',demo,health:!!health}
   let brief
+  const careers = new Map()
+  async function applications(summary) {
+    const file = regular(join(root,'scripts/career.py'))
+    const {stdout} = await run('python3',[file,...(summary ? ['--summary'] : [])], {
+      cwd:root, env:{...process.env,FOLIO_DEMO:demo?'1':'0',PYTHONUTF8:'1'},
+      timeout:10000, maxBuffer:4*1024*1024
+    })
+    return JSON.stringify(JSON.parse(stdout))
+  }
   async function history() {
     const {stdout} = await run('python3',[regular(join(root,'scripts/briefing.py')),'history'], {
       cwd:root, env:{...process.env,FOLIO_DEMO:demo?'1':'0',PYTHONUTF8:'1'},
@@ -251,6 +260,10 @@ export async function createPortal({
       if (path === '/portal/focus') return await focusRequest(req,focus,send,fail)
       if (req.method !== 'GET') return fail(405)
       if (path === '/portal/status') return send(JSON.stringify(status))
+      if (path === '/portal/career' || path === '/portal/career-summary') {
+        if (!careers.has(path)) careers.set(path, applications(path.endsWith('-summary')).finally(()=>careers.delete(path)))
+        return send(await careers.get(path))
+      }
       if (path === '/portal/health-summary') {
         if (!health) return fail(503)
         return send(JSON.stringify(health.summary()))
