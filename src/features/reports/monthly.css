@@ -1,3 +1,4 @@
+/* @include features/reports/net-panel.css */
 /* Keep the date and display currency visible when switching report periods. */
 #investments [hidden]{display:none!important}
 .mr-heading,.mr-tabs,.mr-date,.mr-scope,.mr-shortcuts,.fn-chart-tools{display:flex;align-items:center;gap:14px}

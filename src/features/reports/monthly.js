@@ -1,3 +1,5 @@
+  /* @include features/reports/net-bridge.js */
+  /* @include features/reports/net-panel.js */
   // An empty selection follows the ledger's current month, including at midnight.
   let reportMode='month',selectedMonth='',changeSide='expense',comparisonCount=12
   const baselineTitle=data=>data.count===1?'上月':'前 '+data.count+' 个月均值'
@@ -215,9 +217,10 @@
       opt(String(n),n===1?'上月':'前 '+n+' 个月平均',String(comparisonCount))).join('')+'</select>'
     const shortcuts=current.investment?'<button data-investment>含投资净收益 '+cash(current.investment)+' ↗</button>':''
     const show=current.rows.length>0
+    const bridge=netPanel(data)
     root.innerHTML='<div class="mr-scope"><span>'+scope+'</span><div class="mr-compare">'+picker+
       (show?'<button class="fn-link" data-all>'+current.rows.length+' 笔明细 ↗</button>':'')+'</div></div>'+
-      (show?monthlyKpis(data)+'<div class="mr-pair">'+monthCurve(data)+monthChanges(data)+'</div>':
+      (show?monthlyKpis(data)+bridge.html+'<div class="mr-pair">'+monthCurve(data)+monthChanges(data)+'</div>':
         '<div class="box fn-empty">'+(current.missing?'当月流水缺少汇率，可切换原币查看':'这个月暂无 '+esc(currency)+' 已入账记录')+'</div>')+
       (shortcuts?'<div class="mr-shortcuts">'+shortcuts+'</div>':'')+
       '<div class="mr-pair mr-history">'+yearTrend(history)+spendCalendar(data)+'</div>'+monthTable(data)
@@ -233,6 +236,7 @@
       const b=e.target.closest('button')
       if(!b)return
       const d=b.dataset
+      if('netList' in d){bridge.open(Number(d.netList));return}
       if(d.periodOpen){
         openMonth(d.periodOpen)
         window.scrollTo({top:0,behavior:reduced.matches?'instant':'smooth'})
