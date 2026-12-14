@@ -59,8 +59,138 @@ class CareerTests(unittest.TestCase):
             (p/'evidence.json').write_text(json.dumps(notes))
             d = snapshot(read_local(p), NOW)
             self.assertEqual((d['applied'], d['submissions'], d['stale'], d['interview']), (2,3,1,0))
+            invite = row('4', '已收到面试邀请')
+            invite['通知截止日期'] = '2032-02-02 11:00 北京时间'
+            write(source, [row('1'), invite])
+            notes['4'] = dict(match='示例', status=invite['状态'], sameAs='1')
+            (p/'evidence.json').write_text(json.dumps(notes))
+            d = snapshot(read_local(p), NOW)
+            self.assertEqual((d['applied'], d['submissions'], d['interview']), (1, 3, 1))
+            event, = d['upcoming']
+            self.assertEqual((event['id'], event['deadline']), ('1', '2032-02-02T11:00:00+08:00'))
             write(source, [row('1'),row('1')])
             self.assertRaises(ValueError, read_local, p)
+
+    def tracker(self, attempts):
+        with tempfile.TemporaryDirectory() as folder:
+            p = Path(folder)
+            source = p/'jobs.csv'
+            notes = {}
+            with source.open('w', encoding='utf-8', newline='') as out:
+                w = csv.DictWriter(out, fieldnames=row('1').keys())
+                w.writeheader()
+                for key, status, day, ev in attempts:
+                    record = row(key, status)
+                    record['提交时间/证据'] = day
+                    w.writerow(record)
+                    notes[key] = dict(match='示例', status=status, **ev)
+            (p/'config.json').write_text(json.dumps(dict(source=str(source))))
+            (p/'evidence.json').write_text(json.dumps(notes))
+            return read_local(p)
+
+    def test_repeat_retains_interview_once_and_links_all_ids(self):
+        invite = dict(event='面试截止', deadline='2032-02-02T10:00:00+08:00')
+        data = self.tracker([
+            ('1', '已提交', '2032-01-01', {}),
+            ('2', '已收到面试邀请', '2032-01-02', dict(invite, sameAs='1')),
+            ('3', '已收到面试邀请', '2032-01-02', dict(invite, sameAs='2', estimated=True)),
+        ])
+        d = snapshot(data, NOW)
+        self.assertEqual((d['applied'], d['submissions'], d['interview']), (1, 3, 1))
+        self.assertEqual(d['upcoming'], [dict(invite, id='1', company='示例', estimated=False,
+                                              attemptIds=['1', '2', '3'])])
+        r, = d['records']
+        self.assertEqual((r['stage'], r['outcome'], r['deadline']), ('面试', '进展中', invite['deadline']))
+        self.assertEqual(snapshot(data, NOW, True)['upcoming'], d['upcoming'])
+
+    def test_independent_stages_roll_forward_without_counting_the_role_twice(self):
+        data = self.tracker([
+            ('1', '已收到测评邀请', '2032-01-01', dict(event='测评', deadline='2032-02-01T12:00:00+08:00')),
+            ('2', '已收到面试邀请', '2032-01-02',
+             dict(sameAs='1', event='面试', deadline='2032-02-01T02:00:00-08:00')),
+        ])
+        d = snapshot(data, NOW)
+        self.assertEqual([e['event'] for e in d['upcoming']], ['测评', '面试'])
+        self.assertEqual((d['applied'], d['assessment'], d['interview']), (1, 1, 1))
+        later = snapshot(data, NOW.replace(hour=12))
+        self.assertEqual((later['records'][0]['event'], later['overdue']), ('面试', 0))
+        self.assertEqual(len(later['upcoming']), 1)
+        after = snapshot(data, NOW.replace(hour=18))
+        self.assertEqual((after['upcoming'], after['overdue']), ([], 1))
+
+    def test_same_day_interview_conflicts_are_retained_in_both_input_orders(self):
+        base = ('1', '已提交', '2032-01-01', {})
+        def invite(key, when, estimated=False):
+            return (key, '已收到面试邀请', '2032-01-02',
+                    dict(sameAs='1', event='面试', deadline=when, estimated=estimated))
+        early, late = '2032-02-01T12:00:00+08:00', '2032-02-01T15:00:00+08:00'
+        invitations = [invite('2', late), invite('3', early), invite('4', '2032-02-01T04:00:00Z'),
+                       invite('5', '2032-02-01T17:00:00+08:00', True)]
+        for order in (invitations, invitations[::-1]):
+            with self.subTest(order=order[0][0]):
+                data = self.tracker([base, *order])
+                d = snapshot(data, NOW)
+                self.assertEqual((d['applied'], d['submissions'], d['interview']), (1, 5, 1))
+                r, = d['records']
+                self.assertEqual(r['deadline'], early)
+                self.assertEqual([e['attemptId'] for e in r['deadlines']], ['3', '2'])
+                for entries in (r['deadlines'], d['upcoming']):
+                    self.assertEqual([e['deadline'] for e in entries], [early, late])
+                    self.assertTrue(all(e['needsReview'] for e in entries))
+                later = snapshot(data, NOW.replace(hour=13))
+                self.assertEqual(later['records'][0]['deadline'], late)
+                self.assertEqual(len(later['records'][0]['deadlines']), 2)
+                self.assertEqual(len(later['upcoming']), 1)
+                self.assertTrue(later['upcoming'][0]['needsReview'])
+                self.assertEqual(snapshot(data, NOW.replace(hour=17))['overdue'], 1)
+
+    def test_equivalent_offsets_do_not_create_a_conflict(self):
+        data = self.tracker([
+            ('1', '已收到面试邀请', '2032-01-01', dict(event='面试', deadline='2032-02-02T12:00:00+08:00')),
+            ('2', '已收到面试邀请', '2032-01-01',
+             dict(sameAs='1', event='面试截止', deadline='2032-02-02T04:00:00Z')),
+        ])
+        d = snapshot(data, NOW)
+        self.assertEqual(len(d['upcoming']), 1)
+        self.assertFalse(d['records'][0]['deadlines'][0]['needsReview'])
+        self.assertFalse(d['upcoming'][0].get('needsReview'))
+
+    def test_rescheduled_completed_or_closed_attempt_retires_old_invite(self):
+        base = ('1', '已收到面试邀请', '2032-01-01',
+                dict(event='面试', deadline='2032-02-02T16:00:00+08:00'))
+        updated = dict(sameAs='1', event='面试', deadline='2032-02-03T16:00:00+08:00')
+        rescheduled = self.tracker([base, ('2', '已收到面试邀请', '2032-01-02', updated)])
+        self.assertEqual([e['deadline'] for e in snapshot(rescheduled, NOW)['upcoming']], [updated['deadline']])
+        for status, outcome in [('面试已完成', '进展中'), ('已拒绝', '已拒绝'), ('已结束', '其他结束'),
+                                ('已获聘', '已获 Offer')]:
+            with self.subTest(status=status):
+                data = self.tracker([base, ('2', status, '2032-01-02', updated)])
+                d = snapshot(data, NOW)
+                self.assertEqual((d['upcoming'], d['overdue'], d['interview']), ([], 0, 1))
+                self.assertEqual((d['records'][0]['deadline'], d['records'][0]['outcome']), ('', outcome))
+
+    def test_cycle_does_not_discard_a_role(self):
+        data = self.tracker([('1', '已提交', '', dict(sameAs='2')), ('2', '已提交', '', dict(sameAs='1'))])
+        self.assertEqual(snapshot(data, NOW)['applied'], 2)
+
+    def test_reapplication_does_not_revive_an_old_deadline(self):
+        data = self.tracker([
+            ('1', '已收到面试邀请', '2032-01-01', dict(event='面试', deadline='2032-02-02T12:00:00+08:00')),
+            ('2', '已结束', '2032-01-02', dict(sameAs='1')),
+            ('3', '已提交', '2032-01-03', dict(sameAs='1')),
+        ])
+        d = snapshot(data, NOW)
+        self.assertEqual((d['upcoming'], d['overdue'], d['interview']), ([], 0, 1))
+        self.assertEqual(d['records'][0]['outcome'], '等待反馈')
+
+    def test_explicit_expiration_beats_old_dates_and_counts_once(self):
+        event = dict(event='测评', deadline='2032-02-02T12:00:00+08:00')
+        data = self.tracker([
+            ('1', '已收到测评邀请', '2032-01-01', event),
+            ('2', '已收到测评邀请（已过期）', '2032-01-02', dict(event, sameAs='1')),
+        ])
+        d = snapshot(data, NOW)
+        self.assertEqual((d['upcoming'], d['overdue'], d['assessment']), ([], 1, 1))
 
     def test_single_file_link_follows_atomic_updates_and_uses_original_archive(self):
         with tempfile.TemporaryDirectory() as folder:

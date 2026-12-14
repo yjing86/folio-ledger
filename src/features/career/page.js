@@ -79,7 +79,7 @@ const careerView=(()=>{
       el(id).innerHTML=opts(values,title)
       if(values.includes(before))el(id).value=before
     }
-    el('due').innerHTML=data.upcoming.slice(0,3).map(r=>`<button data-record="${esc(r.id)}"><span><b>${esc(r.company)}</b><small>${esc(r.event)}${r.estimated?' · 推算':''}</small></span><time>${deadline(r)}</time></button>`).join('')||'<p>暂无已知的后续任务截止时间</p>'
+    el('due').innerHTML=data.upcoming.slice(0,3).map(r=>`<button data-record="${esc(r.id)}"><span><b>${esc(r.company)}</b><small>${r.needsReview?'待复核 · ':''}${esc(r.event||'截止')}${r.estimated?' · 推算':''}</small></span><time>${deadline(r)}</time></button>`).join('')||'<p>暂无已知的后续任务截止时间</p>'
     if(data.overdue||data.upcoming.length>3)el('due').innerHTML+=`<div class="fl-row">${data.overdue?`<button data-tab="3">已过截止，${data.overdue} 项待核 ↗</button>`:''}${data.upcoming.length>3?`<button data-tab="2">全部 ${data.upcoming.length} 项</button>`:''}</div>`
     el('info').textContent=`共 ${data.submissions} 次提交，已合并 ${data.submissions-data.applied} 次同岗重投。${records.filter(r=>r.queue==='回执待核').length} 条自述已投待核，未计入已投岗位。${applied.filter(r=>!r.date).length} 个岗位暂无记录日期。`
     el('sources').innerHTML=data.threads.map((id,i)=>`<a href="codex://threads/${esc(id)}">投递简历${i?` (${i+1})`:''} ↗</a>`).join('')
@@ -129,7 +129,9 @@ const careerView=(()=>{
   }
   function entry(r){
     const marks=Object.keys(labels).filter(k=>r[k]).map(k=>labels[k]+' · '+progress[r[k]])
-    const headline=r.urgent?`${esc(r.event)} ${deadline(r)}`:r.expired?'截止已过 · 待核':r.outcome
+    const events=r.deadlines??(r.deadline?[r]:[])
+    const review=events.some(e=>e.needsReview)
+    const headline=r.urgent?`${review?'待复核 · ':''}${esc(r.event||'截止')} ${deadline(r)}`:r.expired?'截止已过 · 待核':r.outcome
     const metadata=[r.type,r.region,r.place].filter(Boolean).map(esc).join(' · ')
     const ids=r.attempts.length?r.attempts.map(item=>`#${esc(item.id)}　${esc(item.date||'日期待核')}`).join('　/　'):'#'+esc(r.id)
     return `<details class="cr-item">
@@ -138,7 +140,8 @@ const careerView=(()=>{
         <svg class="fl-i" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary>
       <div><strong>${esc(r.role)}</strong><p>${metadata}</p>
         ${marks.length?`<p class="cr-tags">${marks.map(text=>`<span>${text}</span>`).join('')}</p>`:''}
-        ${r.deadline?`<p>${esc(r.event)}　${deadline(r)}（${esc(zoneName(config.book))}时间${r.estimated?'，推算':''}）</p>`:''}
+        ${review?'<p><strong>时间待复核</strong>　同一天记录的邀请时间不一致，请对照原通知确认。</p>':''}
+        ${events.map(e=>`<p>${esc(e.event||'截止')}　<time datetime="${esc(e.deadline)}">${deadline(e)}</time>（${esc(zoneName(config.book))}时间）${e.needsReview?' · 待复核 #'+esc(e.attemptId):''}${Date.parse(e.deadline)<=Date.now()?' · 已过截止':''}</p>`).join('')}
         ${r.summary?`<p>${esc(r.summary)}</p>`:''}<small>${r.applied?'提交记录':'来源编号'}　${ids}</small></div></details>`
   }
   function render(){
@@ -213,7 +216,7 @@ const careerView=(()=>{
           if(linked){
             reset()
             tab=4
-            choice={title:'邮件关联投递',ids:new Set([linked.id])}
+            choice={title:'关联投递',ids:new Set([linked.id])}
             render();go()
             const detail=el('results').querySelector('details')
             if(detail)detail.open=true

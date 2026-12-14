@@ -107,13 +107,69 @@ def project(key, row, ev):
             deadline = stamp[1]+'T'+stamp[2]+':00+08:00'
             event = '面试截止' if marks.get('interview') == 'invited' else '测评截止'
             estimated = any(x in raw for x in ('推算', '未标时区', '约', '邀请发件时间'))
-    if not pending or (deadline and not datetime.fromisoformat(deadline).tzinfo):
+    expired = pending and '已过期' in status
+    if not pending or expired or (deadline and not datetime.fromisoformat(deadline).tzinfo):
         deadline = ''
     return dict(id=key, company=company, employer=company.casefold(),
                 role=row['岗位'], place=place, type=kind, region=region, applied=applied, queue=queue,
                 date=day, stage=stage if applied else '', outcome=outcome, **marks,
                 summary=ev.get('summary', ''), deadline=deadline, estimated=estimated, event=event,
-                expired=pending and '已过期' in status, attempts=[dict(id=key, date=day)] if applied else [])
+                expired=expired, attempts=[dict(id=key, date=day)] if applied else [])
+
+
+def merge_attempts(first, repeats):
+    """Keep the original role identity and reconcile progress for each stage."""
+    rows = [first, *repeats]
+    merged = dict(first, attempts=[a for r in rows for a in r['attempts']],
+                  summary=' '.join(dict.fromkeys(r['summary'] for r in rows if r['summary'])))
+
+    # An archive can supply missing history but must not override the live tracker.
+    # Submission dates are only day-precise. Prefer explicit closure on ties.
+    def recency(r):
+        return (not r['id'].startswith('archive-'), r['date'])
+
+    current = max(rows, key=lambda r: (recency(r), r['outcome'] in CLOSED))
+    # A later reapplication can start a new process. Old invitations still
+    # count as historical milestones but must not reopen closed reminders.
+    closed = max((recency(r) for r in rows if r['outcome'] in CLOSED), default=())
+    merged['outcome'] = current['outcome']
+    events = {}
+    expired = False
+    for field, label in PHASES:
+        candidates = [r for r in rows if field in r]
+        if not candidates:
+            continue
+        # Completion supersedes an invitation. Prefer known times to estimates.
+        def rank(r):
+            return (recency(r), r[field] != 'invited', r['expired'], bool(r['deadline']), not r['estimated'])
+
+        owner = max(candidates, key=rank)
+        merged[field], merged['stage'] = owner[field], label
+        if recency(owner) <= closed:
+            continue
+        merged['outcome'] = '进展中'
+        if owner[field] != 'invited':
+            continue
+        expired |= owner['expired']
+        if not owner['deadline']:
+            continue
+        # Same-day evidence cannot identify a reschedule. Keep each distinct
+        # instant for review, collapsing equivalent timestamps across offsets.
+        slots = {}
+        for r in sorted(candidates, key=lambda r: r['id']):
+            if rank(r) == rank(owner):
+                slots.setdefault(datetime.fromisoformat(r['deadline']), r)
+        for instant, r in slots.items():
+            key = (instant, r['event'])
+            event = events.setdefault(key, dict(deadline=r['deadline'], event=r['event'],
+                                                estimated=r['estimated'], needsReview=False))
+            if len(slots) > 1:
+                event.update(needsReview=True, attemptId=r['id'])
+    merged['deadlines'] = [events[k] for k in sorted(events)]
+    merged.update(deadline='', event='', estimated=False, expired=expired)
+    if merged['deadlines']:
+        merged.update({k: merged['deadlines'][0][k] for k in ('deadline', 'event', 'estimated')})
+    return merged
 
 
 def read_local(folder):
@@ -149,12 +205,22 @@ def read_local(folder):
             items[key]['employer'] = cfg.get('employers', {}).get(name, name).casefold()
             if ev.get('sameAs'):
                 repeats[key] = ev['sameAs']
-    for duplicate, primary in repeats.items():
-        first, later = items.get(primary), items[duplicate]
-        if first and first['applied'] and later['applied'] and first['employer'] == later['employer']:
-            first['attempts'].extend(later['attempts'])
-            first['summary'] = ' '.join(filter(None, [first['summary'], later['summary']]))
-            del items[duplicate]
+    groups = {}
+    for duplicate in repeats:
+        # Resolve chains before removing any row. Ignore cycles, missing links
+        # and cross-employer references rather than hiding an application.
+        key, seen = duplicate, set()
+        while key in repeats and key not in seen:
+            seen.add(key)
+            key = repeats[key]
+            if (key not in items or not items[key]['applied']
+                    or items[key]['employer'] != items[duplicate]['employer']):
+                break
+        else:
+            if key not in seen and items[duplicate]['applied']:
+                groups.setdefault(key, []).append(duplicate)
+    for key, duplicates in groups.items():
+        items[key] = merge_attempts(items[key], [items.pop(k) for k in duplicates])
     threads = [x for x in cfg.get('threads', []) if re.fullmatch(r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}', x)]
     return dict(records=list(items.values()), threads=threads, stale=len(notes.keys()-matched),
                 updated=datetime.fromtimestamp(max(f.stat().st_mtime for f in files), CN).isoformat())
@@ -186,11 +252,24 @@ def snapshot(data, now, summary=False):
     due = []
     for row in applied:
         row['urgent'] = False
-        if row['deadline']:
-            row['expired'] = datetime.fromisoformat(row['deadline']) <= now
-            row['urgent'] = not row['expired']
-            if row['urgent']:
-                due.append({field: row[field] for field in ('id', 'company', 'event', 'deadline', 'estimated')})
+        events = row.get('deadlines') or ([row] if row['deadline'] else [])
+        if events:
+            upcoming = [e for e in events if datetime.fromisoformat(e['deadline']) > now]
+            row['urgent'] = bool(upcoming)
+            row['expired'] = not upcoming
+            # Existing role cards show the nearest open event, or the last
+            # expired one. The agenda retains every distinct upcoming event.
+            if 'deadlines' in row:
+                next_event = upcoming[0] if upcoming else events[-1]
+                row.update({k: next_event[k] for k in ('deadline', 'event', 'estimated')})
+            for event in upcoming:
+                entry = dict(id=row['id'], company=row['company'], event=event['event'],
+                             deadline=event['deadline'], estimated=event['estimated'])
+                if len(row['attempts']) > 1:
+                    entry['attemptIds'] = [a['id'] for a in row['attempts']]
+                if event.get('needsReview'):
+                    entry['needsReview'] = True
+                due.append(entry)
     due.sort(key=lambda e: datetime.fromisoformat(e['deadline']))
     result = dict(available=True, applied=len(applied), submissions=sum(len(r['attempts']) for r in applied),
                   companies=len({r['employer'] for r in applied}), upcoming=due,
