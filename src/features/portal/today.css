@@ -233,3 +233,33 @@
   #fl-streams{grid-template-columns:1fr}
   .fl-stream-item{gap:10px}
 }
+
+#fl-sources{font-weight:540;color:var(--muted);min-height:34px}
+#fl-sources i{background:var(--level);border-radius:50%;width:7px;height:7px;box-shadow:0 0 0 4px color-mix(in srgb,var(--level) 10%,transparent);margin:4px}
+#today [data-level=ok]{--level:var(--green)}
+#today [data-level=attention]{--level:var(--red)}
+#today [data-level=info]{--level:var(--muted)}
+#today [data-level=wait]{--level:var(--amber)}
+#fl-sources[data-level=attention]{color:var(--red)}
+#fl-inspect{max-height:88dvh;width:min(94vw,518px);color:var(--ink);background:var(--panel);padding:0 var(--space) var(--space);overscroll-behavior:contain}
+#fl-inspect>.fl-row:first-child{padding:20px 0 4px;position:sticky;top:0;background:var(--panel)}
+#fl-dismiss{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--soft)}
+#fl-inspect small,#fl-observed{display:block;font-size:12px;color:var(--muted);line-height:1.6}
+#fl-observed{margin:0 0 12px}
+#fl-sources-list a{border-top:1px solid var(--line);gap:10px;padding:12px 0;color:var(--ink);font-size:15px}
+#fl-sources-list a:hover b{color:var(--accent)}
+#fl-sources-list b{font-weight:600}
+#fl-sources-list span{flex:1;min-width:0}
+#fl-sources-list small{margin-top:2px;overflow-wrap:anywhere}
+#fl-sources-list strong{font-size:12px;font-weight:560;white-space:nowrap;color:var(--level);background:color-mix(in srgb,var(--level) 9%,transparent);border-radius:8px;padding:4px 8px}
+#fl-sources-list svg{color:var(--muted);width:15px}
+.fl-inspect-actions{border-top:1px solid var(--line);padding:15px 0;font-size:14px;color:var(--accent);gap:10px}
+#fl-recheck{background:var(--action);color:white;border-radius:12px;min-height:40px;padding:0 14px;white-space:nowrap}
+#fl-recheck:disabled{opacity:.65}
+@media(max-width:480px){
+  .fl-utils{gap:10px}
+  .fl-utils button{min-height:36px;font-size:12px;gap:3px}
+  #fl-edit .fl-i{display:none}
+  #fl-refresh{font-size:0;gap:0;min-width:26px;justify-content:center}
+  #today .fl-label h2{font-size:17px}
+}

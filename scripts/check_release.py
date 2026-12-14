@@ -60,6 +60,7 @@ src/features/mail/agenda.js
 src/features/mail/page.js
 src/features/portal/shell.css
 src/features/portal/today.js
+src/features/portal/sources.js
 src/features/portal/edition.js
 src/features/portal/today.css
 src/features/portal/landscape.html
@@ -127,6 +128,7 @@ src/styles/navigation.css
 src/styles/theme.css
 tests/assets.test.js
 tests/agenda.test.js
+tests/sources.test.js
 tests/planner-catalog.test.js
 tests/plan-conflicts.test.js
 tests/month-data.test.js

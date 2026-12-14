@@ -45,7 +45,7 @@ const portal=(()=>{
         <div id="fl-list"></div><button id="fl-expand" hidden></button>
       </div>
     </div>
-    <div class="fl-row fl-label"><h2>我的近况</h2><div class="fl-utils"><button id="fl-edit">${svg('M4 6h4m5 0h7M4 18h7m5 0h4M8 4h5v4H8zM11 16h5v4h-5z')}我想关注</button><button id="fl-refresh" title="重新读取本机数据">${svg('M20 11a8 8 0 1 0-1 5M20 4v7h-7')}刷新</button></div></div>
+    <div class="fl-row fl-label"><h2>我的近况</h2><div class="fl-utils"><button id="fl-sources" aria-haspopup="dialog" aria-controls="fl-inspect"><i></i><span>数据状态</span></button><button id="fl-edit">${svg('M4 6h4m5 0h7M4 18h7m5 0h4M8 4h5v4H8zM11 16h5v4h-5z')}我想关注</button><button id="fl-refresh" aria-label="刷新" title="重新读取本机数据">${svg('M20 11a8 8 0 1 0-1 5M20 4v7h-7')}刷新</button></div></div>
     <div id="fl-streams" hidden>
       <section class="fl-panel fl-stream" aria-labelledby="fl-inbox-heading">
         <div class="fl-row"><h2 id="fl-inbox-heading">重要邮件</h2><button id="fl-allmail">全部摘要 ${next}</button></div>
@@ -73,7 +73,14 @@ const portal=(()=>{
       <small>限 500 字，仅存本机。清空后保存即可取消关注。</small>
       <div class="fl-row"><span id="fl-feedback" role="status"></span><button id="fl-save">保存</button></div>
     </dialog>
-    <div class="fl-meta"><span id="fl-status"></span><button id="fl-transfer">迁移旧版浏览器记录 ${next}</button></div>
+    <dialog id="fl-inspect" aria-labelledby="fl-inspect-title">
+      <div class="fl-row"><h2 id="fl-inspect-title">数据状态</h2><button id="fl-dismiss" aria-label="关闭">${svg('m6 6 12 12M18 6 6 18')}</button></div>
+      <p id="fl-observed" role="status"></p>
+      <div id="fl-sources-list"></div>
+      <div class="fl-row fl-inspect-actions"><button id="fl-backup">浏览器备份与迁移</button><button id="fl-recheck">重新读取</button></div>
+      <small>重新读取只检查本机已有记录。不会收取邮件、导入健康数据或生成简报。</small>
+    </dialog>
+    <div class="fl-meta"><span id="fl-status"></span><button id="fl-transfer">浏览器备份与迁移 ${next}</button></div>
     <dialog id="fl-history" aria-label="近七日简报"><div class="fl-row"><h2>近七日简报</h2><button aria-label="关闭">${svg('m6 6 12 12M18 6 6 18')}</button></div><div id="fl-issues"></div></dialog>`
   root.querySelector('.fl-brief').prepend(find('scene').content.cloneNode(true))
   find('add').onclick=()=>finance.view({},true)
@@ -316,8 +323,8 @@ const portal=(()=>{
       box.append(btn)
     }
     if(!work.length){
-      const incomplete=local&&(!jobs||mail?.status!=='ready'||!health)
-      const note=!local?'此处仅含离线财务提醒':!jobs?'未读取求职数据':mail?.status!=='ready'?mailStatus():health?'可以继续查看今日近况':'健康数据尚未接入本页'
+      const incomplete=!!ledger.warning||local&&(!jobs||jobs.stale||mail?.status!=='ready'||!health||health.conflicts==null)
+      const note=ledger.warning?'请检查本机账本提示':jobs?.stale?'有投递记录待核对':health&&health.conflicts==null?'未读取餐食状态':!local?'此处仅含离线财务提醒':!jobs?'未读取求职数据':mail?.status!=='ready'?mailStatus():health?'可以继续查看今日近况':'健康数据尚未接入本页'
       box.innerHTML+=`<div class="fl-clear">${incomplete?'':svg('M21 12a9 9 0 1 1-4-7M8 11l4 4L22 4')}<b>${incomplete?'部分来源尚未就绪':'暂时没有待核对项'}</b><small>${esc(note)}</small></div>`
     }
   }
@@ -346,6 +353,7 @@ const portal=(()=>{
     }
     if(!photos.length)gear.lastElementChild.innerHTML=icon('assets')
     todo()
+    if(observed||inspect.open)sourceStatus(find('refresh').hasAttribute('aria-busy'))
     if(!local)brief()
   }
   function career(){
@@ -378,6 +386,7 @@ const portal=(()=>{
     }catch{}
     return null
   }
+  /* @include features/portal/sources.js */
   let controller
   async function sync(){
     const id=++request
@@ -385,6 +394,7 @@ const portal=(()=>{
     controller=new AbortController()
     const pending=controller,signal=pending.signal,timer=setTimeout(()=>pending.abort(),12000)
     find('refresh').setAttribute('aria-busy','true')
+    sourceStatus(true)
     lastRead=Date.now()
     await Promise.all([
       load('career-summary',signal).then(data=>{
@@ -412,12 +422,12 @@ const portal=(()=>{
     clearTimeout(timer)
     if(id!==request)return
     find('refresh').removeAttribute('aria-busy')
-    find('status').textContent=!local?'离线文件 · 浏览器记录独立保存':`本机助手 · ${time(Date.now())} 读取${jobs?'':' · 求职未连接'}${health?'':' · 健康未连接'}${editions?'':' · 简报不可用'}`
+    sourceStatus(false,true)
   }
   function show(){
     visible=true
     if(lastDay!==today()){
-      lastDay=today()
+      lastDay=today();observed=0
       position=0;agendaExpanded=false;health=jobs=mail=editions=undefined
     }
     welcome();refreshFinance();journal();career();streams();brief();sync()
@@ -427,6 +437,7 @@ const portal=(()=>{
     request++
     controller?.abort()
     history.close()
+    inspect.close()
     focus.close()
   }
   function tick(){

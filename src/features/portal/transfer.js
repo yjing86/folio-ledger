@@ -97,7 +97,7 @@ const portalTransfer=(()=>{
     return {format,demo:config.demo,created:new Date().toISOString(),entries}
   }
   function preview(packet){
-    if(packet?.format!==format||!Array.isArray(packet.entries))throw Error('请选择从「浏览器迁移」导出的 JSON 文件。')
+    if(packet?.format!==format||!Array.isArray(packet.entries))throw Error('请选择从「浏览器备份与迁移」导出的 JSON 文件。')
     if(packet.demo!==config.demo)throw Error('个人版与演示版不能互相导入。')
     ensure(typeof packet.created==='string'&&Number.isFinite(Date.parse(packet.created)))
     const plan=[],totals=new Map(),seen=new Set()
@@ -153,8 +153,8 @@ const portalTransfer=(()=>{
     const d=document.createElement('dialog')
     d.className='portal-transfer'
     d.setAttribute('aria-labelledby','ptx-title')
-    d.innerHTML=`<div class="ptx-head"><h2 id="ptx-title">浏览器迁移</h2><button type="button" data-exit aria-label="关闭">×</button></div>
-      <p>用原来的浏览器打开更新后的本地 index.html，在这里导出迁移包。再通过 Orbit 统一入口打开此窗口，选择文件核对后导入。</p>
+    d.innerHTML=`<div class="ptx-head"><h2 id="ptx-title">浏览器备份与迁移</h2><button type="button" data-exit aria-label="关闭">×</button></div>
+      <p>在当前浏览器导出备份，或选择已有文件预览后再导入。从旧版迁移时，请先用原浏览器打开本地 index.html 导出，再回到 Orbit 导入。</p>
       <div class="ptx-actions"><button type="button" data-backup>导出迁移包</button>
         <button type="button" data-choose>选择迁移包</button><input type="file" accept=".json,application/json" hidden></div>
       <section hidden><h3>导入预览</h3><table><thead><tr><th>财务内容</th><th>将补入</th><th>保留本机</th></tr></thead><tbody></tbody></table>

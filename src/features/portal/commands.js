@@ -23,7 +23,7 @@ const folioCommands=(()=>{
     ['航空与酒店积分','余额与到期日','#points'],
     ['银行奖励','返现和开户奖励','#rewards'],
     ['提醒与记录','还款与账户费用','#checks'],
-    ['迁移浏览器记录','旧页面的手动修改与勾选',()=>portalTransfer.open()]
+    ['浏览器备份与迁移','导出、恢复本机财务修改与勾选',()=>portalTransfer.open()]
   ]
   const popup=document.createElement('dialog')
   popup.id='folio-commands'
