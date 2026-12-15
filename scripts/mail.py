@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import stat
 import sys
+import unicodedata
 from tempfile import NamedTemporaryFile
 from time import monotonic, sleep
 from urllib.parse import urlsplit
@@ -71,10 +72,71 @@ def link(url, provider):
     return url
 
 
+# A wall clock is useful even if the invitation does not establish a time zone.
+# It is a hint for the import dialog, never a confirmed instant or an all-day event.
+CLOCK_FIELDS = ('eventTime', 'eventEndTime', 'deadlineTime')
+CLOCK = re.compile(r'(?:[01][0-9]|2[0-3]):[0-5][0-9]')
+CLOCK_IN_TEXT = re.compile(
+    r'(?<![\d:])(?:(上午|下午|晚上|中午|凌晨)\s*)?([01]?[0-9]|2[0-3]):([0-5][0-9])'
+    r'(?![\d:])(?:\s*([ap])\.?m\.?(?![a-z]))?', re.I)
+
+
+CHINESE_CLOCK = re.compile(
+    r'(?<![零〇一二两三四五六七八九十百\d])'
+    r'([0-9]{1,2}|[一二两三四五六七八九十]|[一二]?十[一二三四五六七八九]?)'
+    r'(?:点|时)(半|(?:[0-5]?[0-9]|[零〇]?[一二三四五六七八九]|[一二三四五]?十[一二三四五六七八九]?)分|整)'
+)
+
+
+def chinese_clock(match):
+    def number(part):
+        if part.isdecimal():
+            return int(part)
+        part = part.replace('两','二').replace('〇','零').lstrip('零')
+        if not part:
+            return 0
+        digits = '零一二三四五六七八九'
+        if '十' in part:
+            a, b = part.split('十')
+            return (digits.index(a) if a else 1)*10 + (digits.index(b) if b else 0)
+        return digits.index(part)
+    hour, minute = match.groups()
+    mm = 30 if minute == '半' else 0 if minute == '整' else number(minute[:-1])
+    return f'{number(hour):02}:{mm:02}'
+
+
+def clock_hints(item):
+    # Legacy summaries may already contain the clock. Never assign a clock
+    # across multiple milestones, a multi-day span or conflicting alternatives.
+    hints = {k:item[k] for k in CLOCK_FIELDS if item.get(k)}
+    if hints or item.get('eventEndAt') or bool(item.get('eventAt')) == bool(item.get('deadline')):
+        return hints
+    at = item.get('eventAt') or item.get('deadline')
+    if len(at) != 10:
+        return hints
+    found = set()
+    for field in ('title','summary','english'):
+        value = unicodedata.normalize('NFKC', item.get(field) or '')
+        value = CHINESE_CLOCK.sub(chinese_clock, value)
+        for marker,hour,minute,ampm in CLOCK_IN_TEXT.findall(value):
+            h = int(hour)
+            if ampm or marker:
+                if h > 12 or (ampm and not h):
+                    return {}
+                if ampm.lower() == 'p' or marker in ('下午','晚上') or (marker == '中午' and h < 11):
+                    h = h % 12 + 12
+                elif ampm.lower() == 'a' or marker == '凌晨':
+                    h %= 12
+            found.add(f'{h:02}:{minute}')
+    if len(found) == 1:
+        hints['eventTime' if item.get('eventAt') else 'deadlineTime'] = found.pop()
+    return hints
+
+
 def normalize(raw, day):
     fields = {'source','key','sender','title','summary','category','priority','state','receivedAt',
               'action','english','deadline','eventAt','eventEndAt','location','estimated','careerId','link','target'}
-    require(isinstance(raw, dict) and raw.keys() <= fields)
+    require(isinstance(raw, dict) and raw.keys() <= fields.union(CLOCK_FIELDS))
     source, key = raw['source'], raw['key']
     require(source in PROVIDERS and isinstance(key, str) and 1 <= len(key) <= 1024)
     item = dict(id=hashlib.sha256((source + ':' + key).encode()).hexdigest()[:32], source=source,
@@ -96,6 +158,15 @@ def normalize(raw, day):
     if end:
         # Both timestamps are normalized to +08:00. Whole-day ends are exclusive.
         require(start and len(start) == len(end) and start < end)
+    for field in CLOCK_FIELDS:
+        if raw.get(field) is None:
+            continue
+        at = item['deadline'] if field == 'deadlineTime' else start
+        require(at and len(at) == 10 and (field == 'deadlineTime' or not end))
+        require(isinstance(raw[field], str) and CLOCK.fullmatch(raw[field]))
+        item[field] = raw[field]
+    if item.get('eventEndTime'):
+        require(item.get('eventTime') and item['eventTime'] < item['eventEndTime'])
     place = text(raw.get('location') or '', 80) if item['category'] != '健康' else ''
     require(not place or start)
     item['location'] = place
@@ -174,7 +245,8 @@ def publish(db, payload, now):
         old = db['items'].get(item['id'])
         if old:
             schedule = ('deadline', 'eventAt', 'eventEndAt', 'location', 'estimated')
-            changed = any((old.get(k) or None) != (item[k] or None) for k in schedule)
+            changed = (any((old.get(k) or None) != (item[k] or None) for k in schedule)
+                       or clock_hints(old) != clock_hints(item))
             if not changed and old['state'] == item['state']:
                 item['day'] = old['day']
             # Completion belongs to the version the user saw. Preserve that
@@ -184,7 +256,7 @@ def publish(db, payload, now):
                 if old.get('completedSchedule'):
                     item['completedSchedule'] = old['completedSchedule']
                 if old['done'] and changed:
-                    item['completedSchedule'] = {k:old.get(k) for k in schedule}
+                    item['completedSchedule'] = {**{k:old.get(k) for k in schedule}, **clock_hints(old)}
                     item['done'] = False
                 if not item['done'] and (old.get('review') or old['done'] and changed):
                     item['review'] = True
@@ -207,7 +279,11 @@ def publish(db, payload, now):
 def revision(item):
     # Never let a stale tab acknowledge a different schedule.
     fields = ('id','deadline','eventAt','eventEndAt','location','estimated','review')
-    payload = json.dumps([item.get(key) for key in fields], separators=(',', ':'))
+    values = [item.get(key) for key in fields]
+    hints = clock_hints(item)
+    if hints:
+        values.append(hints)
+    payload = json.dumps(values, separators=(',', ':'))
     return hashlib.sha256(payload.encode()).hexdigest()
 
 
@@ -229,7 +305,7 @@ def view(db, now):
     status = 'waiting' if not last else last['status'] if last['day']==today else 'stale'
     return dict(date=today, checkedAt=last and last['checkedAt'], status=status,
                 sources=last['sources'] if last else PENDING,
-                items=sorted((dict(i,revision=revision(i)) for i in db['items'].values()),
+                items=sorted((dict(i,revision=revision(i),**clock_hints(i)) for i in db['items'].values()),
                              key=lambda i:i['receivedAt'],reverse=True), runs=db['runs'])
 
 
@@ -245,7 +321,7 @@ def wait(home, seconds, day, current=clock):
         if ready or monotonic() >= until:
             # The brief never receives mailbox links or provider IDs.
             fields = ('category','action','title','summary','deadline','eventAt','estimated','priority','target','state')
-            rows = [dict({k:i[k] for k in fields}, **({'review':True} if i.get('review') else {}))
+            rows = [dict({k:i[k] for k in fields}, **clock_hints(i), **({'review':True} if i.get('review') else {}))
                     for i in data['items']
                     if ready and not i['done'] and data['sources'][i['source']]=='ok'
                     and (i['day']==day or i['state']=='待处理') and i['state']!='已完成']
@@ -262,7 +338,8 @@ def sample(now):
         ('示例招聘组','确认技术面试时段','求职','选择可参加的时段，留意原邮件的时区。','确认面试时间','#career',at(1,15),None),
         ('校园服务中心','春季课程登记','学校','请在截止前核对课程和时间安排。','核对选课信息','',at(3,10)[:10],None),
         ('示例服务中心','设备检修预约已确认','设备','预约已经确认，请提前备份资料。','按时到店','#assets',None,at(2,11)),
-        ('示例银行','奖励进度更新','财务','本期奖励明细已可查看。','','#rewards',None,None)]
+        ('示例银行','奖励进度更新','财务','本期奖励明细已可查看。','','#rewards',None,None),
+        ('校园活动组','校友分享会','学校','通知写明 14:15 开始，未注明时区。','确认活动时区','',None,at(4,14)[:10])]
     items = [dict(source=PROVIDERS[n%2],key=str(n),sender=s,title=t,category=c,summary=b,action=a,target=h,
                   deadline=due,eventAt=event,receivedAt=at(0,max(now.hour-n,0)),priority='重要' if n else '紧急',
                   state='待处理' if a else '已归档') for n,(s,t,c,b,a,h,due,event) in enumerate(examples)]

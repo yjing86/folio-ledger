@@ -136,3 +136,24 @@
   #ml-calendar{padding:12px}
   #mail #ml-calendar .ml-btn{padding:7px 9px;font-size:13px}
 }
+
+#ml-time-picker{width:min(468px,94vw);max-height:min(84dvh,740px);color:var(--ink);border-radius:var(--radius);background:var(--panel);box-shadow:var(--shadow)}
+#ml-time-picker[open]{display:flex;flex-direction:column}
+#ml-time-picker header,#ml-time-picker footer{padding:18px var(--space);flex:none}
+#ml-time-picker header>small{color:var(--accent);font-weight:620;letter-spacing:.02em}
+#ml-time-picker h2{margin:5px 0;font-size:22px}
+#ml-time-picker header p{font-size:14px;line-height:1.6;margin:0;color:var(--muted)}
+.ml-time-rows{min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 var(--space)}
+#ml-time-picker fieldset{display:block;min-width:0;border:0;margin:0;padding:0 0 17px}
+#ml-time-picker legend{display:block;float:left;max-width:100%;padding:0;font-weight:620;font-size:16px;line-height:1.55;overflow-wrap:anywhere}
+#ml-time-picker fieldset+fieldset{border-top:1px solid var(--line);padding-top:17px}
+#ml-time-picker fieldset>small{clear:both;display:block;padding-top:4px;color:var(--muted);line-height:1.55}
+.ml-time-fields{display:flex;flex-wrap:wrap;gap:0 12px}
+#ml-time-picker label{display:grid;flex:1 1 135px;grid-template-columns:minmax(0,1fr);min-width:0;gap:6px;margin-top:12px;font-size:13px;color:var(--muted)}
+#ml-time-picker :is(input,select){width:100%;min-height:42px;max-width:100%;font:inherit;font-size:15px;color:var(--ink);padding:8px 10px}
+#ml-time-picker output{display:block;font-size:13px;line-height:1.6;margin-top:10px}
+#ml-time-picker output:not(.ml-late){color:var(--accent)}
+#ml-time-picker footer{margin:0;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:9px;justify-content:flex-end}
+#mail #ml-time-picker [data-accept]{color:var(--panel);background:var(--accent);border-color:transparent;font-weight:590}
+#mail #ml-time-picker [data-accept]:not(:disabled):hover{filter:brightness(1.08)}
+@media(max-height:520px){#ml-time-picker{max-height:96dvh}#ml-time-picker header,#ml-time-picker footer{padding-block:10px}#ml-time-picker header>small{display:none}}

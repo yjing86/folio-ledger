@@ -151,6 +151,43 @@ class MailTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 mail.normalize(dict(self.item,**change),self.day)
 
+    def test_legacy_clock_is_a_hint_not_an_invented_zone(self):
+        src = dict(self.item,deadline=None,eventAt='2031-01-12',summary='上午十点半开始，时区待核实。',english='Starts at 10:30 AM.')
+        self.publish(items=[src])
+        saved = next(iter(mail.load(self.home)['items'].values()))
+        self.assertNotIn('eventTime',saved)
+        row = mail.view(mail.load(self.home), self.now)['items'][0]
+        self.assertEqual((row['eventTime'],row['eventAt']),('10:30','2031-01-12'))
+        self.assertEqual(self.result()['items'][0]['eventTime'],'10:30')
+        self.assertEqual(mail.clock_hints(dict(self.item,deadline=self.day,summary='下午 2：05 截止')),{'deadlineTime':'14:05'})
+        self.assertEqual(mail.clock_hints(dict(self.item,deadline=self.day,english='At 12:00 AM')),{'deadlineTime':'00:00'})
+        self.assertEqual(mail.clock_hints(dict(self.item,deadline=self.day,summary='下午两点半截止')),{'deadlineTime':'14:30'})
+        self.assertEqual(mail.clock_hints(dict(self.item,deadline=self.day,summary='十点零五分截止')),{'deadlineTime':'10:05'})
+        self.assertEqual(mail.clock_hints(dict(self.item,summary='通知中的时刻为 08:00。')), {})
+        for change in (dict(english='Choose 10:30 or 11:30'),dict(deadline='2031-01-10'),
+                       dict(eventEndAt='2031-01-15'),dict(summary='只确认日期',english=''),dict(summary='',english='24:31')):
+            self.assertEqual(mail.clock_hints({**src, **change}), {})
+
+    def test_separate_clocks_are_validated_and_reschedules_require_review(self):
+        src = dict(self.item,eventAt='2031-02-11',eventTime='13:15',eventEndTime='14:00',
+                   deadline='2031-02-09',deadlineTime='17:45')
+        self.publish(items=[src])
+        row = self.result()['items'][0]
+        self.assertEqual([row[k] for k in mail.CLOCK_FIELDS],['13:15','14:00','17:45'])
+        old = mail.view(mail.load(self.home),self.now)['items'][0]
+        with mail.edit(self.home) as db:
+            self.assertTrue(mail.toggle(db,dict(id=old['id'],done=True,previous=False,revision=old['revision']))['ok'])
+        self.publish(items=[dict(src,eventTime='13:45')])
+        new = mail.view(mail.load(self.home),self.now)['items'][0]
+        self.assertTrue(new['review'])
+        self.assertNotEqual(new['revision'],old['revision'])
+        self.assertEqual(new['completedSchedule']['eventTime'],'13:15')
+        for change in [dict(eventAt=None), dict(eventTime='24:00'), dict(deadlineTime='7:50'),
+                       dict(eventAt='2031-02-11T10:00Z'),dict(deadline=None),dict(eventEndTime='13:00'),
+                       dict(eventTime=None),dict(deadlineTime='09:00+08:00')]:
+            with self.assertRaises(ValueError):
+                mail.normalize({**src,**change},self.day)
+
     def test_time_and_link_normalization(self):
         self.publish(items=[dict(self.item,deadline='2031-01-06',link='https://mail.google.com/mail/u/0/#all/abc'),
             dict(self.item,source='outlook',link='https://outlook.live.com/owa/?ItemID=demo&exvsurl=1&viewmodel=ReadMessageItem')])

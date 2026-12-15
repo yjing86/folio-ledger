@@ -40,6 +40,42 @@ function parse(value){
   return match[2] ? utc(new Date(value)) : match[1].replaceAll('-','')
 }
 
+// A manual selection can only supply a missing wall clock on the server's
+// own calendar day. Verify the offset against the chosen IANA zone on that
+// date. This rejects DST gaps and distinguishes the two repeated hours.
+function onDay(day, clock, zone){
+  if(typeof clock!=='string'||!/^(?:[01]\d|2[0-3]):[0-5]\d[+-](?:0\d|1[0-4]):[0-5]\d$/.test(clock))
+    throw new RangeError('Invalid calendar clock')
+  const value=day+'T'+clock
+  const parts=new Intl.DateTimeFormat('en-GB',{timeZone:zone,hourCycle:'h23',
+    year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'})
+    .formatToParts(new Date(value))
+  const p=Object.fromEntries(parts.map(({type,value})=>[type,value]))
+  if(p.year+'-'+p.month+'-'+p.day+'T'+p.hour+':'+p.minute!==value.slice(0,16))
+    throw new RangeError('Clock and time zone disagree')
+  return value
+}
+
+export function withCalendarTime(row, choice){
+  if(choice===undefined){
+    if(row.time)throw new RangeError('Confirm the time zone before import')
+    return row
+  }
+  if(!choice||typeof choice!=='object'||row.at.length!==10||row.endAt||
+     Object.keys(choice).some(k=>!['start','end','zone'].includes(k))||
+     typeof choice.zone!=='string'||
+     !/^[A-Za-z][A-Za-z0-9_+./-]{0,79}$/.test(choice.zone))
+    throw new RangeError('Invalid calendar selection')
+  const at=onDay(row.at,choice.start,choice.zone)
+  let endAt=null
+  if(choice.end!==undefined){
+    if(row.kind!=='event')throw new RangeError('A deadline has no end')
+    endAt=onDay(row.at,choice.end,choice.zone)
+    if(Date.parse(endAt)<=Date.parse(at))throw new RangeError('Invalid event end')
+  }else if(row.endTime)throw new RangeError('Missing event end')
+  return {...row,at,endAt}
+}
+
 export function calendarFile(rows, now=new Date()){
   if(!Array.isArray(rows)||!rows.length)throw new TypeError('No events to export')
   const stamp=utc(now)

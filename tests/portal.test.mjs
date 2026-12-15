@@ -360,7 +360,7 @@ test('calendar rejects cross-origin, malformed and forged requests before openin
   }
   for(const method of ['GET','POST','DELETE'])assert.equal((await send(data,jsonHeaders,method)).statusCode,405)
   assert.equal((await send(data,{...jsonHeaders,'content-type':'text/plain'})).statusCode,415)
-  assert.equal((await send('x'.repeat(16385))).statusCode,413)
+  assert.equal((await send('x'.repeat(65537))).statusCode,413)
   for(const invalid of [null,{},data.keys,{...data,mode:'send'},{...data,title:'override'},
       {...data,keys:[]},{...data,keys:[appointment.id]},{...data,keys:[null]},
       {...data,keys:Array(201).fill(calendar.event)}]){
@@ -472,4 +472,45 @@ test('a damaged clinical file or empty lab history cannot disable other health v
     assert.equal(status.records,health==='malformed'?null:0)
     assert.equal(status.meals,1)
   }
+})
+
+test('a wall clock without a zone requires confirmation and never silently becomes all day',async t=>{
+  const {request,list,publish,put,opened}=await calendarHost(t)
+  const row={...appointment,eventAt:'2031-06-02',eventEndAt:null,eventTime:'10:30',eventEndTime:'11:15'}
+  publish(row)
+  const [{calendar:{event,deadline}}]=await list()
+  const send=(times,keys=[event,deadline],mode='open')=>
+    request(calendarURL,jsonHeaders,'PUT',JSON.stringify({keys,times,mode}))
+  assert.equal((await put([event])).statusCode,400)
+  const slot={zone:'Asia/Shanghai',start:'10:30+08:00',end:'11:15+08:00'}
+  const due={zone:'America/Los_Angeles',start:'23:40-08:00'}
+  assert.equal((await send({[event]:slot,[deadline]:due})).statusCode,200)
+  const file=opened[0]
+  assert.match(file,/DTSTART:20310602T023000Z\r\nDTEND:20310602T031500Z/)
+  assert.match(file,/DTSTART:20270102T074000Z\r\nSUMMARY:截止/)
+  assert.doesNotMatch(file,/VALUE=DATE|private-|UTC\+|Asia\//)
+  const retry=await send({[event]:slot,[deadline]:due},[event,deadline],'download')
+  checkAttachment(retry)
+  assert.deepEqual(retry.body.match(/^(?:UID|DTSTART|DTEND):.+$/gm),file.match(/^(?:UID|DTSTART|DTEND):.+$/gm))
+  assert.deepEqual((await list())[0].calendar,{event,deadline})
+  publish({...row,eventTime:'10:45'})
+  assert.equal((await send({[event]:slot})).statusCode,409)
+  assert.equal(opened.length,1)
+})
+
+test('a time selection cannot replace a known instant, wrong zone, date, location or title',async t=>{
+  const {request,list,publish,opened}=await calendarHost(t)
+  const [{calendar:{event,deadline}}]=await list()
+  const send=(times,keys=[deadline])=>request(calendarURL,jsonHeaders,'PUT',JSON.stringify({keys,times,mode:'open'}))
+  const good={zone:'Asia/Shanghai',start:'09:45+08:00'}
+  for(const invalid of [null,[],false,{[event]:good},{[deadline]:null},{[deadline]:{}},
+    ...[{start:'10:00'},{start:'25:01+08:00'},{start:'10:30+09:00'},{zone:'not-a-zone'},
+        {end:'10:15+08:00'},{title:'变更'},{date:'2031-05-06'},{location:'自填'}].map(x=>({[deadline]:{...good,...x}}))]){
+    assert.equal((await send(invalid)).statusCode,400)
+  }
+  assert.equal((await send({[event]:good},[event])).statusCode,400)
+  publish({...appointment,eventAt:'2031-01-01',eventEndAt:'2031-01-03'})
+  const span=(await list())[0].calendar.event
+  assert.equal((await send({[span]:good},[span])).statusCode,400)
+  assert.deepEqual(opened,[])
 })

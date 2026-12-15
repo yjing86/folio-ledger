@@ -1,5 +1,5 @@
 // One loopback origin. The finance build, daily briefs and health store remain independent.
-import { calendarFile } from './ical.mjs'
+import { calendarFile, withCalendarTime } from './ical.mjs'
 import { createServer } from 'node:http'
 import { createHash, randomUUID } from 'node:crypto'
 import { execFile } from 'node:child_process'
@@ -122,7 +122,7 @@ async function focusRequest(req,store,send,fail) {
   })
 }
 
-async function readChange(req,fail,accept) {
+async function readChange(req,fail,accept,limit=16384) {
   if (req.method !== 'PUT') return fail(405)
   if (req.headers.origin !== 'http://'+req.headers.host) return fail(403)
   if (!/^application\/json(?:\s*;\s*charset\s*=\s*"?utf-8"?)?$/i.test(req.headers['content-type'] || '')) {
@@ -132,7 +132,7 @@ async function readChange(req,fail,accept) {
   let size = 0
   for await (const chunk of req) {
     size += chunk.length
-    if (size > 16384) return fail(413)
+    if (size > limit) return fail(413)
     chunks.push(chunk)
   }
   let data
@@ -274,6 +274,9 @@ function calendarSnapshot(digest) {
     function add(kind,at,endAt=null,location='') {
       const {id,category,title,estimated} = item
       const row = {id,kind,at,endAt,location,category,title,estimated}
+      // Keep existing keys for unchanged all-day and fully resolved entries.
+      if (item[kind+'Time']) row.time = item[kind+'Time']
+      if (kind==='event' && item.eventEndTime) row.endTime = item.eventEndTime
       const key = createHash('sha256').update(JSON.stringify(row)).digest('hex')
       entries.set(key,row)
       calendar[kind] = key
@@ -350,13 +353,19 @@ export async function createPortal({
   let openingCalendar = false
   async function calendarRequest(req,res,send,fail) {
     return readChange(req,fail,async data=>{
-      const {mode,keys} = data ?? {}
-      if (!['open','download'].includes(mode) || Object.keys(data).length !== 2 ||
+      const {mode,keys,times={}} = data ?? {}
+      if (!['open','download'].includes(mode) || Object.keys(data).some(k=>!['mode','keys','times'].includes(k)) ||
           !Array.isArray(keys) || !keys.length || keys.length > 200 ||
           keys.some(k=>typeof k !== 'string' || !/^[a-f0-9]{64}$/.test(k))) return fail(400)
+      const unique = new Set(keys)
+      if (!times || typeof times!=='object' || Array.isArray(times) ||
+          Object.keys(times).some(key=>!unique.has(key))) return fail(400)
       const {entries} = calendarSnapshot(await mailData('view'))
-      const rows = [...new Set(keys)].map(k=>entries.get(k))
-      if (rows.some(row=>!row)) return fail(409)
+      if (keys.some(key=>!entries.has(key))) return fail(409)
+      let rows
+      try {
+        rows = [...unique].map(key=>withCalendarTime(entries.get(key),times[key]))
+      } catch { return fail(400) }
       const contents = calendarFile(rows)
       if (mode === 'open' && !demo) {
         if (openingCalendar) return fail(429)
@@ -367,7 +376,7 @@ export async function createPortal({
       }
       res.setHeader('Content-Disposition','attachment; filename="Orbit.ics"')
       return send(contents,'text/calendar; charset=utf-8')
-    })
+    },65536) // Up to 200 keys plus per-entry clock and zone selections.
   }
   async function mailRequest(req,send,fail) {
     if (req.method==='GET') return send(JSON.stringify(calendarSnapshot(await mailData('view')).view))

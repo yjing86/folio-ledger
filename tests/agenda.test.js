@@ -19,3 +19,14 @@ test('all-day events and deadlines use distinct Beijing day boundaries',()=>{
   assert.equal(state('2031-01-06',null,before+1),'past')
   assert.equal(state('bad',null,before),'past')
 })
+
+const choices=vm.runInNewContext(fs.readFileSync(file,'utf8')+';calendarChoices')
+const stamps=(day,time,zone)=>Array.from(choices(day,time,zone),x=>x.offset+' '+new Date(x.instant).toISOString())
+test('selected minutes use the event day and zone, including skipped and repeated hours',()=>{
+  assert.deepEqual(stamps('2032-03-14','02:30','America/Los_Angeles'),[])
+  assert.deepEqual(stamps('2032-11-07','01:15','America/Los_Angeles'),[
+    '-07:00 2032-11-07T08:15:00.000Z','-08:00 2032-11-07T09:15:00.000Z'])
+  assert.deepEqual(stamps('2032-01-01','00:00','Asia/Shanghai'),['+08:00 2031-12-31T16:00:00.000Z'])
+  assert.deepEqual(stamps('2032-06-21','14:36','Asia/Kathmandu'),['+05:45 2032-06-21T08:51:00.000Z'])
+  assert.deepEqual(stamps('2032-06-21','24:00','UTC'),[])
+})

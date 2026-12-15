@@ -99,7 +99,10 @@ const mailView=(()=>{
   const slotKey=i=>i.calendar?.[i.kind==='截止'?'deadline':'event']
   const dateLabel=(item,at,label)=>{
     const end=label==='日程'&&item.eventEndAt
-    let value=due(at)+(at.length===10?' · 全天':'')
+    const hint=label==='日程'?item.eventTime:item.deadlineTime
+    const until=label==='日程'&&item.eventEndTime
+    let value=due(at)
+    if(at.length===10)value+=hint?' '+hint+(until?' – '+until:'')+' · 时区待确认':end?' · 全天':' · 可补时间'
     if(end){
       if(at.length===10){
         const last=new Date(Date.parse(end)-86400000).toISOString().slice(0,10)
@@ -138,7 +141,7 @@ const mailView=(()=>{
     el('batch').textContent='加入日历 · '+(batch?.size||0)
     el('batch').disabled=el('download').disabled=exporting||!batch?.size
     el('explain').textContent=batch?'默认只选尚未导出的未来日程，预计时间需手动勾选。':
-      '点「加入日历」后，在 Mac 上选好日历并确认。'
+      '已有时间的日程按原时刻导入。缺少时间或时区时，可在导入前补全。'
   }
   function feedback(text){
     const node=el('feedback')
@@ -147,15 +150,19 @@ const mailView=(()=>{
     node.hidden=false
     alertTimer=setTimeout(()=>{node.hidden=true},6500)
   }
+  /* @include features/mail/time-picker.js */
   async function exportCalendar(keys,action){
-    if(exporting||!keys.length)return
+    if(exporting||!keys.length||picker.open)return
     if(keys.length>200)return feedback('一次可导入 200 项，请缩小筛选范围。')
+    const times=await chooseTimes(keys,action)
+    if(!times||exporting||!visible)return
     exporting=true
     root.querySelectorAll('[data-calendar],[data-pick]').forEach(b=>b.disabled=true)
     calendarBar()
     try{
       const r=await fetch('/portal/mail/calendar',{method:'PUT',signal:AbortSignal.timeout(30000),headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({keys,mode:action})})
+        body:JSON.stringify({keys,mode:action,...(Object.keys(times).length?{times}:{})})})
+      if(r.status===400)return feedback('请核对日程时间和时区后重新导入。')
       if(r.status===409){
         await sync(true)
         return feedback('日程有变动，请核对更新后的时间再导入。')
@@ -177,7 +184,11 @@ const mailView=(()=>{
         feedback('已交给 Apple 日历，请在弹窗中确认添加 '+keys.length+' 项。')
       }
       readExports()
-      keys.forEach(id=>exported.add(id))
+      keys.forEach(id=>{
+        exported.add(id)
+        if(times[id])chosenTimes.set(id,times[id])
+        else chosenTimes.delete(id)
+      })
       try{localStorage.setItem(calendarHistory,JSON.stringify([...exported].slice(-1000)))}catch{}
       batch=null
     }catch{
@@ -237,9 +248,13 @@ const mailView=(()=>{
     const now=Date.now()
     const state=i=>agendaState(i.at,i.kind==='日程'?i.eventEndAt:null,now)
     const upcoming=calendar.filter(i=>state(i)!=='past').slice(0,4)
+    const agendaTime=i=>{
+      const hint=i.kind==='日程'?i.eventTime:i.deadlineTime
+      return due(i.at,i.estimated)+(hint?' '+hint+' · 时区待确认':'')
+    }
     el('agenda').innerHTML=upcoming.map(i=>`<button data-id="${esc(i.id)}">
       <span class="ml-badge"><small>${+day(i.at).slice(5,7)} 月</small><b>${day(i.at).slice(-2)}</b></span>
-      <span><b>${esc(i.title)}</b><small>${state(i)==='live'?'进行中':i.kind} · ${esc(due(i.at,i.estimated))}</small></span>
+      <span><b>${esc(i.title)}</b><small>${state(i)==='live'?'进行中':i.kind} · ${esc(agendaTime(i))}</small></span>
       ${svg('m9 6 6 6-6 6')}</button>`).join('')||'<p>已整理邮件中暂无后续日程。</p>'
     el('sync').innerHTML=Object.entries(providers).map(([key,label])=>{
       const status=data.sources[key]
@@ -449,5 +464,5 @@ const mailView=(()=>{
       if(!ctrl.signal.aborted)strip.hidden=true
     }finally{clearTimeout(timer)}
   }
-  return {open,related,show(calendar){visible=true;if(calendar)mode='calendar';else if(mode==='calendar')mode='today';sync(true)},hide(){visible=false;serial++;batch=null;request?.abort()}}
+  return {open,related,show(calendar){visible=true;if(calendar)mode='calendar';else if(mode==='calendar')mode='today';sync(true)},hide(){visible=false;serial++;batch=null;picker.close();request?.abort()}}
 })()
