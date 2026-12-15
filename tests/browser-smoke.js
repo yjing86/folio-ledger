@@ -57,9 +57,21 @@ async page=>{
     await $(firstRead).click()
     await $(firstRead+'[aria-pressed=true]').waitFor()
     await $('.fl-grid [data-result="0"]').click()
-    await $('dialog.ob-result [data-close]').click()
+    // Exercise a real contended lock and immediately close the dialog.
+    await tab.evaluate(()=>new Promise(done=>{
+      navigator.locks.request('orbit:demo:edit',()=>new Promise(unlock=>{
+        window.finishWrite=unlock
+        done()
+      }))
+    }))
+    await $('.ob-result[open] fieldset button').nth(1).click()
+    await tab.keyboard.press('Escape')
+    assert(await $('.ob-result[open]').isVisible(),'Saving an outcome was interrupted')
+    await tab.evaluate(()=>window.finishWrite())
+    await $('.ob-result[open]').waitFor({state:'detached'})
     await tab.reload()
     await $(firstRead+'[aria-pressed=true]').waitFor()
+    assert(await $('.fl-grid [data-result="0"]').innerText()==='已完成','Lost the saved outcome')
     assert(await $('#fl-journal').count()===1,'Duplicated live meal tile')
     await $('#ob-more').click()
     assert(await $('#ob-modules a:visible').count()===3,'Missing compact navigation item')

@@ -50,15 +50,28 @@
         record.label+' · '+localDate(record.at)+' '+time(record.at)+' '+zoneName(displayZone):'尚未记录处理结果'
     }
     display(current)
-    modal.querySelector('[data-close]').onclick=()=>modal.close()
-    modal.querySelector('[data-go]')?.addEventListener('click',()=>{modal.close();history.close();openEvidence(item)})
+    // A fast Escape must not detach the form while the write lock is pending.
+    let saving=false,closeAfterSave=false
+    const go=modal.querySelector('[data-go]')
+    const close=()=>{
+      if(saving)closeAfterSave=true
+      else modal.close()
+    }
+    modal.addEventListener('cancel',event=>{
+      if(saving){event.preventDefault();closeAfterSave=true}
+    })
+    modal.querySelector('[data-close]').onclick=close
+    go?.addEventListener('click',()=>{modal.close();history.close();openEvidence(item)})
     const field=modal.querySelector('fieldset')
     field.disabled=!!current.invalid
     let before=JSON.stringify(current)
-    field.onclick=event=>{
+    field.onclick=async event=>{
       const b=event.target.closest('button')
-      if(!b)return
-      bookStore.change(()=>{
+      if(!b||saving||field.disabled)return
+      saving=field.disabled=true
+      if(go)go.disabled=true
+      status.textContent='正在保存…'
+      const saved=await bookStore.change(()=>{
         if(JSON.stringify(disposition(edition,index))!==before){
           status.textContent='结果已在其他窗口更新，请重新打开核对。'
           return
@@ -69,7 +82,12 @@
         for(const button of field.querySelectorAll('button'))button.setAttribute('aria-pressed',button===b)
         display(record)
         syncResults()
+        return true
       },field,()=>{status.textContent='未能保存，请检查浏览器存储。'})
+      saving=field.disabled=false
+      if(go)go.disabled=false
+      if(saved&&closeAfterSave)modal.close()
+      closeAfterSave=false
     }
     modal.onclose=()=>modal.remove()
     document.body.append(modal)
