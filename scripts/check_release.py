@@ -44,6 +44,11 @@ tests/ical.test.mjs
 scripts/start-portal.command
 skills/folio-daily-brief/SKILL.md
 skills/folio-daily-brief/mail.md
+skills/folio-daily-brief/references/calendar.md
+skills/folio-daily-brief/references/blocks.md
+skills/folio-daily-review/references/receipts.md
+skills/folio-daily-review/references/equipment.md
+skills/folio-daily-review/references/insights.md
 tests/test_briefing.py
 tests/portal.test.mjs
 scripts/build.py

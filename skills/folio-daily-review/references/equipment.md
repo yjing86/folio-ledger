@@ -1,0 +1,9 @@
+# Link durable goods without adding a second expense
+
+1. Consider the owner's confirmed use, value and lifespan across categories and currencies. Revisit recent receipts and earlier unresolved matches. Resolve the order, payment and any later identification first. Run `python3 scripts/transactions.py lookup HASH` and confirm one posted transaction ID per distinct charge.
+2. Check the private 设备资产/设备.json for existing links, components, resale and possible matches. Respect standalone purchases and separate financing. Hold gifts, deposits, loan payments, trade-ins, mixed orders, returns, refunds and uncertain ownership or links for review. An estimate, extra photo or warranty notice alone proves no new charge.
+3. Run `python3 scripts/assets.py` with the relevant operation.
+   - `purchase TRANSACTION_ID --name "MODEL" --category CATEGORY`. Register confirmed high-value devices automatically. Choose 手机, 电脑与平板, 影像, 穿戴与音频, 外设与存储, 智能家居, 交通 or 其他. Use the official product name, confirmed variants and useful aliases. Prefer matching manufacturer imagery with source attribution in the private image folder. Use `--warranty YYYY-MM-DD` only for verified expiry. Keep the asset ID.
+   - `extra TRANSACTION_ID --asset ASSET_ID --name "COST NAME"` for each separate accessory, repair, coverage or fee. Add `--included` only for a cost already in the purchase total. For a single itemized bill link it once and use included components with empty links. Never guess a split.
+   - `sale TRANSACTION_ID --asset ASSET_ID` for confirmed proceeds. For retirement without sale keep only a verified date. Leave unknown proceeds blank. Follow the note workflow for documented changes without payment.
+4. Verify the link, source date, native price and currency after rebuilding. Use ledger rates and corrections for display. `changed: false` means the link exists. On inventory failure retry only that step with the existing ID.
