@@ -135,18 +135,23 @@ test('meal totals use the requested local day and omit source objects and device
   inputs.put('connector/server/meal-guidance.mjs',`export function mealWindow(db,date){
     if(db.invalid)return {date,amount:-12}
     return {date,count:2,amount:0,known:1,estimated:true,days:2,sodiumDays:1,previousHigh:0,
-      line:2000,notes:'not-for-dashboard',personal:db}
+      line:2000,occasions:db.occasions||['早餐','午餐'],notes:'not-for-dashboard',personal:db}
   }`)
   const get=await host(t,inputs)
   for(const zone of ['Pacific/Kiritimati','Pacific/Honolulu','Asia/Kathmandu']){
     const day=new Intl.DateTimeFormat('sv-SE',{timeZone:zone}).format(new Date())
     const result=await get('/portal/health-summary?zone='+encodeURIComponent(zone))
     assert.deepEqual(result.json().diet,{day,count:2,amount:0,known:1,estimated:true,days:2,
-      sodiumDays:1,previousHigh:0,line:2000})
+      sodiumDays:1,previousHigh:0,line:2000,occasions:['早餐','午餐']})
     assert.doesNotMatch(result.body,/not-for-dashboard|detail|fictional/)
   }
   assert.equal((await get('/portal/health-summary?zone=Mars')).statusCode,400)
   assert.equal((await get('/portal/health-summary?zone=UTC&zone=UTC')).statusCode,400)
+  for(const occasions of [['fictional'],['早餐','早餐'],[],['早餐','午餐','晚餐']]){
+    inputs.put('journal/meals.json',{entries:[],occasions})
+    const diet=(await get('/portal/health-summary?zone=UTC')).json().diet
+    assert.equal(diet.occasions,undefined)
+  }
   inputs.put('journal/meals.json',{invalid:true,entries:[]})
   assert.equal((await get('/portal/health-summary?zone=UTC')).json().diet,null)
 })

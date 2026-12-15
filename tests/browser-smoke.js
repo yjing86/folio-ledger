@@ -134,6 +134,10 @@ async page=>{
     custom.blocks=[{type:'checklist',area:'life',title:'准备工作',source:'演示',body:'准备明天的资料。',
       rows:[{label:'带好资料',value:'出门前检查'}]}]
     custom.expires={'item:0':'2000-01-01T08:00+08:00'}
+    custom.notes.meals.beforeMeal='晚餐'
+    let occasions=['早餐']
+    await tab.route('**/portal/health-summary?*',r=>r.fulfill({json:{meals:occasions?.length||0,
+      diet:{day:custom.date,occasions,count:occasions?.length||0,known:0,days:1,sodiumDays:0}}}))
     await tab.route('**/portal/briefings',r=>r.fulfill({json:[custom]}))
     await tab.reload()
     const step='.fl-grid [data-step]'
@@ -141,6 +145,19 @@ async page=>{
     await tab.waitForFunction(()=>!document.querySelector('.fl-grid [data-step]')?.hasAttribute('aria-busy'))
     await tab.reload()
     await $(step+':checked').waitFor()
+    const refreshMeal=async list=>{
+      occasions=list
+      await Promise.all([tab.waitForResponse(r=>r.url().includes('/portal/health-summary')),$('#fl-refresh').click()])
+      await tab.waitForFunction(()=>!document.querySelector('#fl-refresh').hasAttribute('aria-busy'))
+    }
+    await $('#fl-journal .fl-context').waitFor()
+    await refreshMeal(['早餐','晚餐'])
+    assert(!await $('#fl-journal .fl-context').count(),'A pre-dinner suggestion survived dinner')
+    await refreshMeal(['早餐'])
+    await $('#fl-journal .fl-context').waitFor()
+    await refreshMeal(null)
+    assert(!await $('#fl-journal .fl-context').count(),'Missing meal context treated as no meal')
+    await tab.unroute('**/portal/health-summary?*')
     assert(!await $(firstRead).count(),'Expired action remains on homepage')
     await $('#fl-archive').click()
     assert(await $('#fl-issues [data-step]').isDisabled(),'Archived list accepted edits')

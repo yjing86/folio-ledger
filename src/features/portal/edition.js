@@ -74,6 +74,11 @@
     const tile=live[key],e=current(),note=e?.notes?.[key]
     tile.querySelector('.fl-context')?.remove()
     if(!note||e.expires?.[key]&&Date.parse(e.expires[key])<=Date.now())return
+    if(key==='meals'){
+      const d=health?.diet
+      if(!d||d.day!==today(displayZone)||d.day!==e.date)return
+      if(note.beforeMeal&&(!Array.isArray(d.occasions)||d.occasions.includes(note.beforeMeal)))return
+    }
     const line=document.createElement('span')
     line.className='fl-context'
     line.innerHTML=esc(note.body)+'<small>'+esc(note.source)+'</small>'
@@ -159,7 +164,7 @@
       e.summary?`<div><small>${recorded('summary',e.summary.source)}</small><b>${esc(e.summary.title)}</b><p>${esc(e.summary.body)}</p>${link(e.summary)}</div>`:'',
       times?`<div><small>当日安排 · ${esc(zoneName(displayZone))}时间</small>${times}</div>`:'',
       ...e.items.map((item,i)=>`<div><small>${area[item.area]||''} · ${recorded('item:'+i,item.source)}</small><b>${esc(item.title)}</b><p>${esc(item.body)}</p>${resultButton(e,i)}${link(item)}</div>`),
-      ...Object.entries(e.notes||{}).map(([key,n])=>`<div><small>${topics[key]} · ${recorded(key,n.source)}</small><p>${esc(n.body)}</p></div>`),
+      ...Object.entries(e.notes||{}).map(([key,n])=>`<div><small>${topics[key]} · ${recorded(key,n.source+(n.beforeMeal?' · '+n.beforeMeal+'前':''))}</small><p>${esc(n.body)}</p></div>`),
       blocks(e,true)
     ].join('')
     return `<h3>${date}${zone}</h3>`+(parts||'<p>当日没有重要新事项。</p>')

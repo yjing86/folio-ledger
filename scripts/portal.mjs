@@ -52,6 +52,9 @@ function healthSummary(dir, sheetStatus, zone, mealWindow) {
         && (item.known ? Number.isFinite(item.amount)&&item.amount>=0 : item.amount===null)){
         const {count,known,amount,days,sodiumDays,previousHigh,line}=item
         diet={day,count,known,amount,days,sodiumDays,previousHigh,line,estimated:item.estimated===true}
+        const seen=item.occasions
+        if(Array.isArray(seen)&&seen.length<=count&&(!count||seen.length)&&seen.length===new Set(seen).size
+          &&seen.every(type=>['早餐','午餐','晚餐','加餐'].includes(type)))diet.occasions=seen
       }
     }catch{ /* A meal data issue must not conceal other source health. */ }
   }

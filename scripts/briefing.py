@@ -145,8 +145,12 @@ def check_sections(data, day):
     if not isinstance(notes, dict) or not notes.keys() <= {'meals', 'finance', 'career'}:
         raise ValueError('提示须对应实时栏目。')
     for key, value in notes.items():
-        if (sections and key not in used) or not isinstance(value, dict) or set(value) != {'body', 'source'}:
+        fields = {'body', 'source'}
+        optional = {'beforeMeal'} if key == 'meals' else set()
+        if (sections and key not in used) or not isinstance(value, dict) or not fields <= value.keys() <= fields | optional:
             raise ValueError('请为已选栏目提供建议和依据。')
+        if 'beforeMeal' in value and value['beforeMeal'] not in ('早餐', '午餐', '晚餐'):
+            raise ValueError('餐前提示须指定早餐、午餐或晚餐。')
         check_text(value['body'], 78)
         check_text(value['source'], 28)
         if not re.search(r'[\u3400-\u9fff]', value['body']):
