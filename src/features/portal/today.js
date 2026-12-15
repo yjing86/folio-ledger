@@ -131,31 +131,32 @@ const portal=(()=>{
   }
   const current=()=>editions?.find(e=>!e.unreadable&&e.date===today())
   const unreadable=()=>editions?.some(e=>e.unreadable&&e.date===today())
+  const storyNumber=()=>position-Number(!!current()?.summary)
   const readKey=()=>`folio-brief:${current().date}:${current().generatedAt}`
   function readMask(){
     try{return Number(bookStore.getItem(readKey()))||0}catch{return 0}
   }
   function updateRead(){
     const button=find('read')
-    button.hidden=!current()?.items[position]
+    button.hidden=!current()?.items[storyNumber()]
     if(button.hidden)return
-    const read=!!(readMask()&(1<<position))
+    const read=!!(readMask()&(1<<storyNumber()))
     button.setAttribute('aria-pressed',read)
     button.innerHTML=svg('m4 12 5 5L20 6')+(read?'已读':'标为已读')
   }
   find('read').onclick=()=>{
-    try{bookStore.setItem(readKey(),String(readMask()^(1<<position)));updateRead()}
+    try{bookStore.setItem(readKey(),String(readMask()^(1<<storyNumber())));updateRead()}
     catch{find('read').textContent='无法保存'}
   }
   const link=item=>item.href?`<a href="${esc(item.href)}">${esc(item.action)}${arrow}</a>`:''
   /* @include features/portal/edition.js */
   /* @include features/portal/outcomes.js */
   function brief(){
-    const edition=current(),items=edition?.items||[]
+    const edition=current(),items=edition?.summary?[edition.summary,...edition.items]:edition?.items||[]
     // Keep history reachable without reserving a second column on quiet days.
     const quiet=local&&!items.length
     root.querySelector('.fl-brief').hidden=quiet
-    find('past').hidden=!quiet||!editions?.some(e=>e.items?.length||e.blocks?.length)
+    find('past').hidden=!quiet||!editions?.some(e=>e.summary||e.items?.length||e.blocks?.length)
     if(quiet){
       position=0
       find('story').replaceChildren()
@@ -166,13 +167,15 @@ const portal=(()=>{
     pager.hidden=items.length<2
     pager.querySelector('span').textContent=`${position+1} / ${items.length}`
     find('archive').hidden=!local
-    find('stamp').textContent=edition?`${localStamp(edition.generatedAt)} 更新`:''
+    const summary=storyNumber()<0
+    const published=summary&&edition?.updatedAt||edition?.generatedAt
+    find('stamp').textContent=published?`${localStamp(published)} 更新`:''
     updateRead()
     let title,body,cta=''
     if(item){
       title=item.title
       body=item.body
-      cta=`${link(item)}${resultButton(edition,position)}<span>${esc(item.source)}</span>`
+      cta=`${link(item)}${summary?'':resultButton(edition,storyNumber())}<span>${esc(item.source)}</span>`
     }else if(!local){
       title=ledger.count?'本月结余 '+finance.fmt(ledger.net):'本月还没有已入账明细'
       body=ledger.count?`本月收入 ${finance.fmt(ledger.income)}，净支出 ${finance.fmt(ledger.expense)}。${ledger.unpriced?ledger.unpriced+' 笔缺少汇率，未计入。':''}`:'可以先记一笔收支，或查看过去的月报。'
@@ -183,7 +186,7 @@ const portal=(()=>{
     if(item?.evidence&&destination)destination.onclick=event=>{event.preventDefault();openEvidence(item)}
   }
   function turn(direction){
-    const n=current()?.items.length
+    const n=(current()?.items.length||0)+Number(!!current()?.summary)
     if(!n)return
     position=(position+n+direction)%n
     brief()
@@ -194,7 +197,8 @@ const portal=(()=>{
   const history=find('history')
   find('past').onclick=find('archive').onclick=()=>{
     find('issues').innerHTML=editions?.map(e=>e.unreadable?`<h3>${dateLabel(e.date)} · 读取失败</h3>`:`<h3>${dateLabel(e.date)} · ${wallTime(new Date(e.generatedAt),config.book)}${displayZone===config.book?"":" "+esc(zoneName(config.book))+"时间"}</h3>`+
-      (e.items.map((item,i)=>`<div><small>${area[item.area]} · ${esc(item.source)}</small><b>${esc(item.title)}</b><p>${esc(item.body)}</p>${resultButton(e,i)}${link(item)}</div>`).join('')||(!e.blocks?.length?'<p>当日没有重要新事项。</p>':''))+blocks(e,true)).join('')||
+      (e.summary?`<div><small>${esc(e.summary.source)}</small><b>${esc(e.summary.title)}</b><p>${esc(e.summary.body)}</p>${link(e.summary)}</div>`:'')+
+      (e.items.map((item,i)=>`<div><small>${area[item.area]} · ${esc(item.source)}</small><b>${esc(item.title)}</b><p>${esc(item.body)}</p>${resultButton(e,i)}${link(item)}</div>`).join('')||(!e.summary&&!e.blocks?.length?'<p>当日没有重要新事项。</p>':''))+blocks(e,true)).join('')||
       `<p>${editions?'近七日还没有简报。':'简报暂时无法读取。'}</p>`
     for(const button of find('issues').querySelectorAll('[data-result]')){
       const edition=editions.find(e=>e.date===button.dataset.day)
@@ -487,7 +491,7 @@ const portal=(()=>{
       }),
       load('briefings',signal).then(data=>{
         if(id!==request)return
-        if(data?.[0]?.generatedAt!==editions?.[0]?.generatedAt)position=0
+        if(data?.[0]?.generatedAt!==editions?.[0]?.generatedAt||data?.[0]?.updatedAt!==editions?.[0]?.updatedAt)position=0
         editions=Array.isArray(data)?data:null
         brief()
       })

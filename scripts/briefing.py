@@ -119,9 +119,9 @@ def check_evidence(entry):
 
 
 def validate(data, day):
-    if (not isinstance(data, dict) or not {'date', 'items'} <= data.keys() <= {'date', 'items', 'blocks', 'order'}
+    if (not isinstance(data, dict) or not {'date', 'items'} <= data.keys() <= {'date', 'items', 'blocks', 'order', 'summary'}
             or data['date'] != day.isoformat()):
-        raise ValueError('请提交当天的 date 和 items，可附 blocks 和 order。')
+        raise ValueError('请提交当天的 date 和 items，可附 summary、blocks 和 order。')
     items = data['items']
     if not isinstance(items, list) or len(items) > 3:
         raise ValueError('只保留最多三件要事。')
@@ -133,12 +133,19 @@ def validate(data, day):
         if (not isinstance(order, list) or len(order) != len(SNAPSHOTS)
                 or not all(isinstance(area, str) for area in order) or set(order) != SNAPSHOTS):
             raise ValueError('快照顺序必须完整包含财务、健康和设备各一次。')
+    lead = []
+    if 'summary' in data:
+        summary = data['summary']
+        if (not isinstance(summary, dict) or summary.get('area') != 'life'
+                or 'evidence' in summary or 'type' in summary):
+            raise ValueError('整体建议应是一段简短的生活安排。')
+        lead.append(summary)
     titles, bodies = set(), set()
-    for index, entry in enumerate(items + blocks):
+    for index, entry in enumerate(lead + items + blocks):
         if not isinstance(entry, dict) or not isinstance(entry.get('area'), str) or entry['area'] not in AREAS:
             raise ValueError('请核对简报领域。')
         fields = {'area', 'title', 'body', 'source'}
-        is_block = index >= len(items)
+        is_block = index >= len(lead) + len(items)
         if is_block:
             check_block(entry, fields)
         elif 'evidence' in entry:
@@ -152,7 +159,8 @@ def validate(data, day):
             raise ValueError('请核对简报字段、依据来源和跳转按钮。')
         for field, limit in LIMITS.items():
             if field in entry:
-                check_text(entry[field], 200 if is_block and field == 'body' else limit)
+                check_text(entry[field], 200 if is_block and field == 'body' else
+                           150 if lead and not index and field == 'body' else limit)
         if not re.search(r'[\u3400-\u9fff]', entry['body']):
             raise ValueError('请填写中文说明。')
         if entry['source'].casefold() in {'未知', '不详', '无', '暂无', '待核实', 'ai', 'codex', '-', '—'}:
@@ -192,6 +200,12 @@ def save(data):
     path = folder / (report['date'] + '.json')
     if path.is_symlink():
         raise ValueError('不覆盖简报链接。')
+    if path.exists() and 'summary' in data:
+        previous = read_day(now.date(), now)
+        # The item identity is used for saved decisions, not for the live lead.
+        if previous and all(data.get(k) == previous.get(k) for k in ('items', 'blocks', 'order')):
+            report['updatedAt'] = report['generatedAt']
+            report['generatedAt'] = previous['generatedAt']
     with NamedTemporaryFile('w', encoding='utf-8', dir=folder, delete=False) as stream:
         pending = Path(stream.name)
         try:
@@ -255,7 +269,14 @@ def read_day(day: date, now: datetime):
     if (stamp.tzinfo is None or stamp.isoformat(timespec='seconds') != report['generatedAt']
             or stamp > now or stamp.astimezone(now.tzinfo).date() != day):
         raise ValueError('简报生成时间与日期不符。')
-    validate({k: v for k, v in report.items() if k != 'generatedAt'}, day)
+    if 'updatedAt' in report:
+        raw = report['updatedAt']
+        updated = datetime.fromisoformat(raw) if isinstance(raw, str) else None
+        if (not updated or not updated.tzinfo or updated < stamp or updated > now or
+                updated.astimezone(now.tzinfo).date() != day or 'summary' not in report
+                or updated.isoformat(timespec='seconds') != raw):
+            raise ValueError('简报更新时间异常。')
+    validate({k: v for k, v in report.items() if k not in ('generatedAt','updatedAt')}, day)
     return report
 
 
@@ -293,6 +314,8 @@ def review_context():
             result['unreadable'].append(report['date'])
             continue
         titles = [entry['title'] for key in ('items','blocks') for entry in report.get(key,())]
+        if report.get('summary'):
+            titles.insert(0,report['summary']['title'])
         result['recent'].append(dict(date=report['date'], titles=titles))
     return result
 

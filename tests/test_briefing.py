@@ -40,6 +40,22 @@ class BriefingTests(unittest.TestCase):
         settings.start()
         self.addCleanup(settings.stop)
 
+    def test_life_summary_has_no_outcome_and_preserves_the_day(self):
+        saved = briefing.save(self.payload)
+        summary = dict(area='life',title='趁午休出去走走',body='今天傍晚有雨，把散步放到午饭后。',
+                       source='本地天气与日程',href='#health',action='查看近况')
+        self.now += timedelta(seconds=40)
+        revised = briefing.save(dict(self.payload,summary=summary))
+        self.assertEqual(revised['generatedAt'],saved['generatedAt'])
+        self.assertNotEqual(revised['updatedAt'],saved['generatedAt'])
+        self.assertEqual(briefing.load_today(),revised)
+        self.assertEqual(briefing.review_context()['recent'][0]['titles'][0],summary['title'])
+        for invalid in [None,dict(summary,body='原始体重 70 kg'),dict(summary,href='https://example.org'),
+                        dict(summary,area='finance'),dict(summary,source='AI')]:
+            with self.assertRaises(ValueError):
+                briefing.save(dict(self.payload,summary=invalid))
+        self.assertEqual(briefing.load_today(),revised)
+
     def test_context_is_small_and_reports_unreadable_days_without_overwriting(self):
         briefing.save(dict(self.payload, blocks=[self.trend]))
         context = briefing.review_context()
