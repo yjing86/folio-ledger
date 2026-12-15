@@ -16,7 +16,7 @@ html{scroll-padding-block:calc(var(--fl-bar,68px) + 14px) calc(var(--ob-bottom) 
   content:"";position:absolute;inset:auto 0 0;height:1px;background:var(--line)
 }
 #appnav .brand{
-  color:var(--ink);text-decoration:none;font-size:25px;font-weight:730;letter-spacing:-.05em;
+  color:var(--ink);text-decoration:none;font-size:25px;font-weight:580;letter-spacing:-.038em;
   gap:8px;flex:none;line-height:1.18;min-height:42px
 }
 #appnav .brand svg{color:var(--ob-mark);fill:var(--ob-point);width:34px;height:34px}
@@ -40,7 +40,7 @@ html{scroll-padding-block:calc(var(--fl-bar,68px) + 14px) calc(var(--ob-bottom) 
   background:transparent;transform-origin:center
 }
 #appnav .pages :is([aria-current=page],.is-current),#ob-modules a[aria-current=page]{
-  color:var(--accent);font-weight:655
+  color:var(--ob-on-highlight);font-weight:625
 }
 #appnav .pages :is([aria-current=page],.is-current)::before,#ob-modules .ob-links a[aria-current=page]{
   background:var(--ob-highlight)
@@ -80,9 +80,9 @@ html{scroll-padding-block:calc(var(--fl-bar,68px) + 14px) calc(var(--ob-bottom) 
 #worldTimes>div{display:flex;justify-content:space-between;padding:7px 0}
 #worldTimes time{font-variant-numeric:tabular-nums;color:var(--accent);font-weight:550}
 .clock-pop p{margin:7px 0 0;padding-top:10px;border-top:1px solid var(--line);font-size:12px}
-#mode{padding:3px;margin:0;border-radius:10px;background:var(--soft)}
+#mode{padding:3px;margin:0;border-radius:24px;background:var(--soft)}
 #mode button{
-  color:var(--muted);width:34px;min-height:31px;padding:0;border-radius:7px;
+  color:var(--muted);width:34px;min-height:31px;padding:0;border-radius:20px;
   justify-content:center;line-height:1;transition:color .16s
 }
 #mode button>span{display:none}
@@ -93,18 +93,17 @@ html{scroll-padding-block:calc(var(--fl-bar,68px) + 14px) calc(var(--ob-bottom) 
 
 .pages.subpages{
   position:relative;gap:3px;flex-wrap:nowrap;max-width:100%;width:max-content;overflow:auto;
-  margin:-9px 0 21px;padding:4px;border-radius:12px;background:var(--soft);scrollbar-width:thin
+  margin:-9px 0 21px;padding:0;border-radius:0;background:transparent;scrollbar-width:thin
 }
 #money-nav[hidden]{display:none}
 .pages.subpages a{
   text-decoration:none;justify-content:center;flex:none;gap:6px;padding:7px clamp(10px,1.12vw,16px);
-  border-radius:9px;min-height:36px;font-size:14px;font-weight:540;color:var(--muted);
+  border-radius:20px;min-height:38px;font-size:14px;font-weight:540;color:var(--muted);
   transition:color .18s,background-color .18s,box-shadow .18s
 }
 .pages.subpages svg{width:17px;height:17px}
 .pages.subpages a[aria-current=page]{
-  color:var(--ink);background:var(--ob-selected);font-weight:620;
-  box-shadow:0 1px 3px #07132512,0 0 0 1px #101d3406
+  color:var(--ob-on-highlight);background:var(--ob-highlight);font-weight:620
 }
 .pages.subpages a:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 #ob-modules{
@@ -120,16 +119,15 @@ html{scroll-padding-block:calc(var(--fl-bar,68px) + 14px) calc(var(--ob-bottom) 
   #appnav .pages a:not([aria-current=page]):hover::before,#clock:not([open]) summary:hover,
   #ob-modules .ob-links a:not([aria-current=page]):hover{background:var(--soft)}
   #folio-find:hover{color:var(--ink);background:color-mix(in srgb,var(--ob-search) 88%,var(--ob-field))}
-  #mode button:hover,.pages.subpages a:not([aria-current=page]):hover{color:var(--accent)}
+  #mode button:hover,.pages.subpages a:not([aria-current=page]):hover{color:var(--ink);background:var(--soft)}
 }
 @media(prefers-reduced-motion:no-preference){
   #appnav .brand svg{transition:transform .22s var(--ease)}
   #appnav .brand:is(:hover,:focus-visible) svg{transform:rotate(-10deg)}
   #appnav .pages :is(a,button)::before,#folio-find,#clock summary{transition:background-color .18s,color .18s}
   #appnav .pages :is([aria-current=page],.is-current)::before{animation:ob-select .24s var(--ease)}
-  #ob-modules[open]{animation:ob-sheet .24s var(--ease)}
+  #ob-modules{--dialog-travel:16px;--dialog-zoom:1}
   @keyframes ob-select{from{opacity:.35;transform:scaleX(.78)}}
-  @keyframes ob-sheet{from{opacity:0;translate:0 14px}}
 }
 @media(min-width:761px){
   :root{--ob-rail:84px}
@@ -138,9 +136,8 @@ html{scroll-padding-block:calc(var(--fl-bar,68px) + 14px) calc(var(--ob-bottom) 
   #appnav{padding-block:14px}
   #appnav .brand{position:fixed;left:0;top:0;width:var(--ob-rail);height:var(--fl-bar,70px);justify-content:center}
   #appnav .pages{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
-  #mode{border-radius:22px;padding:4px}
-  #mode button{border-radius:18px;min-height:34px;width:38px}
-  #mode .slider{border-radius:20px}
+  #mode{padding:4px}
+  #mode button{min-height:34px;width:38px}
 }
 @media(min-width:1350px){
   :root{--ob-rail:188px}
@@ -153,7 +150,7 @@ html{scroll-padding-block:calc(var(--fl-bar,68px) + 14px) calc(var(--ob-bottom) 
     padding:0;color:var(--muted);font-size:12px
   }
   #appnav .pages :is(a,button)::before{inset:calc(50% - 28px) auto auto 50%;translate:-50% 0;width:54px;height:34px}
-  #appnav .pages :is([aria-current=page],.is-current){color:var(--accent)}
+  #appnav .pages :is([aria-current=page],.is-current){color:var(--ob-on-highlight)}
   #appnav .ob-nav-count:not(:empty){
     position:absolute;top:2px;left:calc(50% + 6px);margin:0;min-width:17px;height:17px;
     font-size:10px;padding:0 4px;box-shadow:0 0 0 2px var(--bg)

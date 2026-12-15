@@ -3,25 +3,27 @@
 @media screen {
   :root{
     color-scheme:light dark;
-    --canvas:light-dark(#f5f6f8,#111419);
-    --surface:light-dark(#fff,#1b1f26);
-    --ob-selected:light-dark(#fff,#354157);
-    --ink:light-dark(#161f30,#f0f3f8);
+    --canvas:light-dark(#f7f9fc,#151618);
+    --surface:light-dark(#fff,#202124);
+    --ob-highlight:light-dark(#c2e7ff,#114969);
+    --ob-on-highlight:light-dark(#001e35,#d6ecff);
+    --ob-selected:light-dark(#fff,#354760);
+    --ink:light-dark(#202124,#e9ebee);
     --text:light-dark(#344053,#d8dfea);
-    --muted:light-dark(#566375,#acb6c5);
-    --line:light-dark(#19304d1d,#c2d3ec24);
+    --muted:light-dark(#50565e,#bdc1c6);
+    --line:light-dark(#273a541b,#c2d3ec24);
     --soft:light-dark(#203c650c,#c8d7ef11);
-    --accent:light-dark(#204fc6,#92b5ff);
-    --action:light-dark(#2857d6,#315cd8);
+    --accent:light-dark(#0b57d0,#a8c7fa);
+    --action:light-dark(#0b57d0,#255db9);
     --tint-active:color-mix(in srgb,var(--accent) 11%,transparent);
-    --warn:light-dark(#8b510b,#fac174);
+    --warn:light-dark(#8c5100,#fac174);
     --warm:color-mix(in srgb,var(--warn) 11%,transparent);
-    --purple:light-dark(#6945bd,#bca7ff);
+    --purple:light-dark(#6741bb,#bca7ff);
     --violet-tint:color-mix(in srgb,var(--purple) 13%,var(--surface));
     --shadow:0 1px 2px light-dark(#0e254306,#03071212);
-    --journal-radius:17px;
+    --journal-radius:18px;
     --journal-control:10px;
-    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC",system-ui,sans-serif;
+    font-family:"Google Sans",Roboto,-apple-system,BlinkMacSystemFont,"PingFang SC",system-ui,sans-serif;
     -webkit-font-smoothing:antialiased;
     font-optical-sizing:auto;
   }
@@ -32,7 +34,7 @@
   header,nav,.menu,.panel,.metric,dialog,.modalHead,#today a{background:var(--surface)}
   .panel,.metric,#today a,dialog{border-radius:var(--journal-radius)}
   #today a{box-shadow:var(--shadow)}
-  h1{font-weight:670;letter-spacing:-.022em;line-height:1.28}
+  h1{font-weight:605;letter-spacing:-.022em;line-height:1.28}
   h2{font-weight:640;letter-spacing:-.012em}
   .heading,.metric,.reading,.filters .search{min-width:0}
   .reading strong,.nutrition strong,.watch .result{letter-spacing:-.035em}
@@ -52,6 +54,7 @@
     border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:var(--journal-control)
   }
   .btn.primary,.week [aria-pressed=true]{color:white;background:var(--action);border-color:var(--action)}
+  .btn.primary{border-radius:24px}
   .btn.primary:hover{background:color-mix(in srgb,var(--action) 88%,#061742)}
   .week button:hover,.picker:hover,.btn:not(.primary):hover{border-color:var(--accent)}
   .picker{max-width:100%}
@@ -67,7 +70,7 @@
   .medMark:hover{background:var(--purple);color:var(--surface)}
   #markers[aria-pressed=true],#markers:hover{color:var(--purple)}
   #reference{color:var(--warn)}
-  .danger,#formError,#reviewError{color:light-dark(#b3333f,#ff978f)}
+  .danger,#formError,#reviewError{color:light-dark(#b3261e,#ff978f)}
   .upload{background:var(--tint-active);border-color:color-mix(in srgb,var(--accent) 40%,transparent)}
   .pairCode img{background:white;border-radius:5px}
   dialog::backdrop{background:#07101f70;backdrop-filter:none}
@@ -82,17 +85,17 @@
   :root[data-folio] :where(.brand,.divider,.local,nav small,.profile .icon){display:none}
   :root[data-folio] nav{
     display:flex;flex-direction:row;position:static;width:auto;height:auto;gap:3px;
-    justify-content:flex-start;margin:0;padding:4px;background:var(--soft);border-radius:12px;
+    justify-content:flex-start;margin:0;padding:0;background:transparent;border-radius:0;
     border:0;box-shadow:none;order:0;align-self:center
   }
   :root[data-folio] nav a{
-    width:auto;height:36px;display:flex;flex-direction:row;align-items:center;gap:6px;
+    width:auto;height:38px;display:flex;flex-direction:row;align-items:center;gap:6px;
     font-size:14px;padding:0 clamp(9px,1.12vw,16px);margin:0;color:var(--muted);
-    border-radius:9px;font-weight:540;justify-content:center
+    border-radius:20px;font-weight:540;justify-content:center
   }
   :root[data-folio] nav a span::before,:root[data-folio] nav a span::after{content:none}
   :root[data-folio] nav a .icon{width:17px;height:17px}
-  :root[data-folio] nav a[aria-current]{font-weight:610;background:var(--ob-selected);color:var(--ink);box-shadow:var(--shadow)}
+  :root[data-folio] nav a[aria-current]{font-weight:620;background:var(--ob-highlight);color:var(--ob-on-highlight);box-shadow:none}
   :root[data-folio] nav a[href="#apple"] span::before{content:"Apple "}
   :root[data-folio] .user{padding:0;margin:0 0 0 auto;border:0;gap:4px;flex-direction:row}
   :root[data-folio] .user .icon{width:18px;height:18px}
@@ -114,7 +117,7 @@
   :root[data-folio] .shell.top{flex-wrap:wrap;gap:6px}
   :root[data-folio] header .local{display:flex;font-size:12px;gap:5px;margin:0}
   :root[data-folio] nav{order:2;width:100%;gap:2px;padding:3px;justify-content:space-between;border-radius:12px}
-  :root[data-folio] nav a{flex:1;height:37px;padding:0;font-size:13px;border-radius:9px}
+  :root[data-folio] nav a{flex:1;height:39px;padding:0;font-size:13px;border-radius:20px}
   :root[data-folio] nav a .icon{display:none}
   :root[data-folio] h1{font-size:clamp(24px,6.5vw,26px)}
   .tablepanel .bar,.daybar,.rowTitle{flex-wrap:wrap}

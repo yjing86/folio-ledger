@@ -1,43 +1,43 @@
 /* Orbit color roles. Links read on paper; actions carry white text in both modes. */
 :root{
   color-scheme:dark;
-  --bg:#111419;--panel:#1b1f26;--ob-selected:#354157;--ink:#f0f3f8;--muted:#acb6c5;
-  --line:#c2d3ec24;--soft:#c8d7ef11;--accent:#92b5ff;--action:#315cd8;
-  --green:#64dbbb;--red:#ff978f;--violet:#bca7ff;--amber:#fac174;
-  --fn-teal:#56cdb8;--fn-blue:#8dafff;
+  --bg:#151618;--panel:#202124;--ob-selected:#354760;--ink:#e9ebee;--muted:#bdc1c6;
+  --line:#c2d3ec24;--soft:#c8d7ef11;--accent:#a8c7fa;--action:#255db9;
+  --green:#81dca5;--red:#ff978f;--violet:#bca7ff;--amber:#fac174;
+  --fn-teal:#6ddaa6;--fn-blue:#8dafff;
   --selection:color-mix(in srgb,var(--accent) 13%,transparent);
   --focus:color-mix(in srgb,var(--accent) 28%,transparent);
   --shadow:0 1px 2px #03071212;
   --raised:0 2px 6px #0307121f,0 12px 26px #03071236;
-  --radius:17px;--control-radius:10px;--gap:16px;--pad:clamp(18px,1.8vw,24px);
+  --radius:18px;--control-radius:10px;--gap:16px;--pad:clamp(18px,1.8vw,24px);
   --hero:linear-gradient(120deg,#192948,#203962);
-  --ob-highlight:#263d60;--ob-search:#212730;
+  --ob-highlight:#114969;--ob-on-highlight:#d6ecff;--ob-search:#292b30;
   --ob-mark:#88abff;--ob-point:#54d7c6;
   --ob-field:color-mix(in srgb,var(--ink) 22%,transparent);
   --ob-title:clamp(26px,2.35vw,32px)
 }
 :root[data-mode=light]{
   color-scheme:light;
-  --bg:#f5f6f8;--panel:#fff;--ob-selected:#fff;--ink:#161f30;--muted:#566375;
-  --line:#19304d1d;--soft:#203c650c;--accent:#204fc6;--action:#2857d6;
-  --green:#007367;--red:#b3333f;--violet:#6945bd;--amber:#8b510b;
-  --fn-teal:#159989;--fn-blue:#3866de;
+  --bg:#f7f9fc;--panel:#fff;--ob-selected:#fff;--ink:#202124;--muted:#50565e;
+  --line:#273a541b;--soft:#203c650c;--accent:#0b57d0;--action:#0b57d0;
+  --green:#137049;--red:#b3261e;--violet:#6741bb;--amber:#8c5100;
+  --fn-teal:#1a9b70;--fn-blue:#2871dc;
   --selection:color-mix(in srgb,var(--accent) 9%,transparent);
   --shadow:0 1px 2px #0e254306;
   --raised:0 2px 6px #12244b07,0 10px 25px #11244c0d;
   --hero:linear-gradient(120deg,#14284f,#1c4076);
-  --ob-highlight:#dce9ff;--ob-search:#e8edf5;
+  --ob-highlight:#c2e7ff;--ob-on-highlight:#001e35;--ob-search:#eaf0f8;
   --ob-mark:#2858d9;--ob-point:#029b9d
 }
 body{
-  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC",system-ui,sans-serif;
+  font-family:"Google Sans",Roboto,-apple-system,BlinkMacSystemFont,"PingFang SC",system-ui,sans-serif;
   -webkit-font-smoothing:antialiased;font-optical-sizing:auto;
   background:var(--bg);color:var(--ink);transition:background-color .2s,color .16s
 }
 main{width:min(1240px,calc(100% - clamp(36px,8vw,92px)));padding:0 0 max(54px,env(safe-area-inset-bottom))}
 main :is(button,input,select,textarea){font-family:inherit}
 :is(#home,#investments,#ledger,#wallet,#plan,#checks,#points,#rewards) h1{
-  margin:0;letter-spacing:-.022em;font-size:var(--ob-title);font-weight:670;line-height:1.28
+  margin:0;letter-spacing:-.022em;font-size:var(--ob-title);font-weight:605;line-height:1.28
 }
 :is(#home,#investments,#ledger,#wallet,#plan,#checks,#points,#rewards) > :is(.top,.planner-title,.fn-title,.ld-title){
   margin:0 0 20px;gap:12px

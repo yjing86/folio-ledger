@@ -2,7 +2,7 @@
 :root{--ease:cubic-bezier(.18,.8,.24,1);scrollbar-gutter:stable}
 #wallet nav,#mode{position:relative;isolation:isolate}
 .slider{position:absolute;left:0;top:0;z-index:-1;transform-origin:left;pointer-events:none;background:var(--selection);border-radius:var(--control-radius)}
-#mode .slider{background:var(--ob-selected);box-shadow:0 1px 3px #07132517,0 0 0 1px #101d3408;border-radius:7px}
+#mode .slider{background:var(--ob-selected);box-shadow:0 1px 3px #07132517,0 0 0 1px #101d3408;border-radius:20px}
 #wallet nav:has(.slider) button[aria-pressed=true],#mode:has(.slider) button[aria-pressed=true]{background:transparent;box-shadow:none}
 #home button,#ledger button,#checks button,#investments button,
 #wallet button:where(:not(.tile,.slot,.thumb)),.memo,#searchCards,#points .ptButton,#plan #planMore{
@@ -27,10 +27,14 @@ dialog{box-shadow:0 24px 90px #0003;overscroll-behavior:contain}
 html:has(dialog[open]){overflow:hidden}
 dialog[open]::backdrop{animation:veil .2s both}
 dialog.leaving::backdrop{animation:unveil .17s both}
-#pointsDialog[open],.fn-backup[open]{animation:sheet-in .25s var(--ease)}
+/* The wallet detail animates from the selected card instead. */
+@media(prefers-reduced-motion:no-preference){
+  dialog[open]:not(:has(>#details)){animation:sheet-in .22s var(--ease)}
+  #folio-commands{--dialog-travel:-5px;--dialog-zoom:1}
+}
 @keyframes veil{from{opacity:0}}
 @keyframes unveil{to{opacity:0}}
-@keyframes sheet-in{from{opacity:0;transform:translateY(12px) scale(.986)}}
+@keyframes sheet-in{from{opacity:0;translate:0 var(--dialog-travel,9px);scale:var(--dialog-zoom,.988)}}
 .stats b,.bonusRow b,#profit{font-variant-numeric:tabular-nums;display:block}
 .stats .box,.charts .box,#rewards .box{position:relative;overflow:hidden}
 .plot .hit,.plot circle,.plot rect:not(.hit){transition:fill .18s,opacity .18s,r .18s}

@@ -303,7 +303,6 @@ const planView = (() => {
     if (!modal.open) {
       lastButton=document.activeElement
       modal.showModal()
-      motion(modal,[{transform:'translateY(14px) scale(.98)',opacity:.25},{transform:'none',opacity:1}],260)
     }
     modal.scrollTop=0
     $('planClose').focus({preventScroll:true})
