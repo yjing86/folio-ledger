@@ -121,9 +121,18 @@ html{scroll-padding-block:calc(var(--fl-bar,68px) + 14px) calc(var(--ob-bottom) 
   #folio-find:hover{color:var(--ink);background:color-mix(in srgb,var(--ob-search) 88%,var(--ob-field))}
   #mode button:hover,.pages.subpages a:not([aria-current=page]):hover{color:var(--ink);background:var(--soft)}
 }
+/* The mark stays anchored. A single highlight traces its existing curve. */
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) and (forced-colors:none){
+  #appnav .brand:hover .ob-glint{animation:ob-glint .68s cubic-bezier(.28,.56,.34,1)}
+  #appnav .brand circle{transition:fill .32s ease-out}
+  #appnav .brand:hover circle{fill:#ff6951}
+  @keyframes ob-glint{
+    0%{stroke-dashoffset:14;opacity:0}
+    38%{opacity:.34}
+    100%{stroke-dashoffset:-106;opacity:0}
+  }
+}
 @media(prefers-reduced-motion:no-preference){
-  #appnav .brand svg{transition:transform .22s var(--ease)}
-  #appnav .brand:is(:hover,:focus-visible) svg{transform:rotate(-10deg)}
   #appnav .pages :is(a,button)::before,#folio-find,#clock summary{transition:background-color .18s,color .18s}
   #appnav .pages :is([aria-current=page],.is-current)::before{animation:ob-select .24s var(--ease)}
   #ob-modules{--dialog-travel:16px;--dialog-zoom:1}
