@@ -46,3 +46,32 @@ test('partial sources and boundary at 24 hours',()=>{
   assert.equal(make([{...m,eventAt:'2030-04-03T06:00Z'}]).actions.length,1)
   assert.equal(make([{...m,eventAt:'2030-04-03T06:00:01Z'}]).later.length,1)
 })
+
+const carry=require('node:vm').runInNewContext(src('portal/priorities')+'\novernightLead')
+const night='2032-03-01'
+const early=Date.parse('2032-03-01T01:30+08:00')
+const report={
+  date:'2032-02-29',summary:{title:'留出路上时间',body:'三月一日出发。',source:'车票'},
+  items:[{title:'出门带伞',body:'到站有雨。',source:'预报'}],
+  expires:{summary:'2032-02-29T19:00Z','item:0':'2032-03-01T07:00+08:00'}
+}
+test('overnight advice observes offsets, leap days, explicit cutoffs and the original outcome',()=>{
+  assert.equal(carry([report],night,early,()=>true).index,-1)
+  const cut=Date.parse(report.expires.summary)
+  assert.equal(carry([report],night,cut,()=>true).index,0)
+  assert.equal(carry([report],night,cut,()=>false),null)
+  assert.equal(carry([report],night,Date.parse(report.expires['item:0']),()=>true),null)
+  assert.equal(carry([report],'2032-03-02',early,()=>true),null)
+})
+test('published or unreadable days, relative language and unstamped advice never revive prior leads',()=>{
+  const run=editions=>carry(editions,night,early,()=>true)
+  for(const current of [{date:night,items:[]},{date:night,unreadable:true}])assert.equal(run([current,report]),null)
+  for(const expires of [undefined,{}, {summary:'2032-03-01T07:30'}, {summary:'invalid'}])
+    assert.equal(run([{...report,expires}]),null)
+  for(const key of ['title','body','action','source']){
+    const summary={...report.summary,[key]:'明早再看一下'}
+    assert.equal(run([{...report,summary,items:[]}]),null)
+  }
+  assert.equal(run([{...report,unreadable:true}]),null)
+  assert.equal(run(null),null)
+})

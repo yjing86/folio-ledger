@@ -94,6 +94,7 @@
     modal.showModal()
   }
   function syncResults(){
+    if(visible&&!current())brief()
     for(const b of root.querySelectorAll('[data-result]')){
       const edition=editions?.find(e=>e.date===b.dataset.day)
       if(!edition?.items?.[b.dataset.result])continue

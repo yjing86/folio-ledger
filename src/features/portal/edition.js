@@ -349,7 +349,8 @@
   }
   function brief(force=false){
     const edition=current(),now=Date.now()
-    const key=JSON.stringify([edition,displayZone,editions?.length,unreadable(),bodyView])
+    const carry=local&&!edition?overnightLead(editions,today(),now,(e,i)=>disposition(e,i).label==='待处理'):null
+    const key=JSON.stringify([edition,carry,displayZone,editions?.length,unreadable(),bodyView])
     if(local&&!force&&key===editionKey&&now<deadline)return
     editionKey=key
     deadline=Infinity
@@ -363,19 +364,23 @@
     const active=id=>pending(edition?.expires?.[id])
     const hasSummary=!!edition?.summary&&active('summary')
     const i=hasSummary?-1:(edition?.items.findIndex((_,n)=>active('item:'+n))??-1)
-    const item=hasSummary?edition.summary:edition?.items[i]
+    const item=hasSummary?edition.summary:edition?.items[i]||carry?.item
+    if(carry)pending(carry.until)
     const times=(edition?.moments||[]).filter(x=>pending(x.at))
     const quiet=local&&!item&&!times.length
     root.querySelector('.fl-brief').hidden=quiet
     find('past').hidden=!quiet||!editions?.some(e=>e.summary||e.items?.length||e.blocks?.length||e.moments?.length||Object.keys(e.notes||{}).length)
     find('archive').hidden=!local
     const published=edition?.updatedAt||edition?.generatedAt
-    find('stamp').textContent=published?localStamp(published)+' 更新':''
+    find('stamp').textContent=carry?dateLabel(carry.date)+' 简报 · 至 '+localStamp(carry.until):
+      published?localStamp(published)+' 更新':''
     const story=find('story')
     story.replaceChildren()
     if(item){
+      const result=carry?.index>=0?resultButton(editions.find(e=>e.date===carry.date),carry.index):
+        i<0?'':resultButton(edition,i)
       story.innerHTML=`<h2>${esc(item.title)}</h2><p>${esc(item.body)}</p>
-        <div>${link(item)}${i<0?'':resultButton(edition,i)}<span>${esc(item.source)}</span></div>`
+        <div>${link(item)}${result}<span>${esc(item.source)}</span></div>`
       const destination=story.querySelector('a')
       if(item.evidence&&destination)destination.onclick=event=>{event.preventDefault();openEvidence(item)}
     }else if(!local){

@@ -58,3 +58,23 @@ function planDay(jobs,mail,now=Date.now()){
   news.sort((a,b)=>rank[a.priority]-rank[b.priority]||Date.parse(b.receivedAt)-Date.parse(a.receivedAt))
   return {actions:events.filter(e=>e.phase!=='稍后'),later:events.filter(e=>e.phase==='稍后'),news}
 }
+
+// Cross midnight only when the author supplied an exact cutoff. Never
+// substitute an older edition for a quiet, missing-source or unreadable one.
+function overnightLead(editions,day,now,isPending){
+  if(!Array.isArray(editions)||editions.some(e=>e.date===day))return null
+  const time=Date.parse(day+'T00:00:00Z')
+  if(!Number.isFinite(time))return null
+  const previous=new Date(time-86400000).toISOString().slice(0,10)
+  const e=editions.find(x=>x.date===previous)
+  if(!e?.expires||e.unreadable)return null
+  const relative=/今天|今日|今早|今晨|今午|今晚|今夜|昨天|昨日|昨晚|明天|明早|明日|明晚|后天|后日|刚才|稍后|本周|下周|小时后|分钟后|\b(?:today|tonight|tomorrow|yesterday)\b/i
+  for(let i=-1;i<(e.items?.length||0);i++){
+    const item=i<0?e.summary:e.items[i],until=e.expires[i<0?'summary':'item:'+i]
+    if(!item||!/(?:Z|[+-]\d\d:\d\d)$/.test(until)||!(Date.parse(until)>now))continue
+    if(relative.test([item.title,item.body,item.source,item.action].join(' ')))continue
+    if(i>=0&&!isPending(e,i))continue
+    return {item,until,date:previous,index:i}
+  }
+  return null
+}

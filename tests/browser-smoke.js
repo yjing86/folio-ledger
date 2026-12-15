@@ -277,12 +277,31 @@ async page=>{
     }
     await tab.keyboard.press('Escape')
     await tab.unroute('**/portal/briefings')
+    // Keep a dated action through midnight without re-keying its outcome.
+    const previous=new Date(Date.parse(custom.date+'T00:00Z')-86400000).toISOString().slice(0,10)
+    const carry={date:previous,generatedAt:previous+'T08:00:00+08:00',
+      items:[{area:'life',title:'核对出发站',body:'出发前确认车站。',source:'行程单'}],
+      expires:{'item:0':new Date(Date.now()+3600000).toISOString()}}
+    await tab.route('**/portal/briefings',r=>r.fulfill({json:[carry]}))
+    await $('#fl-refresh').click()
+    const carried=$('#fl-story [data-result]')
+    await carried.waitFor()
+    assert(await carried.getAttribute('data-day')===previous,'Carried advice acquired a new action')
+    assert((await $('#fl-stamp').innerText()).includes('简报 · 至'),'Previous edition looks current')
+    await carried.click()
+    await $('.ob-result[open] fieldset button').nth(1).click()
+    await tab.waitForFunction(()=>!document.querySelector('.ob-result[open] fieldset')?.hasAttribute('aria-busy'))
+    await tab.keyboard.press('Escape')
+    await $('#fl-past').waitFor()
+    await tab.reload()
+    await $('#fl-past').waitFor()
+    assert(!await $('.fl-brief').isVisible(),'Completed action returned after reload')
+    await tab.unroute('**/portal/briefings')
     // Empty editions keep history available without a panel or a second feed.
     await tab.route('**/portal/briefings',r=>r.fulfill({json:[
       {date:'2000-01-01',generatedAt:'2000-01-01T00:00:00Z',items:[{title:'Archived',body:'Sample',source:'Demo'}]}
     ]}))
-    await tab.goto(base.origin+'/#today')
-    await $('#fl-refresh').click()
+    await tab.reload()
     await $('#fl-past').waitFor()
     assert(!await $('.fl-brief').isVisible(),'Quiet day reserved a brief')
     await $('#fl-past').click()
