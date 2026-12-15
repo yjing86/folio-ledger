@@ -14,3 +14,5 @@ Use `python3 scripts/transactions.py` with the subcommands below. Each HASH is t
 A note or image can document points, fees, benefits, expirations, rewards, application plans or reminders. Inspect the matching private record, back it up, preserve its schema and verify any unambiguous authorized changes. Do not alter browser-only checks or infer payments from reminders.
 
 Use `note HASH [HASH ...]` with stdin JSON such as `{"分类":"积分","摘要":"已核对有效期"}` (limits 20 and 160 characters) for verified updates, standalone information and clear duplicates. This archives a note in 日常记账/财务事项 without cash flow. If a payment consumes the digest, describe any other updates in the daily report. Keep unresolved work pending.
+
+For a single non-payment image provided directly by the owner outside the inbox, use `note-image HASH PATH` with the same JSON. Verify its hash and contents first. Leave the original in place.

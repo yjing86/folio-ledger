@@ -288,7 +288,7 @@ def _transactions(rows):
     return result
 
 
-def _save(digests, rows, supplement=None, note='', *, memo=None):
+def _save(digests, rows, supplement=None, note='', *, memo=None, image=None):
     _private_only()
     keys = list(dict.fromkeys(digests))
     if not keys or not all(isinstance(k, str) and DIGEST.fullmatch(k) for k in keys):
@@ -297,7 +297,18 @@ def _save(digests, rows, supplement=None, note='', *, memo=None):
     # Recheck under a lock so concurrent batches cannot record overlapping sources twice.
     with (folder / '.import.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        available = {s['digest']: s for s in inbox_items()}
+        if image is None:
+            available = {s['digest']: s for s in inbox_items()}
+        else:
+            # One owner-supplied attachment can document an account update without
+            # copying a screenshot to a synced folder or broadening payment imports.
+            path = Path(image)
+            if memo is None or rows or supplement is not None or len(keys) != 1 or path.suffix.lower() not in IMAGES:
+                raise ValueError('直接提供的图片仅支持单张非收支事项')
+            info = _metadata(path)
+            if not info or info['digest'] != keys[0]:
+                raise ValueError('图片与核对时不一致，请重新确认来源')
+            available = {} if keys[0] in _processed() else {keys[0]: info}
         if not set(keys) <= available.keys():
             raise ValueError('已处理或无此来源，未写入记录')
         sources = [{k: v for k, v in available[d].items() if k != 'path'} for d in keys]
@@ -349,7 +360,7 @@ def attach(original, digests, note=''):
     _save(digests, [], supplement=original, note=note)
 
 
-def note(digests, item):
+def note(digests, item, *, image=None):
     """Archive a reviewed non-payment. Text alone is allowed only outside the ledger."""
     _private_only()
     if not isinstance(item, dict) or set(item) != {'分类', '摘要'}:
@@ -363,7 +374,7 @@ def note(digests, item):
                      r'密码|验证码|卡号|账号|帐号|订单号|身份证|手机号|姓名|尾号|CVV|CVC|SSN', text, re.I):
             raise ValueError('请删除个人标识、长数字和链接后再归档')
         memo[field] = text.strip()
-    _save([digests] if isinstance(digests, str) else digests, [], memo=memo)
+    _save([digests] if isinstance(digests, str) else digests, [], memo=memo, image=image)
 
 
 def main(args):
@@ -381,6 +392,9 @@ def main(args):
     elif args[:1] == ['note'] and len(args) > 1:
         _private_only()
         note(args[1:], json.load(sys.stdin))
+    elif args[:1] == ['note-image'] and len(args) == 3:
+        _private_only()
+        note(args[1], json.load(sys.stdin), image=args[2])
     elif args[:1] == ['attach'] and len(args) > 2:
         if args[-1] == '--note':
             attach(args[1], args[2:-1], sys.stdin.read().strip())
@@ -398,7 +412,7 @@ def main(args):
         subprocess.run([sys.executable, str(base / 'build.py')], check=True)
     else:
         sys.exit('list | inbox | add SHA256 [...] < 交易数组.json | note SHA256 [...] < 财务事项.json | '
-                 'attach 流水ID 补充SHA256 [...] [--note] | '
+                 'note-image SHA256 PATH < 财务事项.json | attach 流水ID 补充SHA256 [...] [--note] | '
                  'lookup 流水ID或批次或来源摘要 | lookup YYYY-MM-DD CNY 金额 | status 流水ID | rates | sync | build')
 
 

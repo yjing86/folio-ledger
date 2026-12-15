@@ -109,6 +109,44 @@ class InboxNotesTest(unittest.TestCase):
         scanner.note(key, self.memo)
         self.assertFalse(list(scanner.pending()))
 
+    def test_direct_photo_never_enters_sync_folder_and_deduplicates_later_shares(self):
+        image = self.inbox.parent / 'direct.HEIC'
+        image.write_bytes(b'sample account photo')
+        key = sha256(image.read_bytes()).hexdigest()
+        with patch('sys.stdin', StringIO(json.dumps(self.memo))):
+            scanner.main(['note-image', key, str(image)])
+        record = json.loads((self.notes / (key + '.json')).read_text())
+        self.assertNotIn(str(image), json.dumps(record))
+        self.assertEqual(record['sources'][0]['digest'], key)
+        self.assertEqual(record['sources'][0]['kind'], 'image')
+        self.assertFalse(list(self.inbox.iterdir()))
+        self.assertEqual(image.read_bytes(), b'sample account photo')
+        self.source('later.png', 'sample account photo')
+        self.assertFalse(list(scanner.pending()))
+        self.assertFalse(list(ledger.scan_rows()))
+        with self.assertRaisesRegex(ValueError, '已处理'):
+            scanner.note(key, self.memo, image=image)
+
+    def test_direct_photo_requires_an_unchanged_regular_file_and_rejects_payments(self):
+        root = self.inbox.parent
+        image = root / 'direct.png'
+        image.write_bytes(b'first')
+        key = sha256(image.read_bytes()).hexdigest()
+        link = root / 'link.png'
+        link.symlink_to(image)
+        text = root / 'hint.txt'
+        text.write_bytes(image.read_bytes())
+        with self.assertRaises(ValueError):
+            scanner._save([key], [self.row], image=image)
+        for path in (link, text):
+            with self.assertRaises(ValueError):
+                scanner.note(key, self.memo, image=path)
+        image.write_bytes(b'second')
+        with self.assertRaises(ValueError):
+            scanner.note(key, self.memo, image=image)
+        self.assertFalse(self.notes.exists())
+        self.assertFalse(list(ledger.scan_rows()))
+
     def test_demo_cannot_read_or_write_private_notes(self):
         with patch.object(scanner, 'DEMO', True), patch.object(scanner, '_paths') as paths:
             with self.assertRaisesRegex(ValueError, '演示'):
