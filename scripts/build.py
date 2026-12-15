@@ -1,6 +1,5 @@
 from decimal import Decimal
 from pathlib import Path
-from html import escape
 import argparse
 import json
 import os
@@ -14,6 +13,7 @@ if options.demo:
     os.environ['FOLIO_DEMO'] = '1'
 
 from folio.assets import asset_data
+from folio.wallet import panel, build_checks, valid_url, reminder_id
 from folio.render import render, script_data, write_private
 from folio.config import ROOT as root, SRC, DATA, DEMO, PAGE, SETTINGS, ZONE
 if DEMO and not (DATA / '设置.json').exists():
@@ -25,120 +25,8 @@ art_path = DATA.relative_to(root).as_posix() + '/卡面/'
 styles = SETTINGS.get('卡面裁切', {})
 categories = ['中国信用卡', '美国信用卡', '美国借记卡', '香港信用卡', '香港借记卡', '信用账户']
 
-def source(item):
-    links = {'官方条款': item['url']} if 'url' in item else {}
-    links.update(item.get('feeSources', {}))
-    if 'artSource' in item:
-        links['官方卡面'] = item['artSource']
-    return ''.join(f'<a href="{escape(url)}" target="_blank" rel="noopener noreferrer">{escape(title)} ↗</a>'
-                   for title, url in links.items())
-
-def account(item):
-    rules = ''.join(f'<li>{escape(rule)}</li>' for rule in item['rules'])
-    return f"""<section><strong>{item['name']} · {item['last4']}</strong>
-    <p>月费 ${item['fee']} · 满足以下任一条件可免</p>
-    <ul>{rules}</ul><p>{item['note']}</p>{source(item)}</section>"""
-
-def annual_fee(item):
-    if item['annualFee'] is None:
-        return '待确认'
-    if item['annualFee'] == 0:
-        return '免收'
-    return f"{item['feeCurrency']}{item['annualFee']:,}"
-
-def annual_check(item):
-    # A product waiver can cover the current card even when its tariff is nonzero.
-    if item.get('feeWaiver') == 'card-term':
-        return '卡片有效期内免年费 · 到期续卡时重新核对', True
-    if item['annualFee'] == 0:
-        return '免收年费', True
-    return annual_fee(item) + ' / 年 · ' + item.get('feeRule', '核对减免条件'), False
-
-def credit(item):
-    title = '主卡标准年费' if item['annualFee'] else '年费'
-    amount = annual_fee(item)
-    rule = escape(item.get('feeRule', ''))
-    note = escape(item.get('feeNote', ''))
-    if item.get('feeWaiver') == 'card-term':
-        if item['annualFee']:
-            note = f'主卡标准年费 {amount}。' + note
-        title, amount = '本卡年费', '有效期内免收'
-    return f"""<section class="fee-info">
-    <div><span>{title}</span><strong>{amount}</strong></div>
-    <p class="fee-rule">{rule}</p><p>{note}</p>
-    <div class="fee-links">{source(item)}</div></section>"""
-
-def panel(item, kind):
-    if 'accounts' in item:
-        art = item['accounts'][0]['art']
-    else:
-        art = item['art']
-    style = 'portrait' if item.get('portrait') else ''
-    style += ' ' + styles.get(Path(art).stem, '')
-    if Path(art).suffix:
-        face = f"""<span class="face {Path(art).stem} {style}" style="background-image:url('{art_path}{art}')"></span>"""
-    else:
-        face = f'<span class="face {art} {style}">{escape(item["name"])}</span>'
-    if 'accounts' in item:
-        title = item['name']
-        label = '　'.join(f"{a['currency']} •• {a['last4']}" for a in item['accounts'])
-        content = credit(item) + ''.join(
-            f'<section>{a["currency"]} •• {a["last4"]}<img class="subcard" src="{art_path}{a["art"]}" alt="{a["currency"]}卡面"></section>'
-            for a in item['accounts'])
-    elif kind == '信用账户':
-        title = item['name']
-        label = '每月 6 日检查还款'
-        content = f"<section>{item['note']}</section>"
-    elif 'checking' in item:
-        title = item['checking']['name']
-        label = f"支票 •• {item['checking']['last4']}　储蓄 •• {item['savings']['last4']}"
-        content = account(item['checking']) + account(item['savings'])
-    else:
-        title = item['name']
-        label = f"{item['network']}　•• {item['last4']}"
-        content = credit(item)
-    if 'design' in item:
-        title += ' · ' + item['design'].split(' · ')[-1]
-    return f"""<article data-kind="{kind}">
-    <button class="tile" aria-haspopup="dialog">
-    <span class="stage">{face}</span>
-    <span class="caption"><small>{item['bank']}</small><strong>{title}</strong>
-    <span class="number">{label}</span></span><span class="arrow" aria-hidden="true">↗</span></button>
-    <template>{content}</template></article>"""
-
-def build_checks(groups):
-    tasks = []
-    for kind, group in groups.items():
-        for item in group:
-            hk = kind.startswith('香港')
-            art = Path(item['art']).stem if 'art' in item else Path(item['accounts'][0]['art']).stem
-            if kind == '美国借记卡':
-                for key in ('checking', 'savings'):
-                    acct = item[key]
-                    tasks.append(['月费', acct['last4'], item['bank'] + ' · ' + acct['name'] + ' ' + acct['last4'], ' 或 '.join(acct['rules']), False, acct.get('defaultChecked', False), '美国账户月费', art])
-            elif kind == '香港借记卡':
-                tasks.append(['年费', item['last4'], item['bank'] + ' · ' + item['name'] + ' ' + item['last4'], '借记卡 · 当前免年费', True, item['annualFee'] == 0, '香港年费', art])
-            elif kind == '信用账户':
-                tasks.append(['还款', item['art'], item['name'], item['note'], False, False, '信用账户', art])
-            elif kind.endswith('信用卡'):
-                title = item['bank'] + ' · ' + item['name']
-                accounts = item.get('accounts', [item])
-                for acct in accounts:
-                    label = f"{title} · {acct['currency']} {acct['last4']}" if 'currency' in acct else f"{title} {acct['last4']}"
-                    region = '内地信用卡' if kind == '中国信用卡' else kind
-                    tasks.append(['还款', acct['last4'], label, '确认已还清或本期无需还款', hk, False, region, Path(acct['art']).stem])
-                if kind != '美国信用卡':
-                    suffix = ' / '.join(a['last4'] for a in accounts)
-                    hint, exempt = annual_check(item)
-                    tasks.append(['年费', suffix, title + ' ' + suffix, hint, hk, exempt, '香港年费' if hk else '内地信用卡年费', art])
-    for task in tasks:
-        task.append(SETTINGS.get('美国时区','America/Los_Angeles') if task[6].startswith('美国') else
-                    'Asia/Hong_Kong' if task[4] else 'Asia/Shanghai')
-    return tasks
-
-
 groups = {kind: json.loads((DATA / kind / '卡片.json').read_text()) for kind in categories}
-cards = ''.join(panel(item, kind) for kind, group in groups.items() for item in group)
+cards = ''.join(panel(item, kind, art_path, styles) for kind, group in groups.items() for item in group)
 counts = {'全部': sum(map(len, groups.values())), **{kind: len(group) for kind, group in groups.items()}}
 buttons = ''.join(f'<button data-kind="{kind}">{kind} <span>{count}</span></button>' for kind,count in counts.items())
 # Expand only files under src/. Data values are injected afterwards.
@@ -181,7 +69,7 @@ def plan_catalog():
                 raise ValueError(f"产品类型或费用无效 {key}")
             if not all(row[k] for k in ('name','issuer','category','earn','pitch','benefits','watch','fit')):
                 raise ValueError(f"产品介绍不完整 {key}")
-            if not all(url.startswith('https://') for url in [row['url'], *row.get('sources', {}).values()]):
+            if not all(valid_url(url) and url.startswith('https://') for url in [row['url'], *row.get('sources', {}).values()]):
                 raise ValueError(f"产品链接无效 {key}")
             product = {k: v for k, v in row.items() if k != 'imageUrl'}
             for ext in ('png', 'webp', 'jpg'):
@@ -197,16 +85,20 @@ def plan_catalog():
     products.sort(key=lambda p: priority.index(p['id']) if p['id'] in priority else
                   len(priority) + {'credit':0, 'debit':3, 'business':6}[p['kind']] +
                   (0 if p['id'] not in local_ids else 1 if p['issuer'] == 'Chase' else 2))
-    held = [{'id':'held-'+card['last4'], 'label':card['bank']+' · '+card['name']+' '+card['last4']}
+    held = [{'id':'held-'+reminder_id(card, card['last4']), 'label':card['bank']+' · '+card['name']+' '+card['last4']}
             for card in groups['美国信用卡']]
     return dict(products=products, priority=priority, held=held)
 
 
 accounts = json.loads((DATA / '积分' / '账户.json').read_text())
 for item in accounts:
+    if not re.fullmatch(r'[\w-]+', item['id']):
+        raise ValueError('积分账户标识无效')
     policy = json.loads((DATA / '积分' / (item['id'] + '.json')).read_text())
     if item['id'] != policy['id'] or not all(policy.get(k) for k in ('validity', 'spend', 'sources')):
         raise ValueError(f"积分规则不完整 {item['id']}")
+    if not all(valid_url(url) for url in policy['sources'].values()):
+        raise ValueError('积分条款链接无效')
     item.update(policy)
 
 def recalculate(rows):
@@ -228,7 +120,7 @@ page = render(template, {
     '/*catalog*/null': script_data(plan_catalog()),
     '/*asset-data*/null': asset_data(root, DATA, DEMO),
     '/*pointdata*/null': script_data(accounts),
-    '/*checks*/null': script_data(build_checks(groups)),
+    '/*checks*/null': script_data(build_checks(groups, config['us'])),
     '<!--buttons-->': buttons,
     '<!--cards-->': cards,
     '/*history*/null': script_data(history),

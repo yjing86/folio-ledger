@@ -64,6 +64,13 @@ test('export preserves scoped inactive checks and waiver history, never unrelate
   assert.throws(()=>preview(example),/演示版/)
   assert.throws(()=>make({},true).preview(data),/演示版/)
 })
+test('export retains explicit retired account identities without widening the key scope',()=>{
+  const key='finance-v1:2031-01:还款:orbit-travel-2'
+  const waiver='waiver:orbit-travel-2'
+  const {snapshot}=make({[key]:change,[waiver]:'{"2030-03":true}',
+    [key+':other']:change, 'waiver:orbit-':'{}', 'waiver:orbit-A/B':'{}'})
+  assert.deepEqual(Array.from(snapshot().entries,r=>r.key).sort(),[key,waiver])
+})
 test('an old v1 file splits new, duplicate, conflicting, and unreadable items before opt-in',()=>{
   const {store,preview,apply}=make({[mode]:'light',[task]:change})
   const old=packet(simple,{key:task,raw:'{"note":"example","date":"2031-01-06","done":true}'},

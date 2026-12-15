@@ -145,7 +145,7 @@ function addTask(group,task) {
     mini.append(face.cloneNode(true))
   } else {
     const image = document.createElement('img')
-    image.src = config.art+task[7]+'.png'
+    image.src = config.art+encodeURIComponent(task[9] || task[7]+'.png')
     image.className = 'face'
     image.alt = ''
     mini.append(image)
@@ -220,7 +220,7 @@ function addTask(group,task) {
     if (state.done && checkbox.offsetWidth) confirmPulse(checkbox)
     motion(checkbox,[{scale:1},{scale:1.1,offset:.4},{scale:1}],200)
     if (state.done && document.querySelector('#pending').checked) {
-      undoBox.querySelector('span').textContent = '已核对 · '+task[1]
+      undoBox.querySelector('span').textContent = '已核对 · '+(task[1].startsWith('orbit-') ? task[2] : task[1])
       undoBox.hidden = false
       motion(undoBox,[{opacity:0,translate:'0 15px'},{opacity:1,translate:'0 0'}])
       undoBox.querySelector('button').onclick = () => bookStore.change(()=>{

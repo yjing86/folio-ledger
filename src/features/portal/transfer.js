@@ -79,7 +79,7 @@ const portalTransfer=(()=>{
   // catalog. These entries can be archived but never restored to another card.
   function former(key){
     const match=/^finance-v1:(\d{4}-\d{2}):(年费|月费|还款):([^:]{1,128})$/.exec(key)
-    const suffix=/^\d{4}(?: \/ \d{4})*$/
+    const suffix=/^(?:\d{4}(?: \/ \d{4})*|orbit-[a-z0-9][a-z0-9_-]{0,47})$/
     if(match&&isMonth(match[1])&&(suffix.test(match[3])||
       match[2]==='还款'&&/^[\p{L}\p{N}_. -]+\.(png|jpe?g|webp|svg|avif)$/iu.test(match[3])))return true
     return key.startsWith('waiver:')&&suffix.test(key.slice(7))
