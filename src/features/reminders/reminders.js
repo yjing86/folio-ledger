@@ -351,6 +351,8 @@ function renderChecks() {
   dismissUndo()
   checklist.replaceChildren()
   const showChoices=categoryTasks.some(task=>activeAccount(task,taskMonth(task)))
+  document.querySelector('#checkScope').textContent=(showChoices?'每月 1 日选权益，':'')+
+    (showChoices?'6 日':'每月 6 日')+'核对月费与还款，3 月和 9 月 6 日核对年费'
   if(!showChoices&&activePanel==='categoryChecks')activePanel='fees'
   for (const section of sections) {
     const panel = document.createElement('div')
