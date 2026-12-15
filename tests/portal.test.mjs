@@ -119,6 +119,27 @@ test('the journal stays independent and only the permitted summary reaches Today
   assert.equal((await get('/')).statusCode,200)
 })
 
+test('meal totals use the requested local day and omit source objects and device samples',async t=>{
+  const inputs=fixture(t)
+  inputs.put('connector/server/meal-guidance.mjs',`export function mealWindow(db,date){
+    if(db.invalid)return {date,amount:-12}
+    return {date,count:2,amount:0,known:1,estimated:true,days:2,sodiumDays:1,previousHigh:0,
+      line:2000,notes:'not-for-dashboard',personal:db}
+  }`)
+  const get=await host(t,inputs)
+  for(const zone of ['Pacific/Kiritimati','Pacific/Honolulu','Asia/Kathmandu']){
+    const day=new Intl.DateTimeFormat('sv-SE',{timeZone:zone}).format(new Date())
+    const result=await get('/portal/health-summary?zone='+encodeURIComponent(zone))
+    assert.deepEqual(result.json().diet,{day,count:2,amount:0,known:1,estimated:true,days:2,
+      sodiumDays:1,previousHigh:0,line:2000})
+    assert.doesNotMatch(result.body,/not-for-dashboard|detail|fictional/)
+  }
+  assert.equal((await get('/portal/health-summary?zone=Mars')).statusCode,400)
+  assert.equal((await get('/portal/health-summary?zone=UTC&zone=UTC')).statusCode,400)
+  inputs.put('journal/meals.json',{invalid:true,entries:[]})
+  assert.equal((await get('/portal/health-summary?zone=UTC')).json().diet,null)
+})
+
 test('demo uses disposable journal data, synthetic briefs and only explicitly linked artwork',async t=>{
   const inputs=fixture(t),get=await host(t,{...inputs,demo:true})
   assert.equal((await get('/api/health')).json().records.length,1)

@@ -20,14 +20,14 @@ const images = {'.png':'image/png', '.jpg':'image/jpeg', '.jpeg':'image/jpeg',
 const common = "default-src 'none'; base-uri 'none'; form-action 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; "
 const healthPolicy = common + "script-src 'self'; connect-src 'self'; frame-ancestors 'self'"
 
-// Never project source objects, file paths or health values into the portal.
+// Never project source objects, file paths, clinical values or device data.
 const dayOnly = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) &&
   Number.isFinite(Date.parse(s)) && new Date(s).toISOString().startsWith(s)
 const timestamp = s => typeof s === 'string' && Number.isFinite(Date.parse(s))
   ? new Date(s).toISOString() : null
 
-function healthSummary(dir, sheetStatus) {
-  const day = new Intl.DateTimeFormat('sv-SE',{timeZone:process.env.FOLIO_BRIEF_ZONE || 'Asia/Shanghai'}).format(new Date())
+function healthSummary(dir, sheetStatus, zone, mealWindow) {
+  const day = new Intl.DateTimeFormat('sv-SE',{timeZone:zone || process.env.FOLIO_BRIEF_ZONE || 'Asia/Shanghai'}).format(new Date())
   const read = file => {
     try { return JSON.parse(readFileSync(regular(join(dir,file)),'utf8')) }
     catch { return null }
@@ -40,7 +40,22 @@ function healthSummary(dir, sheetStatus) {
   let cloud
   try { cloud = sheetStatus && entries ? sheetStatus(dir,db) : null }
   catch { cloud = undefined }
+  let diet=null
+  if(zone && entries && mealWindow){
+    try {
+      const item=mealWindow(db,day)
+      const natural=v=>Number.isSafeInteger(v)&&v>=0
+      if(item?.date===day && [item.count,item.known,item.days,item.sodiumDays,item.previousHigh].every(natural)
+        && item.known<=item.count && item.days<=7 && item.sodiumDays<=item.days
+        && item.previousHigh<=Math.min(6,item.sodiumDays) && Number.isFinite(item.line) && item.line>0
+        && (item.known ? Number.isFinite(item.amount)&&item.amount>=0 : item.amount===null)){
+        const {count,known,amount,days,sodiumDays,previousHigh,line}=item
+        diet={day,count,known,amount,days,sodiumDays,previousHigh,line,estimated:item.estimated===true}
+      }
+    }catch{ /* A meal data issue must not conceal other source health. */ }
+  }
   return {
+    ...(zone?{diet}:{}),
     records:checks?.length ?? null,
     medications:Array.isArray(data?.medication_events) ? data.medication_events.length : null,
     latest:visits.at(-1) ?? null, visits,
@@ -249,7 +264,8 @@ async function attachHealth(appDir, dataDir, demo) {
     server.off('request',handle)
     server.once('close',cleanup)
     const sheetStatus = demo ? null : (await module('sheets')).sheetStatus
-    return {server,handle,page,summary:()=>healthSummary(dataDir,sheetStatus)}
+    const {mealWindow}=await module('meal-guidance').catch(()=>({}))
+    return {server,handle,page,summary:zone=>healthSummary(dataDir,sheetStatus,zone,mealWindow)}
   } catch {
     cleanup()
     return null
@@ -514,7 +530,12 @@ export async function createPortal({
       }
       if (path === '/portal/health-summary') {
         if (!health) return fail(503)
-        return send(JSON.stringify(health.summary()))
+        const zones=new URL(req.url,'http://127.0.0.1').searchParams.getAll('zone')
+        if(zones.length){
+          if(zones.length!==1 || !zones[0] || zones[0].length>100)return fail(400)
+          try{new Intl.DateTimeFormat('en',{timeZone:zones[0]})}catch{return fail(400)}
+        }
+        return send(JSON.stringify(health.summary(zones[0])))
       }
       if (path === '/portal/briefings') {
         brief ??= history().finally(() => { brief = null })

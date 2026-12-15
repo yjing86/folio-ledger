@@ -57,7 +57,6 @@ const portal=(()=>{
       <button class="fl-panel fl-tile" id="fl-finance"></button>
       <button class="fl-panel fl-tile" id="fl-career"></button>
       <button class="fl-panel fl-tile" id="fl-journal"></button>
-      <button class="fl-panel fl-tile" id="fl-gear"></button>
     </div>
     <div id="fl-streams" hidden>
       <section class="fl-panel fl-stream" aria-labelledby="fl-inbox-heading">
@@ -114,8 +113,10 @@ const portal=(()=>{
   find('offline').hidden=local
   root.classList.toggle('fl-file',!local)
   find('career').onclick=()=>location.hash='career'
-  find('journal').onclick=()=>location.hash='health'
-  find('gear').onclick=()=>location.hash='assets'
+  find('journal').onclick=()=>{
+    if(health?.diet&&!health.diet.count&&health.meals===0)return healthView.newMeal()
+    location.hash='health/meals'
+  }
   find('streams').hidden=!local
   find('allmail').onclick=()=>mailView.open('all')
   find('schedule').onclick=()=>mailView.open('calendar')
@@ -151,7 +152,6 @@ const portal=(()=>{
   /* @include features/portal/outcomes.js */
   function brief(){
     const edition=current(),items=edition?.items||[]
-    compose(edition)
     // Keep history reachable without reserving a second column on quiet days.
     const quiet=local&&!items.length
     root.querySelector('.fl-brief').hidden=quiet
@@ -403,16 +403,6 @@ const portal=(()=>{
     const f=ledger
     find('finance').innerHTML=heading('home','本月结余')+`<strong>${f.count?finance.fmt(f.net):'—'}</strong>`+
       `<small>${f.unpriced?`${f.unpriced} 笔缺少汇率，未计入`:f.count?`<span>收入 ${finance.fmt(f.income)}</span> <span>净支出 ${finance.fmt(f.expense)}</span>`:'本月还没有已入账明细'}</small>`+spark(f.progress)
-    const {photos,active,retired}=finance.equipment()
-    const gear=find('gear')
-    gear.innerHTML=heading('assets','设备资产')+`<strong>${active} <em>台在用</em></strong><small>已退役 ${retired} 台</small><span class="fl-images"></span>`
-    for(const src of photos){
-      const img=new Image()
-      img.alt=''
-      img.src=src
-      gear.lastElementChild.append(img)
-    }
-    if(!photos.length)gear.lastElementChild.innerHTML=icon('assets')
     todo()
     if(observed||inspect.open)sourceStatus(find('refresh').hasAttribute('aria-busy'))
     if(!local)brief()
@@ -421,23 +411,43 @@ const portal=(()=>{
     const panel=find('career')
     panel.innerHTML=heading('career','求职进展')
     if(!jobs){
-      panel.innerHTML+=`<strong>${jobs===undefined?'读取中…':'未连接'}</strong><small>从本机投递表读取</small>`
+      panel.innerHTML+='<strong>'+(jobs===undefined?'读取中…':'暂不可用')+'</strong>'
       return
     }
-    panel.innerHTML+=`<strong>${jobs.applied} <em>个已投岗位</em></strong><small>${jobs.companies} 家企业 · ${jobs.submissions} 次提交</small>
-      <span class="fl-hiring">${[['测评',jobs.assessment],['面试',jobs.interview],['Offer',jobs.offer]].map(([key,n])=>`<span><b>${n}</b>${key}</span>`).join('')}</span>`
+    const {upcoming=[],applied,recent,progressing,waiting,offers}=jobs
+    const nextEvent=upcoming[0]
+    const headline=nextEvent?esc(localStamp(nextEvent.deadline)):
+      (Number.isInteger(recent)?recent+' <em>个近 7 日新投岗位</em>':applied+' <em>个已投岗位</em>')
+    const sub=nextEvent?esc(nextEvent.company+' · '+nextEvent.event+(nextEvent.estimated?'（推算）':'')):
+      '已投 '+applied+' 个岗位 · '+jobs.companies+' 家企业'
+    const marks=[['待反馈',waiting],['进展中',progressing],['获 Offer',offers]].filter(([,v])=>Number.isInteger(v))
+    panel.innerHTML+='<strong>'+headline+'</strong><small>'+sub+'</small>'+
+      '<span class="fl-hiring">'+marks.map(([key,n])=>'<span><b>'+n+'</b>'+key+'</span>').join('')+'</span>'
   }
   function journal(){
-    const info=find('journal')
-    info.innerHTML=heading('health','健康档案')
-    if(!health){
-      info.innerHTML+=`<strong>${!local?'本机查看':health===undefined?'读取中…':'暂不可用'}</strong><small>${!local?'从 Orbit 启动器打开健康模块':health===undefined?'正在连接健康模块':'检查健康目录与本机服务'}</small>`
+    const info=find('journal'),d=health?.diet
+    const title=heading('health','今日饮食')
+    info.hidden=!local
+    if(!local)return
+    if(!d||d.day!==today(displayZone)){
+      info.innerHTML=title+'<strong>'+(health===undefined?'读取中…':health?.meals==null?'暂不可用':'查看餐食明细')+'</strong>'
       return
     }
-    const {records,latest,meals,drive,checked,conflicts}=health
-    const sync=conflicts==null?'同步状态未知':!drive?'云表未连接':checked?`同步于 ${dateLabel(localDate(checked))} ${time(checked)}`:'云表已连接，等待首次同步'
-    info.innerHTML+=`<strong>${records??'—'} <em>次检查</em></strong><small>最近检查 ${esc(latest||'—')}</small>
-      <span class="fl-diet">${svg(actionIcons.meals)}今日已记 ${meals??'—'} 餐<small>${sync}</small></span>`
+    const window=d.previousHigh?'此前 6 天有 '+d.previousHigh+' 天已记钠达到参考线':
+      d.days?'近 7 天有 '+d.days+' 天记餐'+(d.sodiumDays!==d.days?'，其中 '+d.sodiumDays+' 天有钠记录':''):''
+    const summary=window?'<span class="fl-diet">'+svg(actionIcons.meals)+esc(window)+'</span>':''
+    if(!d.known){
+      const detail=d.count?d.count+' <em>餐已确认</em>':health.meals?'查看待核对餐次':'记下第一餐'
+      info.innerHTML=title+'<strong>'+detail+'</strong>'+(d.count?'<small>已确认餐次缺少钠的记录</small>':'')+summary
+      return
+    }
+    const fmt=v=>v.toLocaleString('zh-CN',{maximumFractionDigits:1})
+    const pct=d.amount*100/d.line
+    const scope=d.count===d.known?d.count+' 餐已记':d.known+'/'+d.count+' 餐有值'
+    info.innerHTML=title+'<strong><em>钠'+(d.estimated?'约':'')+'</em> '+fmt(d.amount)+' <em>mg</em></strong>'+
+      '<small>'+scope+' · 全天参考低于 '+fmt(d.line)+' mg</small>'+
+      '<span class="fl-sodium'+(pct>=100?' fl-high':'')+'"><progress aria-label="已记钠占每日参考值" value="'+Math.min(100,pct)+'" max="100"></progress>'+
+      '<b>'+fmt(pct)+'%</b></span>'+summary
   }
   async function load(name,signal){
     if(!local)return null
@@ -470,7 +480,7 @@ const portal=(()=>{
         mail=Array.isArray(data?.items)?data:null
         streams();todo()
       }),
-      load('health-summary',signal).then(h=>{
+      load('health-summary?zone='+encodeURIComponent(displayZone),signal).then(h=>{
         if(id!==request)return
         health=h
         journal();todo()
@@ -490,8 +500,8 @@ const portal=(()=>{
   function show(){
     visible=true
     displayZone=systemZone()
-    if(lastDay!==today()){
-      lastDay=today();observed=0
+    if(lastDay!==today(displayZone)){
+      lastDay=today(displayZone);observed=0
       position=0;agendaExpanded=false;health=jobs=mail=editions=undefined
     }
     welcome();refreshFinance();journal();career();streams();brief();sync()
@@ -507,7 +517,7 @@ const portal=(()=>{
   }
   function tick(){
     if(!visible||document.hidden)return
-    if(lastDay!==today()||displayZone!==systemZone())return show()
+    if(lastDay!==today(displayZone)||displayZone!==systemZone())return show()
     welcome()
     if(Date.now()-lastRead>=60000&&!history.open)sync()
   }

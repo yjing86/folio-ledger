@@ -61,14 +61,3 @@
         ${link(block)}</div>`
     }).join('')
   }
-  let layout=''
-  function compose(edition){
-    const id=edition?.generatedAt||'none'
-    if(id===layout)return
-    layout=id
-    const grid=root.querySelector('.fl-grid')
-    const cards={finance:find('finance'),health:find('journal'),assets:find('gear')}
-    const order=edition?.order||Object.keys(cards)
-    if(edition?.items[0]?.area==='career')grid.append(find('career'),...order.map(name=>cards[name]))
-    else grid.append(cards[order[0]],find('career'),...order.slice(1).map(name=>cards[name]))
-  }

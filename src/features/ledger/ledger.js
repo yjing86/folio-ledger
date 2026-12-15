@@ -399,5 +399,5 @@ const finance = (() => {
   window.addEventListener('online',()=>fx.sync(true))
   setInterval(updateQuotes,60000)
   queueMicrotask(updateQuotes)
-  return {view,show,showEvidence,refresh,snapshot,fmt,yearView,settle,validateImport:items=>currentEdits(items),previewDevices:items=>devices.preview(items),equipment:devices.peek}
+  return {view,show,showEvidence,refresh,snapshot,fmt,yearView,settle,validateImport:items=>currentEdits(items),previewDevices:items=>devices.preview(items)}
 })()

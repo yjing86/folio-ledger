@@ -311,6 +311,10 @@ def snapshot(data, now, summary=False):
     due.sort(key=lambda e: datetime.fromisoformat(e['deadline']))
     result = dict(available=True, applied=len(applied), submissions=sum(len(r['attempts']) for r in applied),
                   companies=len({r['employer'] for r in applied}), upcoming=due,
+                  recent=sum((now.date()-timedelta(days=6)).isoformat()<=r.get('date','')<=now.date().isoformat() for r in applied),
+                  waiting=sum(r['outcome']=='等待反馈' for r in applied),
+                  progressing=sum(r['outcome']=='进展中' for r in applied),
+                  offers=sum(r['outcome']=='已获 Offer' for r in applied),
                   overdue=sum(r['expired'] for r in applied), stale=data['stale'],
                   **{k: sum(k in r for r in applied) for k, _ in PHASES})
     if not summary:
