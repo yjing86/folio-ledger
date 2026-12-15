@@ -182,6 +182,14 @@ def local_instant(day,clock,zone):
 def calendar_view(item):
     # Derive display times without changing stored facts, receipts or completion.
     result = dict(item,**clock_hints(item))
+    if item.get('cancelled'):
+        change = result.pop('cancelled')
+        result.update(title=change['title'],summary=change['summary'],done=True,state='已完成',
+                      english='',action='',eventAt=None,deadline=None,estimated=False)
+        for k in ('eventTime','eventEndAt','eventEndTime','eventZone','deadlineTime','deadlineZone',
+                  'location','review','completedSchedule'):
+            result.pop(k,None)
+        return result
     for kind,key in [('event','eventAt'),('deadline','deadline')]:
         clock = result.get(kind+'Time')
         if not clock:
@@ -342,6 +350,10 @@ def publish(db, payload, now):
                        or schedule_details(old) != schedule_details(item))
             if not changed and old['state'] == item['state']:
                 item['day'] = old['day']
+            if not changed and old.get('cancelled'):
+                item.update(cancelled=old['cancelled'],done=True)
+                db['items'][item['id']] = item
+                continue
             # Completion belongs to the version the user saw. Preserve that
             # version when a new time or venue needs a separate confirmation.
             if item['state']=='待处理':
@@ -376,15 +388,27 @@ def revision(item):
     hints = schedule_details(item)
     if hints:
         values.append(hints)
+    if item.get('cancelled'):
+        values.append(item['cancelled'])
     payload = json.dumps(values, separators=(',', ':'))
     return hashlib.sha256(payload.encode()).hexdigest()
+
+
+def record_cancellation(db, ident, previous, title, summary):
+    """Record an owner-confirmed cancellation of this one appointment in Orbit."""
+    item=db['items'].get(ident)
+    require(item and item.get('eventAt') and not item.get('deadline') and
+            not item.get('cancelled') and revision(item)==previous)
+    item['cancelled']=dict(title=text(title,64,True),summary=text(summary,180,True))
+    item['done']=True
+    item.pop('review',None)
 
 
 def toggle(db, data):
     require(set(data)=={'id','done','previous','revision'} and ID.fullmatch(data['id']))
     require(type(data['done']) is bool and type(data['previous']) is bool)
     item = db['items'].get(data['id'])
-    if not item or item['state']!='待处理' or item['done']!=data['previous'] or revision(item)!=data['revision']:
+    if not item or item.get('cancelled') or item['state']!='待处理' or item['done']!=data['previous'] or revision(item)!=data['revision']:
         return {'ok':False}
     item['done'] = data['done']
     if data['done']:

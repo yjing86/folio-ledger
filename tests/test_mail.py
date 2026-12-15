@@ -30,6 +30,26 @@ class MailTests(unittest.TestCase):
     def result(self):
         return mail.wait(self.home,0,self.day,lambda:self.now)
 
+    def test_owner_cancelled_appointment_stays_out_of_calendar_until_rescheduled(self):
+        self.item['eventAt']=self.item.pop('deadline')
+        self.publish()
+        old=mail.view(mail.load(self.home),self.now)['items'][0]
+        with mail.edit(self.home) as db:
+            mail.record_cancellation(db,old['id'],old['revision'],'已取消','本人确认取消原时段。')
+        self.publish()
+        new=mail.view(mail.load(self.home),self.now)['items'][0]
+        self.assertTrue(new['done'])
+        self.assertIsNone(new['eventAt'])
+        self.assertEqual(new['title'],'已取消')
+        self.assertNotEqual(new['revision'],old['revision'])
+        self.assertEqual(mail.load(self.home)['items'][old['id']]['eventAt'],old['eventAt'])
+        self.item['eventAt']='2031-01-08T08:00:00Z'
+        self.publish()
+        changed=mail.view(mail.load(self.home),self.now)['items'][0]
+        self.assertTrue(changed['review'])
+        self.assertFalse(changed['done'])
+        self.assertNotIn('cancelled',changed)
+
     def test_atomic_wait_and_no_yesterday(self):
         self.assertEqual(self.result()['status'],'timeout')
         self.publish(initial=True)
