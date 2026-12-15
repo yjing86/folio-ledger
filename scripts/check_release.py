@@ -50,7 +50,9 @@ scripts/reminders.swift
 scripts/reminders.plist
 scripts/apple.mjs
 scripts/continuity.mjs
+scripts/readiness.mjs
 tests/continuity.test.mjs
+tests/readiness.test.mjs
 src/features/portal/continuity.js
 src/features/reminders/apple.js
 tests/apple.test.mjs

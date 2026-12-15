@@ -45,3 +45,17 @@ test('initial mail, a missing brief and an offline page never imply a completed 
   for(const label of ['Gmail','Outlook','每日简报'])assert.equal(rows.find(row=>row.label===label).state,'wait')
   assert.equal(panel({local:false}).rows.length,1)
 })
+
+test('morning misconfiguration and phone freshness are independent of inbox status',()=>{
+  const stamp='2031-01-02T01:00:00Z'
+  const continuityView={status:()=>({state:'ready',asOf:stamp,published:stamp})}
+  for(const schedule of ['handoff','overlap','paused','review','separate']){
+    const {rows}=panel({continuityView,readiness:{schedule,snapshot:{state:'stale',asOf:stamp,verifiedAt:stamp}}})
+    assert.equal(rows.filter(x=>x.label==='手机查询').length,1)
+    assert.equal(rows.find(x=>x.label==='手机查询').state,'attention')
+    assert.equal(rows.find(x=>x.label==='晨间任务').state,'attention')
+  }
+  const {rows}=panel({continuityView,readiness:{schedule:'ready',snapshot:{state:'verified',asOf:stamp,verifiedAt:stamp}}})
+  assert.equal(rows.find(x=>x.label==='手机查询').summary,'已回读')
+  assert.equal(rows.some(x=>x.label==='晨间任务'),false)
+})

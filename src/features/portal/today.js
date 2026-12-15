@@ -27,7 +27,7 @@ const portal=(()=>{
     points:'m2 10 5-6h10l5 6-10 11ZM2 10h20M12 4l-4 6 4 11 4-11Z',
     warranty:'M12 2 4 5v6q0 7 8 11 8-4 8-11V5ZM9 12l2 2 4-5'
   }
-  let visible=false,health,jobs,mail,ledger,editions,request=0,lastDay='',lastRead=0
+  let visible=false,health,jobs,mail,readiness,ledger,editions,request=0,lastDay='',lastRead=0
   root.innerHTML=`
     <div class="fl-head">
       <div><h1 id="fl-hello"></h1><span id="fl-date"></span></div>
@@ -86,6 +86,13 @@ const portal=(()=>{
       </div>
       <section id="fl-data-pane">
       <p id="fl-observed" role="status"></p>
+      <details id="fl-handoff" hidden>
+        <summary>如何接管晨间任务</summary>
+        <p>在本项目的普通模式中发送以下内容。复制不会更改任何任务。</p>
+        <p id="fl-handoff-text">请按照项目内 data/workspace/morning/接管说明.md 更新现有 Orbit 每日任务，保留原对话和运行时间，确认旧邮件助手已暂停。不要新建任务。最后核对两项状态。</p>
+        <button id="fl-handoff-copy" type="button">复制接管说明</button>
+        <small id="fl-handoff-status" role="status"></small>
+      </details>
       <div id="fl-sources-list"></div>
       <div class="fl-row fl-inspect-actions"><button id="fl-backup">浏览器备份与迁移</button><button id="fl-copy" hidden>从本机补入记录</button><button id="fl-recheck">重新读取</button></div>
       <small>重新读取只检查本机已有记录。不会收取邮件、导入健康数据或生成简报。</small>
@@ -417,6 +424,7 @@ const portal=(()=>{
     lastRead=Date.now()
     await Promise.all([
       appleTasks.refresh().then(()=>{if(id===request)todo()}),
+      load('readiness',signal).then(data=>{if(id===request)readiness=data}),
       load('career-summary',signal).then(data=>{
         if(id!==request)return
         jobs=data?.available?data:null

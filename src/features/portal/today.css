@@ -389,7 +389,7 @@
 #fl-dismiss{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--soft)}
 #fl-inspect small,#fl-observed{display:block;font-size:12px;color:var(--muted);line-height:1.6}
 #fl-observed{margin:0 0 12px}
-#fl-sources-list a{border-top:1px solid var(--line);gap:10px;padding:12px 0;color:var(--ink);font-size:15px}
+#fl-sources-list :is(a,div)[data-source]{display:flex;align-items:center;border-top:1px solid var(--line);gap:10px;padding:12px 0;color:var(--ink);font-size:15px}
 #fl-sources-list a:hover b{color:var(--accent)}
 #fl-sources-list b{font-weight:600}
 #fl-sources-list span{flex:1;min-width:0}
@@ -437,3 +437,8 @@
 #today .fl-wellbeing p:last-child{margin-bottom:0}
 #today .fl-wellbeing .fl-plan{color:var(--ink);font-weight:510}
 @media(pointer:coarse){.fl-pick button{min-height:44px}}
+
+#fl-handoff{background:var(--soft);border-radius:13px;padding:12px 15px;margin-bottom:14px;line-height:1.6;font-size:14px}
+#fl-handoff summary{font-weight:600;color:var(--accent);cursor:pointer}
+#fl-handoff p{margin-top:9px;overflow-wrap:anywhere}
+#fl-handoff button{font-size:14px;color:var(--accent);min-height:36px;font-weight:600}

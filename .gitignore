@@ -38,7 +38,9 @@ node_modules/
 !/scripts/ical.mjs
 !/scripts/apple.mjs
 !/scripts/continuity.mjs
+!/scripts/readiness.mjs
 !/tests/continuity.test.mjs
+!/tests/readiness.test.mjs
 !/scripts/reminders.swift
 !/scripts/reminders.plist
 !/tests/apple.test.mjs

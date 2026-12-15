@@ -10,11 +10,38 @@
     const rows=[]
     function add(label,href,state,summary,detail){ rows.push({label,href,state,summary,detail}) }
     const mirror=typeof continuityView!=='undefined'&&continuityView.status()
+    const syncState=typeof readiness==='undefined'?undefined:readiness
+    const warnings={
+      handoff:['未接管','独立邮件助手已暂停，每日任务仍在等它。下次晨报可能缺少邮件和手机更新。'],
+      paused:['未运行','每日任务未启用。请在 Codex 中核对原任务，避免另建一份。'],
+      overlap:['可能重复','每日任务和独立助手都配置了邮件处理。请核对任务归属。'],
+      separate:['待整合','邮件仍由独立助手负责，手机请求未接入现有晨间任务。'],
+      review:['待核实','未能确认当前任务与接管计划一致。请核对原任务的状态、时间和归属。']
+    }
+    if(syncState===null)add('同步检查',null,'attention','读取失败','请重新读取本机状态')
+    if(syncState&&Object.hasOwn(warnings,syncState.schedule)){
+      const [summary,detail]=warnings[syncState.schedule]
+      add('晨间任务',null,'attention',summary,detail)
+    }
+    const snapshot=syncState?.snapshot
+    if(snapshot){
+      const pending=Date.parse(mirror?.updated)>Date.parse(snapshot.asOf)
+      const states={
+        stale:['attention','超过一天','请核对最近的同步结果'],
+        pending:['wait','新版本待核对','仍保留上次通过核对的内容'],
+        incomplete:['attention','部分缺失','请核对缺少的来源'],
+        review:['attention','待核对','无法核实最新的回读结果']
+      }
+      const checked=sourceDate(snapshot.verifiedAt)
+      const [level,caption,detail]=Object.hasOwn(states,snapshot.state)?states[snapshot.state]:
+        pending?['wait','本机有新修改','待下次处理']:['ok','已回读',checked?'回读于 '+checked:'']
+      add('手机查询',null,level,caption,[snapshot.asOf?'截至 '+sourceDate(snapshot.asOf):'',detail].filter(Boolean).join(' · '))
+    }
     if(mirror&&mirror.state!=='disabled'){
       const issue={available:'本机有未补入的记录',conflict:'有两份不同的记录，已暂停覆盖',failed:'未能核实本机副本，请重新读取'}[mirror.state]
       if(issue||mirror.updated)add('浏览器记录','#checks',issue?'attention':'ok',issue?'待核对':'本机已保存',
         issue||'最近变更 '+sourceDate(mirror.updated))
-      if(mirror.published){
+      if(mirror.published&&!snapshot&&syncState===undefined){
         const pending=Date.parse(mirror.updated)>Date.parse(mirror.asOf)
         add('手机查询','#today',mirror.incomplete?'attention':pending?'wait':'ok',
           mirror.incomplete?'有缺项':pending?'有新改动待同步':'已回读','数据截至 '+sourceDate(mirror.asOf))
@@ -74,14 +101,31 @@
     find('recheck').disabled=busy
     find('copy').hidden=continuityView.status().state!=='available'
     const list=find('sources-list'),active=list.contains(document.activeElement)?document.activeElement.dataset.source:null
-    const html=rows.map(({label,href,state,summary,detail})=>`<a href="${href}" data-level="${state}" data-source="${label}">
-      <span><b>${label}</b><small>${esc(detail)}</small></span><strong>${summary}</strong>${next}</a>`).join('')
+    const handoff=find('handoff')
+    handoff.hidden=readiness?.schedule!=='handoff'
+    const html=rows.map(({label,href,state,summary,detail})=>{
+      const meta=`data-level="${state}" data-source="${esc(label)}"`
+      const content=`<span><b>${esc(label)}</b><small>${esc(detail)}</small></span><strong>${esc(summary)}</strong>`
+      return href&&href!=='#today'?`<a href="${esc(href)}" ${meta}>${content}${next}</a>`:`<div ${meta}>${content}</div>`
+    }).join('')
     if(html!==renderedSources){
       list.innerHTML=html
       renderedSources=html
       if(active)Array.from(list.children).find(a=>a.dataset.source===active)?.focus({preventScroll:true})
     }
   }
+  find('handoff-copy').onclick=async()=>{
+    const message=find('handoff-text'),result=find('handoff-status')
+    try {
+      await navigator.clipboard.writeText(message.textContent)
+      result.textContent='已复制。请在此项目的普通模式中发送。'
+    }catch{
+      const selection=window.getSelection()
+      if(selection){selection.removeAllRanges();selection.selectAllChildren(message)}
+      result.textContent='请手动复制上方文字。'
+    }
+  }
+  inspect.addEventListener?.('close',()=>{find('handoff').open=false;find('handoff-status').textContent=''})
   find('sources').onclick=()=>{inspect.showModal();sourceStatus(find('refresh').hasAttribute('aria-busy'));inspect.scrollTop=0}
   find('dismiss').onclick=()=>inspect.close()
   inspect.onclick=e=>{if(e.target===inspect||e.target.closest('a'))inspect.close()}

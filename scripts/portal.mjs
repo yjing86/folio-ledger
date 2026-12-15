@@ -1,3 +1,4 @@
+import {readiness} from './readiness.mjs'
 // One loopback origin. The finance build, daily briefs and health store remain independent.
 import { calendarFile, withCalendarTime } from './ical.mjs'
 import {reminderService} from './apple.mjs'
@@ -176,7 +177,7 @@ function runtimeStamp(root,health,dataDir,demo,unified) {
     return [String(dev),String(ino)]
   }
   const identity=[directory(root),unified]
-  const files=['portal.mjs','ical.mjs','apple.mjs','continuity.mjs'].map(name=>join(project,'scripts',name))
+  const files=['portal.mjs','ical.mjs','apple.mjs','continuity.mjs','readiness.mjs'].map(name=>join(project,'scripts',name))
   if (health) {
     const code=resolve(health.page,'../..')
     identity.push(directory(code))
@@ -528,6 +529,10 @@ export async function createPortal({
         },8192)
       }
       if (req.method !== 'GET') return fail(405)
+      if (path === '/portal/readiness') {
+        const summary=demo||!unified?{schedule:null,snapshot:null}:readiness(resolve(root,'../data/workspace'))
+        return send(JSON.stringify(summary))
+      }
       if (path === '/portal/status') return send(JSON.stringify(req.url==='/portal/status?version=1'?version():status))
       if (path === '/portal/career' || path === '/portal/career-summary') {
         if (!careers.has(path)) careers.set(path, applications(path.endsWith('-summary')).finally(()=>careers.delete(path)))
