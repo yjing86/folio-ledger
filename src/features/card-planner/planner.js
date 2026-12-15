@@ -183,15 +183,29 @@ const planView = (() => {
       if(scope==='all'||!['wish','none'].includes(value))status.add(new Option(text,value))
     }
   }
-  setScope(scope)
+  const refinements=[...filters,order]
+  kind=viewPrefs.pick('plan.kind',kinds.map(k=>k[0]),kind)
+  setScope(viewPrefs.pick('plan.scope',tabs.map(t=>t[0]),scope))
+  for(const field of refinements)viewPrefs.restore('plan.'+field.id,field)
+  if(viewPrefs.flag('plan.expanded')){
+    $('planFilters').hidden=false
+    $('planMore').setAttribute('aria-expanded','true')
+  }
+  function rememberSelection(){
+    viewPrefs.save('plan.scope',scope)
+    viewPrefs.save('plan.kind',kind)
+    for(const field of refinements)viewPrefs.save('plan.'+field.id,field.value)
+  }
   function resetFilters(){
     search.value=order.value=kind=''
     for(const input of filters)input.value=''
+    rememberSelection()
   }
   function toggleFilters(){
     const panel=$('planFilters')
     panel.hidden=!panel.hidden
     $('planMore').setAttribute('aria-expanded',!panel.hidden)
+    viewPrefs.save('plan.expanded',!panel.hidden)
   }
   function schedule(){
     const pending=products.filter(p=>['wish','applied'].includes(state.cards[p.id]?.status))
@@ -515,6 +529,7 @@ const planView = (() => {
       case 'kind':
         if(button.dataset.plan==='scope')setScope(id)
         else kind=id
+        rememberSelection()
         renderProducts()
         reveal(root.querySelectorAll('.product'),30,8)
         break
@@ -541,7 +556,7 @@ const planView = (() => {
       case 'compare':comparison([...compare]);break
       case 'schedule':schedule();break
       case 'clear':compare.clear();syncSelections();break
-      case 'browse':setScope('all');renderProducts();break
+      case 'browse':setScope('all');rememberSelection();renderProducts();break
       case 'reset':resetFilters();renderProducts();break
     }
   })
@@ -549,7 +564,7 @@ const planView = (() => {
   modal.onclick=e=>{if(e.target===modal && (e.clientX<modal.getBoundingClientRect().left||e.clientX>modal.getBoundingClientRect().right||e.clientY<modal.getBoundingClientRect().top||e.clientY>modal.getBoundingClientRect().bottom))close()}
   modal.oncancel=e=>{e.preventDefault();close()}
   $('planMore').onclick=toggleFilters
-  for(const filter of [...filters,order])filter.onchange=renderProducts
+  for(const filter of refinements)filter.onchange=()=>{rememberSelection();renderProducts()}
   search.oninput=renderProducts
   $('planReset').onclick=()=>{resetFilters();renderProducts()}
   function show(){

@@ -92,6 +92,10 @@ const careerView=(()=>{
       if(values.includes(before))el(id).value=before
     }
     el('due').innerHTML=data.upcoming.slice(0,3).map(r=>`<button data-record="${esc(r.id)}"><span><b>${esc(r.company)}</b><small>${r.needsReview?'待复核 · ':''}${esc(r.event||'截止')}${r.estimated?' · 推算':''}</small></span><time>${deadline(r)}</time></button>`).join('')||'<p>暂无已知的后续任务截止时间</p>'
+    if(!prior){
+      tab=Number(viewPrefs.pick('career.tab',filters.map((_,i)=>String(i)),'0'))
+      for(const id of ['region','state','sort','kind','group'])viewPrefs.restore('career.'+id,el(id))
+    }
     const timedRoles=filters[2][1].length
     if(data.overdue||data.upcoming.length>3||data.upcoming.length>timedRoles)el('due').innerHTML+=`<div class="fl-row">${data.overdue?`<button data-tab="3">已过截止，${data.overdue} 项待核 ↗</button>`:''}${data.upcoming.length>3||data.upcoming.length>timedRoles?`<button data-tab="2">${timedRoles} 个岗位 · ${data.upcoming.length} 项截止</button>`:''}</div>`
     el('info').textContent=`共 ${data.submissions} 次提交，已合并 ${data.submissions-data.applied} 次同岗重投。${records.filter(r=>r.queue==='回执待核').length} 条自述已投待核，未计入已投岗位。${applied.filter(r=>!r.date).length} 个岗位暂无记录日期。`
@@ -125,6 +129,11 @@ const careerView=(()=>{
     el('details').scrollIntoView({behavior:reduced.matches?'instant':'smooth'})
   }
   let tab=0
+  const filterKeys=['region','state','sort','kind']
+  function rememberTable(){
+    viewPrefs.save('career.tab',String(tab))
+    for(const id of filterKeys)viewPrefs.save('career.'+id,el(id).value)
+  }
   function reset(){
     choice=null;tab=page=0
     for(const id of ['query','kind','region','state'])el(id).value=''
@@ -191,7 +200,10 @@ const careerView=(()=>{
   root.addEventListener('click',e=>{
     const btn=e.target.closest('button')
     if(!btn)return
-    if(btn.dataset.tab)selectTab(+btn.dataset.tab,!!btn.closest('#cr-due'))
+    if(btn.dataset.tab){
+      selectTab(+btn.dataset.tab,!!btn.closest('#cr-due'))
+      if(btn.closest('#cr-tabs'))rememberTable()
+    }
     if(btn.dataset.record){
       pick({title:'近期截止',ids:[btn.dataset.record]})
       const detail=el('results').querySelector('details')
@@ -199,10 +211,10 @@ const careerView=(()=>{
     }
   })
   el('chip').onclick=()=>{choice=null;page=0;render()}
-  el('reset').onclick=()=>{reset();render()}
+  el('reset').onclick=()=>{reset();rememberTable();render()}
   el('query').oninput=()=>{page=0;render()}
-  for(const id of ['region','state','sort','kind'])el(id).onchange=()=>{page=0;render()}
-  el('group').onchange=flow
+  for(const id of filterKeys)el(id).onchange=()=>{page=0;rememberTable();render()}
+  el('group').onchange=()=>{viewPrefs.save('career.group',el('group').value);flow()}
   el('prev').onclick=()=>{page--;render();go()}
   el('next').onclick=()=>{page++;render();go()}
   async function sync(){

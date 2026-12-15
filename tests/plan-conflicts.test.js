@@ -33,7 +33,7 @@ function tab(script,seed={}){
     watch(fn){changed=fn},getItem:key=>store.get(key)??null,
     setItem(key,value){store.set(key,value)}
   }
-  const view=runInNewContext(script+'\n'+(script===planner?'planView':'pointsView'),{
+  const view=runInNewContext(read('lib/views.js')+'\n'+script+'\n'+(script===planner?'planView':'pointsView'),{
     document:{getElementById:el},window:{addEventListener(){}},Option:class {},setInterval(){},
     config:{demo:true},motion(){},today:()=> '2026-12-14',registerZone:identity,
     zoneName:identity,monthLabel:identity,updateProgress(){},catalogData,bookStore,...seed

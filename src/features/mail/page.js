@@ -411,7 +411,15 @@ const mailView=(()=>{
     if(location.hash!==hash)location.hash=hash
     else render()
   }
-  for(const id of ['search','source','category'])el(id).oninput=()=>{page=0;render()}
+  mode=viewPrefs.pick('mail.mode',Object.keys(tabs).filter(k=>k!=='calendar'),'today')
+  for(const id of ['source','category'])viewPrefs.restore('mail.'+id,el(id))
+  function rememberFilters(){
+    for(const id of ['source','category'])viewPrefs.save('mail.'+id,el(id).value)
+  }
+  for(const id of ['search','source','category'])el(id).oninput=()=>{
+    if(id!=='search')rememberFilters()
+    page=0;render()
+  }
   el('choose').onclick=()=>{
     readExports()
     batch=batch?null:new Set(rows.filter(i=>key(i.at)>=Date.now()&&!i.estimated&&!(i.kind==='日程'?i.eventZone:i.deadlineZone)&&!exported.has(slotKey(i)))
@@ -427,7 +435,7 @@ const mailView=(()=>{
   })
   el('batch').onclick=()=>exportCalendar([...batch],'open')
   el('download').onclick=()=>exportCalendar([...batch],'download')
-  el('clear').onclick=()=>{reset();render()}
+  el('clear').onclick=()=>{reset();rememberFilters();render()}
   el('refresh').onclick=()=>sync(true)
   root.addEventListener('click',event=>{
     const button=event.target.closest('button')
@@ -436,6 +444,7 @@ const mailView=(()=>{
     if(d.calendar)return exportCalendar([d.calendar],'open')
     if(d.mode){
       mode=d.mode
+      if(mode!=='calendar')viewPrefs.save('mail.mode',mode)
       selection=null
       page=0
       history.replaceState(history.state,'',mode==='calendar'?'#mail/calendar':'#mail')

@@ -42,9 +42,12 @@ function selectCategory(selected) {
 searchCards.oninput = () => selectCategory(document.querySelector('#wallet nav [aria-pressed=true]'))
 noCards.querySelector('button').onclick = () => {
   searchCards.value = ''
-  selectCategory(filters[0])
+  filters[0].click()
 }
-for (const button of filters) button.onclick = () => selectCategory(button)
+for (const button of filters) button.onclick = () => {
+  viewPrefs.save('wallet.kind',button.dataset.kind||'')
+  selectCategory(button)
+}
 for (const card of cards) {
   const tile = card.querySelector('.tile')
   const stage = tile.querySelector('.stage')
@@ -78,4 +81,5 @@ dialog.oncancel = event => {
   event.preventDefault()
   closeCard()
 }
-selectCategory(filters[0])
+const savedKind=viewPrefs.pick('wallet.kind',Array.from(filters,b=>b.dataset.kind||''),'')
+selectCategory(Array.from(filters).find(b=>(b.dataset.kind||'')===savedKind)||filters[0])

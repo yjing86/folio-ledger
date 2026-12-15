@@ -65,7 +65,13 @@ const pointsView = (() => {
     if(n===0) return '今天最后使用'
     return isDue(b) ? '剩 '+n+' 天' : '最近到期'
   }
-  let filter='全部',missing=false,opened=null,screen=''
+  const groups=['全部','航空','酒店','银行']
+  let filter=viewPrefs.pick('points.kind',groups,'全部'),missing=viewPrefs.flag('points.missing'),opened=null,screen=''
+  if(missing)filter='全部'
+  function rememberFilter(){
+    viewPrefs.save('points.kind',filter)
+    viewPrefs.save('points.missing',missing)
+  }
   const flag = b => b.estimate?'预计':''
   function mark(p) {
     const paths={
@@ -93,7 +99,7 @@ const pointsView = (() => {
   }
   function show(){
     hero(timeline())
-    el('ptFilters').innerHTML=['全部','航空','酒店','银行'].map(k=>`<button data-filter="${k}" aria-pressed="${filter===k}">${k}<small>${programs.filter(p=>k==='全部'||k===p.type).length}</small></button>`).join('')
+    el('ptFilters').innerHTML=groups.map(k=>`<button data-filter="${k}" aria-pressed="${filter===k}">${k}<small>${programs.filter(p=>k==='全部'||k===p.type).length}</small></button>`).join('')
     const noDates = p=>!state(p).lots.length
     el('ptMissing').textContent='待补日期 '+programs.filter(noDates).length
     el('ptMissing').setAttribute('aria-pressed',missing)
@@ -320,8 +326,8 @@ const pointsView = (() => {
     const button=e.target.closest('button')
     if(!button) return
     const {action,filter:k,pt,index}=button.dataset
-    if(k){filter=k;missing=false;show();el('ptFilters').querySelector('[aria-pressed=true]').focus({preventScroll:true});return}
-    if(button.id==='ptMissing'){missing=!missing;filter='全部';show();return}
+    if(k){filter=k;missing=false;rememberFilter();show();el('ptFilters').querySelector('[aria-pressed=true]').focus({preventScroll:true});return}
+    if(button.id==='ptMissing'){missing=!missing;filter='全部';rememberFilter();show();return}
     switch(action){
       case 'detail': detail(get(pt));break
       case 'list': list();break

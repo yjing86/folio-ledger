@@ -31,6 +31,9 @@ function createInventory({rows,categoryGroup,fmt,cents,fx,today,iso,esc,view,rat
   const scopes={all:'全部',active:'在用',idle:'闲置',retired:'已退役',favorite:'收藏',review:'待核对'}
   const sorts={daily:'日均从高到低',recent:'最近购入',expensive:'成本从高到低',days:'使用最久',warranty:'保修到期顺序',name:'按名称'}
   const prefKey='folio-device-view'
+  scope=viewPrefs.pick('assets.scope',Object.keys(scopes),scope)
+  category=viewPrefs.pick('assets.category',categories(),category)
+  native=viewPrefs.pick('assets.currency',store.all().map(a=>a.currency),native)
   try{
     const pref=JSON.parse(bookStore.getItem(prefKey))
     if(pref?.mode==='list')mode='list'
@@ -72,7 +75,12 @@ function createInventory({rows,categoryGroup,fmt,cents,fx,today,iso,esc,view,rat
     cache=store.all().map(model.evaluate)
   }
   const matches=(i,s)=>s==='all'||(s==='favorite'?i.a.favorite:s==='review'?i.review:i.status===s)
-  function reset(){scope='all';category=term=native=''}
+  function rememberScope(){
+    viewPrefs.save('assets.scope',scope)
+    viewPrefs.save('assets.category',category)
+    viewPrefs.save('assets.currency',native)
+  }
+  function reset(){scope='all';category=term=native='';rememberScope()}
   function list(){
     const fold=value=>value.normalize('NFKC').toLowerCase().replace(/[\s·()，,\-]/g,'')
     const terms=term.trim().split(/\s+/).map(fold).filter(Boolean)
@@ -235,8 +243,8 @@ function createInventory({rows,categoryGroup,fmt,cents,fx,today,iso,esc,view,rat
       <div id="as-items"></div>
       <div class="as-end">${rateBar()}<small>净投入按购入价加价外费用、减转卖回款计算。日均按自然日分摊，退役后冻结。设备不重复记账，配图仅作型号参考。</small></div>`
     $('query').oninput=e=>{term=e.target.value;render()}
-    $('category').onchange=e=>{category=e.target.value;render(true)}
-    $('native').onchange=e=>{native=e.target.value;render(true)}
+    $('category').onchange=e=>{category=e.target.value;rememberScope();render(true)}
+    $('native').onchange=e=>{native=e.target.value;rememberScope();render(true)}
     $('sort').onchange=e=>{sort=e.target.value;remember();render(true)}
     $('unit').onchange=e=>{base=e.target.value;remember();read();render()}
     render(true)
@@ -262,11 +270,12 @@ function createInventory({rows,categoryGroup,fmt,cents,fx,today,iso,esc,view,rat
     const b=e.target.closest('button')
     if(!b)return
     const id=b.closest('[data-device]')?.dataset.device||selected
-    if(b.dataset.scope){scope=b.dataset.scope;render(true);return}
+    if(b.dataset.scope){scope=b.dataset.scope;rememberScope();render(true);return}
     if(b.dataset.layout){mode=b.dataset.layout;remember();render(true);return}
     if(b.hasAttribute('data-segment')){
       category=category===b.dataset.segment?'':b.dataset.segment
       $('category').value=category
+      rememberScope()
       render(true)
       return
     }
