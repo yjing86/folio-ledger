@@ -116,6 +116,12 @@ async page=>{
     await tab.reload()
     assert(chosen&&await rewardPeriod.inputValue()===chosen,'Reward year reset')
     await rewardPeriod.selectOption('')
+    const rewardUnit=$('#reward-tools .fn-unit')
+    await rewardUnit.selectOption('USD')
+    assert(await $('.rw-bank-head').count()===1&&!await $('.rw-banks').count(),'Single bank kept a redundant chart')
+    assert(!await $('.rw-tax,.rw-raw').count()&&await $('.bonusRow').count()===1,'Single currency summary duplicates the receipt')
+    await rewardUnit.selectOption('ALL-CNY')
+    assert(await $('.rw-raw').count()===1,'Converted reward lost its original amount')
 
     const routes=['today','home','ledger','investments','cards','plan','points','rewards',
       'mail','mail/calendar','career','health','health/meals','assets','checks']

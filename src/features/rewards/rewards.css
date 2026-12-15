@@ -13,7 +13,6 @@
 .rw-summary button:focus-visible{outline:2px solid var(--hero-plot);outline-offset:-3px}
 .rw-net b{font-size:clamp(30px,3.35vw,44px);letter-spacing:-.042em}
 .rw-tax b{font-size:clamp(22px,2.1vw,31px)}
-.rw-tax:disabled{cursor:default}
 .rw-native{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 .rw-native span{font-weight:560;white-space:nowrap;color:var(--hero-title);letter-spacing:.02em}
 .rw-native small{font-size:12px;margin-left:3px;font-weight:420}
@@ -22,7 +21,12 @@
 .rewardLayout{display:grid;grid-template-columns:minmax(340px,.89fr) minmax(0,1.6fr);align-items:start;gap:var(--gap);margin:var(--gap) 0}
 .rewardLayout header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
 .rewardLayout h2{margin:0}
-#rw-reset:disabled{color:var(--muted);font-weight:400;cursor:default;text-decoration:none}
+.rewardLayout:not(:has(.rw-banks)),.rw-body:not(:has(.wheelPanel)){grid-template-columns:minmax(0,1fr)}
+#rw-reset[hidden]{display:none}
+#rewards .rw-summary:has(>:only-child){grid-template-columns:minmax(0,1fr)}
+@media(min-width:651px){
+  #rewards .rw-summary:has(>:nth-child(2):last-child){grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+}
 #rewards .rw-list{padding-bottom:10px}
 .rw-body{display:grid;gap:14px;align-items:center}
 .wheelPanel{display:grid;place-items:center;container-type:inline-size}
@@ -83,6 +87,8 @@
   #rewards .rw-summary{grid-template-columns:1.1fr 1fr;padding:18px 0;align-items:start}
   .rw-summary>*.rw-net{grid-column:1/-1;margin:0 17px 16px;padding:0 0 14px;border-bottom:1px solid var(--hero-line);gap:3px}
   .rw-net b{font-size:35px}
+  .rw-summary>.rw-net:only-child{margin-bottom:0;padding-bottom:0;border-bottom:0}
+  .rw-summary>:nth-child(2):last-child{grid-column:1/-1;border-left:0}
   .rw-tax b{font-size:19px}
   .rw-raw{border:none}
   .rw-native{gap:4px;flex-wrap:wrap}

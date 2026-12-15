@@ -72,7 +72,9 @@
     const excluded=scope.length-paid.length
     const base=currency
     const {groups,native,taxes,total,estimated,missing}=rewardSummary(paid,base)
-    if(!groups.some(g=>g.bank===rewardBank))rewardBank=''
+    const compare=groups.length>1
+    const showDial=groups.filter(g=>g.total>0).length>1
+    if(!compare||!groups.some(g=>g.bank===rewardBank))rewardBank=''
     const open=rows=>view({ids:new Set(rows.map(r=>r.id)),base})
     const display=(n,size,absent)=>absent&&size===absent?'待折算':fmt(n,base)
     const missingTax=taxes.filter(t=>!t.quote).length
@@ -89,6 +91,7 @@
     tools.querySelector('button').disabled=!paid.length
     if(previousFocus)tools.querySelector('[aria-label="'+previousFocus+'"]')?.focus({preventScroll:true})
     if(!paid.length){
+      tools.querySelector('button').onclick=null
       root.innerHTML='<section class="box">'+empty(excluded?'非人民币折算从 2026 年开始，请选择原币或人民币。':eligible.length?'当前筛选没有到账奖励':'暂无已到账奖励')+'</section>'
       if(eligible.length){
         const reset=document.createElement('button')
@@ -101,24 +104,27 @@
     const stats=[paid.length+' 笔到账',groups.length+(groups.some(g=>g.bank==='未标明银行')?' 个分组':' 家银行')]
     if(estimated)stats.push('含 '+estimated+' 笔估算')
     const originals=[...native].sort((a,b)=>b[1].length-a[1].length)
+    const showNative=originals.length>1||originals[0]?.[0]!==base||missing.length>0
     const nativeRows=originals.map(([code,rows])=>'<button class="rw-native"><span>'+esc(code)+' <small>'+rows.length+' 笔</small></span><b>'+esc(fmt(sum(rows),code))+'</b></button>').join('')
-    const taxesHelp=missingTax?missingTax+' 笔税款待折算':taxes.length?
-      (taxes.some(t=>t.code!==base)?'原币 '+taxOriginal+' · ':'')+'按凭证，已扣除':'暂无预扣凭证'
+    const taxesHelp=missingTax?missingTax+' 笔税款待折算':
+      (taxes.some(t=>t.code!==base)?'原币 '+taxOriginal+' · ':'')+'按凭证，已扣除'
+    const comparison=compare?'<section class="box rw-banks"><header><h2>银行分布</h2>'+
+      (showDial?'<small>按净到账占比</small>':'')+'</header><div class="rw-body">'+
+      (showDial?'<div class="wheelPanel"></div>':'')+'<div class="rw-legend"></div></div></section>':''
     root.innerHTML='<section class="rw-summary box" aria-label="奖励汇总">'+
       '<button class="rw-net"><span>'+(missing.length?'已折算净到账':'净到账合计')+' · '+base+'</span>'+
       '<b>'+display(total,paid.length,missing.length)+'</b><small>'+stats.join(' · ')+'</small></button>'+
-      '<div class="rw-raw"><span>原币到账</span>'+nativeRows+'</div>'+
-      '<button class="rw-tax" '+(taxes.length?'':'disabled')+'><span>已预扣税 · '+base+'</span><b>'+
-      (taxes.length?display(taxAmount,taxes.length,missingTax):'—')+'</b><small>'+esc(taxesHelp)+'</small></button></section>'+
+      (showNative?'<div class="rw-raw"><span>原币到账</span>'+nativeRows+'</div>':'')+
+      (taxes.length?'<button class="rw-tax"><span>已预扣税 · '+base+'</span><b>'+
+        display(taxAmount,taxes.length,missingTax)+'</b><small>'+esc(taxesHelp)+'</small></button>':'')+'</section>'+
       (excluded?'<p>非人民币折算从 2026 年开始，另有 '+excluded+' 笔早期奖励可切换到人民币或原币查看。</p>':'')+
       (missing.length?'<button class="rw-missing">'+missing.length+' 笔缺少 '+base+' 汇率，未计入折算合计和占比。查看明细 ↗</button>':'')+
-      '<div class="rewardLayout"><section class="box rw-banks"><header><h2>银行分布</h2><small>按净到账占比</small></header>'+
-      '<div class="rw-body"><div class="wheelPanel"></div><div class="rw-legend"></div></div></section>'+
+      '<div class="rewardLayout">'+comparison+
       '<section class="box rw-list"><header><h2>到账明细</h2><button class="fn-link" id="rw-reset"></button></header>'+
       '<div id="rw-groups"></div></section></div>'+(combined?rateBar():'')
     root.querySelector('.rw-net').onclick=()=>open(paid)
     root.querySelectorAll('.rw-native').forEach((b,i)=>b.onclick=()=>open(originals[i][1]))
-    root.querySelector('.rw-tax').onclick=()=>open(taxes.map(t=>t.row))
+    if(taxes.length)root.querySelector('.rw-tax').onclick=()=>open(taxes.map(t=>t.row))
     if(missing.length)root.querySelector('.rw-missing').onclick=()=>open(missing)
     if(combined){
       if(wasOpen)root.querySelector('.fx-info').open=true
@@ -159,11 +165,15 @@
       return b
     }
     groups.forEach((g,i)=>{
-      const color=colors[i%colors.length],b=document.createElement('button')
-      b.className='rw-bank';b.style.setProperty('--bank-color',color)
-      b.innerHTML='<i></i><span>'+esc(g.bank)+'<small>'+g.items.length+' 笔 · '+share(g)+'</small></span><b>'+groupAmount(g)+'</b>'
-      b.onclick=()=>pick(i)
-      legend.append(b)
+      const color=colors[i%colors.length]
+      if(legend){
+        const b=document.createElement('button')
+        b.className='rw-bank';b.style.setProperty('--bank-color',color)
+        const detail=showDial?' · '+share(g):g.missing?' · 待折算':''
+        b.innerHTML='<i></i><span>'+esc(g.bank)+'<small>'+g.items.length+' 笔'+detail+'</small></span><b>'+groupAmount(g)+'</b>'
+        b.onclick=()=>pick(i)
+        legend.append(b)
+      }
       const section=document.createElement('section'),head=document.createElement('button')
       section.style.setProperty('--bank-color',color)
       head.className='rw-bank-head'
@@ -172,19 +182,20 @@
       section.append(head,...g.items.map(item=>line(item,g.bank)))
       sections.append(section)
     })
-    const chart=buildRewardDial(root.querySelector('.wheelPanel'),groups,legend.children,base,fmt,pick)
+    const chart=showDial?buildRewardDial(root.querySelector('.wheelPanel'),groups,legend.children,base,fmt,pick):null
     function selectBank(){
       const selected=groups.findIndex(g=>g.bank===rewardBank)
       groups.forEach((g,i)=>{
-        legend.children[i].setAttribute('aria-pressed',String(i===selected))
+        legend?.children[i].setAttribute('aria-pressed',String(i===selected))
         sections.children[i].hidden=selected>=0&&selected!==i
       })
       const jump=tools.querySelector('button')
       jump.textContent=selected>=0?'本行明细 ↗':'查看明细 ↗'
       jump.onclick=()=>open(selected>=0?rowsOf(groups[selected]):paid)
-      reset.textContent=selected>=0?'显示全部银行':'共 '+paid.length+' 笔'
+      reset.hidden=selected<0
+      reset.textContent='显示全部银行'
       reset.disabled=selected<0
-      chart(selected)
+      chart?.(selected)
     }
     function pick(i){
       rewardBank=groups[i]?.bank===rewardBank?'':groups[i]?.bank||''
