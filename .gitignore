@@ -33,6 +33,10 @@ node_modules/
 
 !/scripts/portal.mjs
 !/scripts/ical.mjs
+!/scripts/apple.mjs
+!/scripts/reminders.swift
+!/scripts/reminders.plist
+!/tests/apple.test.mjs
 !/tests/ical.test.mjs
 !/scripts/start-portal.command
 !/tests/portal.test.mjs

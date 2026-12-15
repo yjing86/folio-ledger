@@ -41,6 +41,11 @@ scripts/mail.py
 tests/test_mail.py
 scripts/portal.mjs
 scripts/ical.mjs
+scripts/reminders.swift
+scripts/reminders.plist
+scripts/apple.mjs
+src/features/reminders/apple.js
+tests/apple.test.mjs
 tests/ical.test.mjs
 scripts/start-portal.command
 skills/folio-daily-brief/SKILL.md

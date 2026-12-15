@@ -16,6 +16,7 @@ const portal=(()=>{
   }
   const area={life:'生活',finance:'财务',health:'健康',career:'求职',mail:'邮件'}
   const actionIcons={
+    apple:'M10 6h11M10 12h11M10 18h11M3 6l1.4 1.5L7 4.7M3 12l1.4 1.5L7 10.7M3 18l1.4 1.5L7 16.7',
     career:'M3 6h18v15H3ZM8 6V3h8v3M3 11q9 5 18 0M12 12v3',
     mail:'M3 5h18v14H3zM3 6l9 7 9-7',
     payments:'M2 6h20v13H2zM2 10h20M6 15h4',
@@ -303,7 +304,9 @@ const portal=(()=>{
   function todo(){
     const {counts,review,choices}=reminderSummary()
     const {actions}=actionDay()
+    const apple=appleTasks.summary()
     const work=[
+      ['apple',apple.label,apple.count,'apple'],
       ['career','已过截止的投递待核对',jobs?.overdue,'expired'],
       ['meals','饮食同步冲突',health?.conflicts,'health/meals'],
       ['choices',choices[0]&&choices.length===1?choices[0]:'选择返现类别',choices.length,'checks'],
@@ -337,6 +340,7 @@ const portal=(()=>{
       btn.dataset.keep=kind+':'+target
       btn.innerHTML=`<span class="fl-chip fl-${kind}">${svg(actionIcons[kind])}</span>${text}<b>${n}</b>${next}`
       btn.onclick=()=>{
+        if(target==='apple')return appleTasks.open()
         if(target==='expired')return careerView.open('expired')
         if(target==='ledger')return finance.view({status:'待确认'})
         if(target==='checks'){
@@ -437,6 +441,7 @@ const portal=(()=>{
     sourceStatus(true)
     lastRead=Date.now()
     await Promise.all([
+      appleTasks.refresh().then(()=>{if(id===request)todo()}),
       load('career-summary',signal).then(data=>{
         if(id!==request)return
         jobs=data?.available?data:null

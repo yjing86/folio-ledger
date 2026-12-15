@@ -1,5 +1,6 @@
 // One loopback origin. The finance build, daily briefs and health store remain independent.
 import { calendarFile, withCalendarTime } from './ical.mjs'
+import {reminderService} from './apple.mjs'
 import { createServer } from 'node:http'
 import { createHash, randomUUID } from 'node:crypto'
 import { execFile } from 'node:child_process'
@@ -155,7 +156,7 @@ function runtimeStamp(root,health,dataDir,demo,unified) {
     return [String(dev),String(ino)]
   }
   const identity=[directory(root),unified]
-  const files=['portal.mjs','ical.mjs'].map(name=>join(project,'scripts',name))
+  const files=['portal.mjs','ical.mjs','apple.mjs'].map(name=>join(project,'scripts',name))
   if (health) {
     const code=resolve(health.page,'../..')
     identity.push(directory(code))
@@ -326,6 +327,7 @@ export async function createPortal({
   const stamp = runtimeStamp(root,health,dataDir,demo,unified)
   const page = dashboard(root,demo,stamp)
   const focus = focusStore(root,demo)
+  const apple = reminderService(resolve(root,'../data/workspace'),demo||!unified)
   const filename = demo ? '/demo.html' : '/index.html'
   const status = {app:'folio',demo,health:!!health}
   const version = () => ({...status,workspace:stamp.workspace,runtime:stamp.runtime,
@@ -433,6 +435,14 @@ export async function createPortal({
       if (path === '/portal/mail/calendar') return await calendarRequest(req,res,send,fail)
       if (path === '/portal/mail') return await mailRequest(req,send,fail)
       if (path === '/portal/focus') return await focusRequest(req,focus,send,fail)
+      if (path === '/portal/reminders') {
+        if(req.method==='GET')return send(JSON.stringify(await apple.list(req.url.endsWith('?refresh=1'))))
+        return await readChange(req,fail,async input=>{
+          const data=await apple.change(input)
+          if(data.status==='invalid')return fail(400)
+          return send(JSON.stringify(data))
+        },8192)
+      }
       if (req.method !== 'GET') return fail(405)
       if (path === '/portal/status') return send(JSON.stringify(req.url==='/portal/status?version=1'?version():status))
       if (path === '/portal/career' || path === '/portal/career-summary') {

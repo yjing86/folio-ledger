@@ -10,6 +10,35 @@
     <button type="button" id="now">本月</button>
   </div>
 </div>
+<details id="appleTasks" hidden>
+  <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6h11M10 12h11M10 18h11M3 6l1.4 1.5L7 4.7M3 12l1.4 1.5L7 10.7M3 18l1.4 1.5L7 16.7"/></svg>
+    <strong>苹果提醒事项</strong><span id="appleTotals"></span>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+  </summary>
+  <div class="ob-apple-tools">
+    <select id="appleWhen" aria-label="按日期筛选"><option value="open">今天和已逾期</option><option value="today">今天</option><option value="late">已逾期</option><option value="next">以后</option><option value="anytime">无日期</option><option value="all">全部未完成</option></select>
+    <select id="appleList" aria-label="按苹果清单筛选"><option value="">所有清单</option></select>
+    <input id="appleQuery" type="search" aria-label="搜索未完成提醒" placeholder="搜索提醒">
+    <button id="appleRefresh" type="button">刷新</button>
+    <button id="appleAdd" type="button">＋ 新建</button>
+  </div>
+  <div id="appleFeedback" role="status"></div>
+  <div id="appleRows"></div>
+  <button id="appleMore" type="button" hidden>显示更多</button>
+</details>
+<dialog id="appleEdit" aria-labelledby="appleAction">
+  <form>
+    <h2 id="appleAction">新建苹果提醒</h2>
+    <p id="appleExplain"></p>
+    <label>提醒内容<input id="appleTitle" maxlength="300" required autocomplete="off"></label>
+    <div class="ob-apple-date">
+      <label>日期<input type="date" id="appleDate"></label>
+      <label>时间<input type="time" id="appleTime"></label>
+    </div>
+    <p id="appleResponse" role="alert"></p>
+    <footer><button id="appleCancel" type="button">取消</button><button id="appleSubmit" type="submit">保存到提醒事项</button></footer>
+  </form>
+</dialog>
 <button type="button" id="noticeToggle" aria-controls="checkNotices" aria-expanded="false" hidden>
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v4m10-4v4M3 10h18M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2zM7 15h4"/></svg>
   <span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>

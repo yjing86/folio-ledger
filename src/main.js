@@ -87,6 +87,8 @@ function showPage(){
   requestAnimationFrame(()=>window.scrollTo(0,0))
   if(current==='#plan')planView.show()
   if(current==='#points')pointsView.show()
+  if(current==='#checks')appleTasks.refresh()
+  else appleTasks.close()
   if(current==='#health')healthView.show(location.hash.split('/')[1])
   else healthView.hide()
   if(current==='#mail')mailView.show(location.hash==='#mail/calendar')
