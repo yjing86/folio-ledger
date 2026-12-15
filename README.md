@@ -1,8 +1,12 @@
 # Orbit
 
-Orbit is a local-first personal workspace with a Simplified Chinese web interface. **今日** brings a daily AI briefing, review tasks and current snapshots together. **财务**, **求职**, **健康**, **设备** and **提醒** open the underlying workspaces. Use Command-K or Control-K to find a feature, start a transaction or log a meal.
+Orbit is a local-first workspace with a Simplified Chinese interface. **今日** shows priority tasks, the daily brief and snapshots of finances, applications, health and equipment. Press Command-K or Control-K to find a section, start an entry or search the ledger. On compact screens, **更多** opens job applications, equipment and reminders.
 
 [Daily briefing](skills/folio-daily-brief/SKILL.md) · [Finance review](skills/folio-daily-review/SKILL.md) · [iPhone shortcuts](shortcuts/README.md) · [Monthly reports](#monthly-reports) · [Equipment](#equipment)
+
+## Try the demo
+
+Use Node.js 20.11+ and Python 3.10+ with an IANA time zone database. Run `npm run preview` and open [the local demo](http://127.0.0.1:4821/). It uses generated examples and a separate browser storage prefix. The journal is an optional local service. No runtime package installation is required.
 
 ## Web assistant
 
@@ -10,7 +14,7 @@ Orbit retains the original Folio storage keys, loopback address and signed short
 
 For the unified layout, link `app/本地数据` to `../data/finance` so standalone pages can resolve images. The server only accepts referenced artwork under that exact target and rejects links below it. Keep the ledger, original reports, generated pages and local configuration out of Git.
 
-With Node.js 20.11 or later and Python 3.10 or later, run `npm run preview` to build the sample dashboard and serve it at `http://127.0.0.1:4821/`. The preview uses fictional data and ephemeral focus preferences. For personal use, configure the private data source, run `npm run build`, then `npm start`. The macOS launcher `scripts/start-portal.command` starts the service and opens `http://127.0.0.1:4820/`. Leave the service running while using the site. It is intended for a trusted, single-user computer. Do not expose its port to the network or host the generated pages publicly.
+For personal use, configure the private data source, run `npm run build`, then `npm start`. The macOS launcher `scripts/start-portal.command` starts the service and opens `http://127.0.0.1:4820/`. Leave the service running while using the site. It is intended for a trusted, single-user computer. Do not expose its port to the network or host the generated pages publicly.
 
 - **Daily briefs.** A separately scheduled Codex session uses the [briefing skill](skills/folio-daily-brief/SKILL.md) to verify sources and write a dated edition. The web server displays it and six preceding calendar days. The author can choose priorities, snapshot order, timelines, charts, comparisons and checklists. Missing or unavailable editions are labeled. The server does not contact a model. **我想关注** saves topics for the next review in `../data/workspace/preferences/focus.json`. Briefings live in `../data/workspace/briefings/` by default. Keep both outside version control.
 - **Finance.** The static build still supports the original ledger, cards, rewards, points, application planning, reports and equipment. Browser edits belong to the exact origin. To move from a local file, use **迁移旧版浏览器记录** in the original browser, export the private file, then open the same control at the new address. Review the counts before importing. Existing destination records take precedence. Treat the transfer file as sensitive.
@@ -89,6 +93,14 @@ All paths below are relative to the selected data directory. The Chinese names a
 | `薅羊毛/银行奖励.json` | Bank reward receipts linked to existing transaction IDs |
 | `积分/`, `待办卡/`, `卡面/` | Loyalty accounts and policies, card products, and local artwork |
 | `卡片.json` in each card or credit account directory | Account details, fee rules, and payment checks |
+
+### Wallet and reminder keys
+
+A US deposit bundle uses separate `checking` and `savings` objects. A standalone debit card uses one record with `bank`, `name`, `network`, `last4`, `art`, `fee`, `rules` and `note`. Keep the suffix a four-character string. Set `defaultChecked` only for a confirmed waiver and use `openedMonth` (`YYYY-MM`) to keep the card out of earlier reviews. A month-keyed `rewardSelections` object records category choices without posting income.
+
+A debit card with a matching catalog `productId` and `openedMonth` appears in application history. Its wallet status takes precedence over an earlier wish and keeps the browser note. It creates one fee review, with no credit repayment or 5/24 entry.
+
+Do not rename existing review keys. When a new account would reuse a suffix for the same check type, assign a permanent `reminderId` to the new record. Use lowercase ASCII letters, digits, underscores and hyphens, starting with a letter or digit. The build stops on collisions before replacing the page.
 
 ### Browser edits and backups
 
@@ -201,6 +213,8 @@ Each object passed to `add` requires the following string fields. The optional `
 
 ## Daily review
 
+For a non-payment screenshot sent directly outside the shortcut inbox, use `python3 scripts/transactions.py note-image SHA256 PATH` with the [same redacted note format](skills/folio-daily-review/references/receipts.md). The runner checks the reviewed file digest, leaves the original in place and recognizes future shares of the same bytes.
+
 The [Folio daily review skill](skills/folio-daily-review/SKILL.md) covers transaction matching, non-payment updates, exchange rates, verification and a private daily summary. To use it locally, point a Codex task in this checkout to that file or install the entire skill folder in your Codex skills directory. Schedule the task separately for the desired time. Cloning this repository never schedules a job or shares an inbox.
 
 A standalone note about a card, deadline or loyalty account may be filed without a transaction. After confirming the relevant local update, run `python3 scripts/transactions.py note HASH1 [HASH2 ...]` with a JSON object on standard input, such as `{"分类":"积分","摘要":"已更新有效期"}`. This archives the source digests in `日常记账/财务事项/` and shares the same deduplication checks as payments. Leave incomplete hints in the inbox for a later match.
@@ -208,6 +222,8 @@ A standalone note about a card, deadline or loyalty account may be filed without
 The task reports changes, totals by currency, pending decisions and verification results. Local copies belong in `日常记账/每日总结/` inside the private data folder. A quiet day still receives a short report.
 
 ## AI insights
+
+Start a routine review with `python3 scripts/insights.py --daily`. A current fingerprint produces a short status. On a change, the comparison uses the same elapsed days in each of the previous twelve months. Missing months and unpriced periods suppress the average. For brief deduplication, `python3 scripts/briefing.py context` returns the date, time zone, recent titles and unreadable dates.
 
 Run `python3 scripts/insights.py` to generate a summary of posted file records with identifying fields removed. The summary still contains financial figures. A separately configured Codex task can use it to write suggestions when the data changes.
 
@@ -217,16 +233,26 @@ Rebuild the page after validation. Finance suggestions appear at the top of the 
 
 ## Development and release checks
 
-The build expands `@include` directives under `src/`, then injects data. Edit the source files and rebuild to see changes.
+The build expands `@include` directives under `src/`, then injects literal data. Use `python3 scripts/build.py --page-only` for interface changes. It atomically replaces the generated page and leaves saved reports alone. Use `npm run build` after a data import to refresh the reports as well.
 
 | Location | Responsibility |
 | --- | --- |
 | `src/index.html`, `src/main.js` | Page structure, navigation, and initialization |
 | `catalog/us-debit.json` | Public US debit products with review dates and official sources. A local definition with the same ID takes precedence. |
-| `src/features/` | Dashboard, transaction editor, reports, rewards, wallet, card planner, loyalty accounts, and reminders |
+| `src/features/` | UI modules for today, finance, mail, applications, the journal bridge, equipment and reminders |
 | `src/lib/`, `src/styles/` | Time zones, exchange rates, preferences, motion, themes, and layout |
 | `scripts/build.py`, `scripts/folio/` | Static build, data selection, classification, reconciliation, and report calculations |
 | `shortcuts/`, `skills/` | Portable Apple workflows, generator and daily review instructions |
-| `tests/` | Ledger, bank reward, receipt import, insight, and annual settlement tests |
+| `tests/` | Python, Node and optional browser checks |
 
-With Node.js 20.11 or later, run `npm test` to build and verify the demo and run the JavaScript tests. Use `python3 scripts/check_release.py` to check the Git index against the source allowlist and rebuild the demo from staged files in a temporary directory. Review the staged diff before pushing. The release check pins the two reviewed shortcut archives by SHA-256. Never force-add personal data, generated pages, receipts, reports or other media.
+Run `npm test` for the demo build, Python and Node tests, and script checks. Run `npm run check:release` before pushing. It checks the Git index against a source allowlist, scans for sensitive data, pins the reviewed shortcuts by SHA-256 and verifies an isolated checkout. Review the staged diff separately. Keep personal data, generated pages, receipts, reports and private media out of Git.
+
+For an optional browser check, start the demo, then run these commands from the repository root in another terminal with Playwright CLI available.
+
+```sh
+playwright-cli open http://127.0.0.1:4821/
+playwright-cli run-code "$(cat tests/browser-smoke.js)"
+playwright-cli close
+```
+
+The scenario requires the demo flag and a loopback address. It opens a fresh browser context, blocks off-origin requests and checks search, reminders, filters, theme changes and responsive navigation.
