@@ -15,6 +15,7 @@ Work in the app checkout with `scripts/transactions.py` and the private 设置.j
 
 - Follow the category rules in scripts/folio/reconciliation.py and src/features/ledger/categories.js. Use 收入 for cash in, 支出 for cash out, and 退款 with the original expense category for purchase refunds. Keep bank rewards linked once. Never infer an annual investment result from a portfolio screenshot.
 - Classify explicit family support as 家庭支持 and a housing fund withdrawal as 公积金提取. Both are transfers in. Refundable deposits, returns of deposits and reimbursements are separate from personal income and consumption. Distinguish prepayment from final purchase.
+- Count spendable receipts and actual purchases once. Skip own transfers, card repayments for posted purchases, currency exchanges and investment principal. If a trace is needed, use paired 资金往来 entries with one reference, preserving both original currencies. Do not invent an unseen leg. Split actual fees and interest, keep investment results for annual settlement. A generic transfer may pay someone else.
 - Apply 给对象 only on explicit confirmation. Keep the purchase category independent.
 
 Revisit recent archived receipts and unresolved equipment links even on quiet days. Use [equipment](references/equipment.md) for confirmed high-value durables, extras, repairs, disposals and failed links. Never post a bill twice.

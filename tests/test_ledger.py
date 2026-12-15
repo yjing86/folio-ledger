@@ -24,6 +24,19 @@ def data(name):
     return json.loads((DATA/name).read_text(), parse_float=Decimal)
 
 
+def test_internal_movements():
+    base = dict(日期='2026-01-01', 备注='', 分类='其它', 金额='75', 类型='支出')
+    for text, purpose in [('买入基金', '投资本金'), ('内部转账', '账户转账'), ('还信用卡', '信用卡还款')]:
+        assert classification.classify(dict(base, 备注=text)) == purpose
+    for desc in ('转账付饭费', '基金申购手续费', '理财利息', '信用卡还款利息'):
+        assert classification.classify(dict(base, 备注=desc)) not in TRANSFERS
+    records = [dict(base, 分类=c, 类型=d) for c in ('账户转账', '投资本金', '信用卡还款')
+               for d in ('收入', '支出')]
+    for sample in (records[:1], records):
+        assert not any(summarize(sample)[0].values())
+    assert summarize(records + [dict(base, 分类='交易手续费', 金额='3')])[0]['支出年度'] == -3
+
+
 def test_corrections():
     base = dict(日期='2020-01-01', 类型='收入', 分类='理财', 备注='', 金额='1.00', 状态='已入账')
     rows = [dict(base, id=k) for k in ('bonus', 'other', 'investment')]
@@ -659,6 +672,7 @@ def test_insights():
 
 
 if __name__ == '__main__':
+    test_internal_movements()
     test_corrections()
     test_corrected_purchase_amount()
     test_purpose_tags()

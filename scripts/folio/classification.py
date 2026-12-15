@@ -18,6 +18,16 @@ def classify(r):
         return explicit
     old = r['分类']
     note = re.sub(r'\s+', '', r.get('备注', '')).casefold()
+    # Only exact descriptions identify internal movements. A generic transfer
+    # can pay for goods, and a redemption can include realized earnings.
+    if old in ('其他', '其它', '转账', '理财', '投资', '其他收入', '其他支出'):
+        if note in ('本人账户互转', '本人账户间转账', '自己账户互转', '内部转账', '换汇本金'):
+            return '账户转账'
+        if note in ('信用卡还款', '还信用卡', '偿还本人信用卡'):
+            return '信用卡还款'
+        if note in ('投资本金', '理财本金', '基金申购', '基金买入', '股票买入', '理财申购',
+                    '银证转账', '买入基金', '买入股票', '买入理财', '赎回本金', '本金赎回'):
+            return '投资本金'
     if not note or old == '投资亏损':
         return old
     if old == '理财':
