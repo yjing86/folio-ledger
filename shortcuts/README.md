@@ -11,7 +11,7 @@ Use these two signed Apple Shortcuts to collect financial information for the [F
 
 Build `python3 shortcuts/morning.py --build Morning.shortcut` on a Mac. Sign a copy with Apple's `shortcuts sign` and compare the actions with `python3 shortcuts/morning.py --verify /path/to/signed/Morning.shortcut`. Signing sends the generic shortcut to Apple for verification.
 
-Run it unlocked the first time. It writes only the city, region, country, zone and time to `iCloud Drive/Shortcuts/OrbitMorning/City.txt`. An optional local brief producer can write `Brief.txt` alongside it with four lines containing `ORBIT_SPEECH_1 YYYY-MM-DD`, city aliases separated by `|`, one short Chinese greeting starting with `早安`, and `END`. The shortcut reads a matching greeting aloud. Keep private details out of spoken text. Test with the phone's actual permissions before relying on hands-free use.
+Run it unlocked the first time. It writes the city, region, country, time zone and timestamp to `iCloud Drive/Shortcuts/OrbitMorning/City.txt`. It never reads a briefing, requests account information or stores street addresses, coordinates or travel history. Run it on demand when traveling. It creates no schedule.
 
 ## Set up on iPhone
 

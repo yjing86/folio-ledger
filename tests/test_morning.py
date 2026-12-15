@@ -22,7 +22,7 @@ class Morning(unittest.TestCase):
         self.assertEqual(self.names.count('documentpicker.save'), 1)
         self.assertFalse(set(self.names) - {'comment','getcurrentlocation','gettext','text.match',
             'date','format.date','file.createfolder','documentpicker.save','file.getfoldercontents',
-            'conditional','repeat.each','detect.text','notification','speaktext','nothing'})
+            'conditional','notification','nothing'})
         save = self.params[self.names.index('documentpicker.save')]
         self.assertEqual(save['WFFileDestinationPath']['Value']['string'], '/OrbitMorning/City.txt')
         self.assertEqual(save['WFSaveFileOverwrite'], True)
@@ -40,19 +40,12 @@ class Morning(unittest.TestCase):
         visit(self.params)
         self.assertEqual(properties, ['City','State','Country'])
 
-    def test_no_reading_old_or_unrelated_brief(self):
-        gate = next(p['WFMatchTextPattern']['Value']['string'] for p in self.params
-                    if isinstance(p.get('WFMatchTextPattern'), dict))
-        # Evaluate the literal format with Python's absolute end assertion.
-        gate = gate.replace('\ufffc','2030-04-05',1).replace(r'\Q'+'\ufffc'+r'\E','London').replace(r'\z',r'\Z')
-        body = 'ORBIT_SPEECH_1 2030-04-05\n伦敦|London\n早安。今天有雨，出门带伞。\nEND'
-        self.assertRegex(body, gate)
-        for wrong in ('04-04','London Bridge','BrisLondon','Tallinn','', 'LondonX'):
-            other = body.replace('04-05',wrong) if wrong=='04-04' else body.replace('London',wrong)
-            self.assertNotRegex(other,gate)
-        self.assertNotRegex(body+'\nother', gate)
-        self.assertEqual(self.names.count('speaktext'),1)
-        self.assertLess(self.names.index('documentpicker.save'),self.names.index('speaktext'))
+    def test_no_speech_or_inbound_file_read(self):
+        self.assertNotIn('speaktext',self.names)
+        self.assertNotIn('file.getfoldercontents',self.names)
+        self.assertNotIn('detect.text',self.names)
+        self.assertNotIn('Brief.txt',repr(self.params))
+        self.assertEqual(self.names.count('format.date'),2)
 
     def test_branches_and_action_outputs_are_well_formed(self):
         stack,known=[],set()
