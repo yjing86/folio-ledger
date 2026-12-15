@@ -55,6 +55,27 @@ function tab(script,seed={}){
     submit:(id='planForm')=>el(id).onsubmit({preventDefault(){}})}
 }
 
+test('a linked debit supersedes an old wish, preserves its note and leaves storage alone on read',()=>{
+  const linked={...catalogData,priority:['a'],walletDebits:{a:'2026-12'},
+    products:catalogData.products.map(p=>p.id==='a'?{...p,kind:'debit'}:p)}
+  const t=tab(planner,{catalogData:linked})
+  assert.equal(t.view.counts().wish,0)
+  assert.equal(t.bookStore.getItem(planKey),null)
+  const old={cards:{a:{status:'wish',pinned:true,note:'local memo'},b:{status:'wish'}},months:{},extra:[]}
+  t.external(old)
+  assert.equal(t.view.counts().wish,1)
+  assert.deepEqual(t.plan(),old)
+  t.edit()
+  assert.equal(t.el('planForm').elements.status.disabled,true)
+  assert.equal(t.el('planForm').elements.opened.disabled,true)
+  assert.match(t.el('planBody').innerHTML,/local memo/)
+  t.submit()
+  assert.equal(t.plan().cards.a.status,'opened')
+  assert.equal(t.plan().months.a,'2026-12')
+  assert.equal(t.plan().cards.a.note,'draft')
+  assert.deepEqual(t.plan().cards.b,old.cards.b)
+})
+
 test('saving a card keeps a different card, its opening month and extra accounts from another tab',()=>{
   const t=tab(planner)
   t.edit()

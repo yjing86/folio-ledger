@@ -13,7 +13,7 @@ if options.demo:
     os.environ['FOLIO_DEMO'] = '1'
 
 from folio.assets import asset_data
-from folio.wallet import panel, build_checks, valid_url, reminder_id
+from folio.wallet import panel, build_checks, valid_url, reminder_id, link_wallet_debits
 from folio.render import render, script_data, write_private
 from folio.config import ROOT as root, SRC, DATA, DEMO, PAGE, SETTINGS, ZONE
 if DEMO and not (DATA / '设置.json').exists():
@@ -87,7 +87,8 @@ def plan_catalog():
                   (0 if p['id'] not in local_ids else 1 if p['issuer'] == 'Chase' else 2))
     held = [{'id':'held-'+reminder_id(card, card['last4']), 'label':card['bank']+' · '+card['name']+' '+card['last4']}
             for card in groups['美国信用卡']]
-    return dict(products=products, priority=priority, held=held)
+    debit_months = link_wallet_debits(groups['美国借记卡'], products, art_path)
+    return dict(products=products, priority=priority, held=held, walletDebits=debit_months)
 
 
 accounts = json.loads((DATA / '积分' / '账户.json').read_text())

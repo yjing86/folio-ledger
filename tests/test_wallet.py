@@ -4,7 +4,7 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
-from folio.wallet import account, build_checks, panel, reminder_id, valid_url
+from folio.wallet import account, build_checks, link_wallet_debits, panel, reminder_id, valid_url
 
 
 CARD = dict(bank='Sample', name='Silver', network='Example', art='sample.webp',
@@ -56,6 +56,34 @@ class WalletTests(unittest.TestCase):
         self.assertEqual([(r[1], r[5], r[8]) for r in rows], [('0001', False, US), ('0002', True, US)])
         self.assertNotIn('满足以下', account(checking))
         self.assertIn('待核实', account(dict(checking, fee=None)))
+
+    def test_standalone_debit_links_one_fee_with_no_credit_or_savings(self):
+        row = dict(CARD, productId='sample', fee=0, rules=[], note='Balance',
+                   openedMonth='2028-11', defaultChecked=True,
+                   rewardSelections={'2028-11': 'Travel & food'})
+        product = dict(id='sample', kind='debit')
+        plans = link_wallet_debits([row], [product], 'cards/')
+        self.assertEqual(plans, {'sample': '2028-11'})
+        self.assertEqual(product['art'], 'cards/sample.webp')
+        fee, = build_checks({'美国借记卡': [row]}, US)
+        self.assertEqual(fee[:2], ['月费', '0001'])
+        self.assertTrue(fee[5])
+        self.assertEqual(fee[10], '2028-11')
+        html = panel(row, '美国借记卡', 'cards/', {})
+        self.assertIn('免月费', html)
+        self.assertIn('2028-11 · Travel &amp; food', html)
+        self.assertNotIn('储蓄', html)
+        self.assertNotIn('年费', html)
+
+    def test_wallet_links_refuse_ambiguous_ids_credit_and_malformed_dates(self):
+        row = dict(CARD, productId='sample', openedMonth='2028-11')
+        sku = dict(id='sample', kind='debit')
+        for items, products in [([row, row], [sku]), ([row], []), ([row], [dict(sku, kind='credit')]),
+                                ([dict(row, openedMonth='2028-13')], [sku])]:
+            with self.assertRaises(ValueError):
+                link_wallet_debits(items, products, 'cards/')
+        with self.assertRaises(ValueError):
+            build_checks({'美国借记卡': [dict(CARD, checking={})]}, US)
 
     def test_markup_and_untrusted_links_stay_out_of_card_templates(self):
         card = dict(CARD, name='A & B <img>', feeRule='<script>bad()</script>',

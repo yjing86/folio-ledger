@@ -41,6 +41,46 @@ def account(item):
     <p>{price}</p><ul>{rules}</ul><p>{escape(item['note'])}</p>{source(item)}</section>"""
 
 
+def debit_accounts(item):
+    """A prepaid balance or standalone debit card has no companion savings account."""
+    if 'checking' in item or 'savings' in item:
+        if not {'checking', 'savings'} <= item.keys():
+            raise ValueError('支票或储蓄账户不完整。独立借记卡请直接填写账户信息。')
+        return (item['checking'], item['savings'])
+    return (item,)
+
+
+def valid_month(value):
+    return isinstance(value, str) and bool(re.fullmatch(r'[1-9]\d{3}-(?:0[1-9]|1[0-2])', value))
+
+
+def debit_detail(item):
+    records = item.get('rewardSelections', {})
+    if not isinstance(records, dict) or not all(valid_month(m) for m in records):
+        raise ValueError('借记卡奖励月份需按 YYYY-MM 填写')
+    selections = ''.join(f'<li>{month} · {escape(records[month])}</li>' for month in sorted(records, reverse=True))
+    heading = f'<section><strong>已选返现类别</strong><ul>{selections}</ul></section>' if selections else ''
+    return account(item) + heading
+
+
+def link_wallet_debits(items, products, art_path):
+    """Only explicit product references link a balance to a plan. Never match on name or suffix."""
+    catalog = {p['id']: p for p in products}
+    linked = {}
+    for item in items:
+        if 'productId' not in item:
+            continue
+        code, month = item['productId'], item.get('openedMonth')
+        if not isinstance(code, str) or code in linked or catalog.get(code, {}).get('kind') != 'debit':
+            raise ValueError('借记卡的 productId 必须唯一，并与开卡计划中的借记卡匹配')
+        if not valid_month(month):
+            raise ValueError('与开卡计划关联的借记卡必须填写 openedMonth 月份')
+        linked[code] = month
+        if Path(item['art']).suffix:
+            catalog[code].setdefault('art', art_path + art_file(item['art']))
+    return linked
+
+
 def annual_fee(item):
     if item['annualFee'] is None:
         return '待确认'
@@ -104,7 +144,7 @@ def panel(item, kind, art_path, styles):
     else:
         title = item['name']
         label = f"{item['network']}　•• {item['last4']}"
-        content = credit(item)
+        content = debit_detail(item) if kind == '美国借记卡' else credit(item)
     if 'design' in item:
         title += ' · ' + item['design'].split(' · ')[-1]
     return f"""<article data-kind="{escape(kind)}">
@@ -143,14 +183,20 @@ def build_checks(groups, us_zone):
                 identities.add((task_type, key))
                 image = row.get('art', main_art)
                 art_file(image)
-                tasks.append([task_type, key, label, hint, kind == '香港信用卡', free,
-                              region, Path(image).stem, zone, image])
+                task = [task_type, key, label, hint, kind == '香港信用卡', free,
+                        region, Path(image).stem, zone, image]
+                opened = row.get('openedMonth', item.get('openedMonth'))
+                if opened is not None:
+                    if not valid_month(opened):
+                        raise ValueError('openedMonth 需按 YYYY-MM 填写')
+                    task.append(opened)
+                tasks.append(task)
 
             if kind == '美国借记卡':
-                for key in ('checking', 'savings'):
-                    acct = item[key]
+                for acct in debit_accounts(item):
                     label = f"{item['bank']} · {acct['name']} {acct['last4']}"
-                    add('月费', acct, acct['last4'], label, ' 或 '.join(acct['rules']),
+                    hint = ' 或 '.join(acct['rules']) or ('免月费' if acct.get('fee') == 0 else '核对月费条件')
+                    add('月费', acct, acct['last4'], label, hint,
                         '美国账户月费', acct.get('defaultChecked', False))
             elif kind == '香港借记卡':
                 hint, exempt = annual_check(item)

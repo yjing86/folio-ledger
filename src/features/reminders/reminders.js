@@ -82,8 +82,11 @@ function taskState(task, month) {
 }
 // The annual-fee period already starts on March/September 6. Only monthly
 // checks wait for the sixth of the current month in the account's time zone.
+function activeAccount(task,month){
+  return !task[10]||task[10]<=month
+}
 function reminderDue(task, date) {
-  return task[0] === '年费' || +date.slice(-2) >= 6
+  return activeAccount(task,date.slice(0,7))&&(task[0] === '年费' || +date.slice(-2) >= 6)
 }
 function reminderSummary() {
   const counts={payments:0,fees:0},review={total:0,complete:0}
@@ -324,7 +327,7 @@ function renderChecks() {
     panel.classList.toggle('active',section.id === activePanel)
     panel.innerHTML = '<div class="checkHead"><span class="completion" aria-hidden="true"></span><h2>'+section.title+'<output></output></h2><div>'+section.cadence+'<small></small></div><progress aria-label="'+section.title+'进度"></progress></div>'
     for (const title of section.groups) {
-      const items = tasks.filter(task => task[6] === title)
+      const items = tasks.filter(task => task[6] === title && activeAccount(task,taskMonth(task)))
       if (!items.length) continue
       const group = document.createElement('div')
       group.className = 'checkGroup'

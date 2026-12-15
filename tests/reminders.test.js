@@ -86,6 +86,25 @@ test('month navigation recovers from incomplete input and does not wrap extreme 
   }
 })
 
+test('a new debit is absent in older reviews and never creates a payment',()=>{
+  const debit=[...monthly,'demo.svg','2028-11']
+  const f=fixture([debit],'2028-10-28')
+  assert.equal(f.rows.length,0)
+  assert.deepEqual(f.counts(),{fees:0,payments:0})
+  f.days.us=f.days.local='2028-11-09'
+  f.refreshDay()
+  assert.equal(f.rows.length,1)
+  assert.deepEqual(f.counts(),{fees:1,payments:0})
+  f.find('#prev').onclick()
+  assert.equal(f.rows.length,0)
+  f.find('#now').onclick()
+  assert.equal(f.rows.length,1)
+  debit[5]=true
+  f.renderChecks()
+  assert.equal(f.rows[0]('input').checked,true)
+  assert.deepEqual(f.counts(),{fees:0,payments:0})
+})
+
 test('an unpaid annual fee stays due on the first of the month and through September 5',()=>{
   const f=fixture([annual,monthly,repayment],'2026-03-31')
   for(const date of ['2026-04-01','2026-09-05']){

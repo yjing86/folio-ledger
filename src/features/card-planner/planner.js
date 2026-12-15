@@ -1,5 +1,5 @@
 const planView = (() => {
-  const {products, priority, held} = /*catalog*/null
+  const {products, priority, held, walletDebits={}} = /*catalog*/null
   const byId = new Map(products.map(item=>[item.id,item]))
   const root = document.getElementById('plan')
   const modal = document.getElementById('planDialog')
@@ -20,19 +20,29 @@ const planView = (() => {
   let kind='', lastMonth='', lastButton
   const defaultState = ()=>({cards:Object.fromEntries(priority.map(id=>[id,{status:'wish'}])),months:{},extra:[]})
   const storageWarning=$('planWarning').textContent
+  // A confirmed wallet entry supersedes an older browser wish without touching storage on load.
+  function withWallet(plan){
+    if(!Object.keys(walletDebits).length)return plan
+    const cards={...plan.cards},months={...plan.months}
+    for(const [id,month] of Object.entries(walletDebits)){
+      if(byId.get(id)?.kind!=='debit'||!isMonth(month))continue
+      cards[id]={...cards[id],status:'opened',pinned:false}
+      months[id]=month
+    }
+    return {...plan,cards,months}
+  }
   function readPlan(){
     const raw=bookStore.getItem(key)
-    if(raw===null)return defaultState()
-    const parsed=JSON.parse(raw)
+    const parsed=raw===null?defaultState():JSON.parse(raw)
     if(!parsed?.cards||!parsed.months||!Array.isArray(parsed.extra))throw Error('Invalid plan')
-    return parsed
+    return withWallet(parsed)
   }
   function loadPlan(){
     try {return readPlan()}
     catch {
       $('planWarning').textContent=storageWarning
       $('planWarning').hidden=false
-      return defaultState()
+      return withWallet(defaultState())
     }
   }
   let state = loadPlan()
@@ -78,6 +88,7 @@ const planView = (() => {
         next={...latest,cards:{...latest.cards,[id]:next.cards[id]},
           months:next.months===state.months?latest.months:{...latest.months,[id]:next.months[id]}}
       }
+      next=withWallet(next)
       bookStore.setItem(key,JSON.stringify(next))
       state=next
       reloadAfterClose=false
@@ -232,7 +243,7 @@ const planView = (() => {
     const kind=p.kind==='credit'?p.category:p.kind==='debit'?'借记卡':'商务卡'
     const month=saved.status==='opened'?state.months[p.id]:saved.target
     const late=wish&&isMonth(month)&&month<lastMonth
-    const editLabel=wish&&scope==='mine'?'编辑计划':labels[saved.status]
+    const editLabel=walletDebits[p.id]?'卡包已持有':wish&&scope==='mine'?'编辑计划':labels[saved.status]
     return `<div class="product" data-id="${p.id}">
       <button class="product-open" data-plan="detail" aria-haspopup="dialog">
         <span class="product-top"><span class="product-image">${art(p)}</span>
@@ -339,6 +350,8 @@ const planView = (() => {
     openModal('detail',body)
     const form=$('planForm')
     const fields=form.elements
+    const linked=!!walletDebits[id]
+    fields.status.disabled=linked
     const update=()=>{
       const status=fields.status.value
       const isOpened=status==='opened'
@@ -347,10 +360,11 @@ const planView = (() => {
       $('targetField').hidden=!showTarget
       fields.target.disabled=!showTarget
       $('openedField').hidden=!isOpened
-      fields.opened.disabled=!isOpened
+      fields.opened.disabled=linked||!isOpened
       $('reportField').hidden=!isOpened||p.kind!=='business'
       const hint=$('saveHint')
-      hint.textContent=s.status==='opened'&&!isOpened&&countedAccount(p,s)?
+      hint.textContent=linked?'开卡状态和月份来自卡包。借记卡不计入 5/24。':
+        s.status==='opened'&&!isOpened&&countedAccount(p,s)?
         '更改状态会移除这条 5/24 记录。已销卡也需要计数，请保留已获批。':
         isOpened?'只更新开卡记录，卡包和还款提醒需另行添加。':
         !status?(s.status?'将保留备注和原有月份。':'可单独保存备注。选择「准备办」后可安排月份。'):''
@@ -421,7 +435,7 @@ const planView = (() => {
       input.value=''
       try{
         if(file.size>2*1024*1024)throw Error('文件超过 2 MB，请检查是否选择了开卡计划备份。')
-        const draft=readPlannerBackup(await file.text(),config.demo,labels)
+        const draft=withWallet(readPlannerBackup(await file.text(),config.demo,labels))
         const {counts}=catalog.query(draft.cards)
         const missing=Object.keys(draft.cards).filter(id=>!byId.has(id)).length
         review.innerHTML=`<p>备份中有 ${counts.mine} 项准备办、${counts.progress} 项申请记录。${missing?'另有 '+missing+' 项不在当前卡库中，将保留这些记录。':''}</p>
