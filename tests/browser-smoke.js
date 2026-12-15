@@ -89,6 +89,22 @@ async page=>{
     }
     await tab.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'})
     await tab.waitForFunction(()=>document.documentElement.dataset.mode==='dark')
+    await tab.evaluate(()=>location.hash='today')
+    const top=$('.fl-top')
+    await top.waitFor()
+    assert(await top.evaluate(node=>node.firstElementChild.matches('.fl-brief')),'Brief reading order')
+    const layout=await top.evaluate(node=>{
+      const a=node.firstElementChild.cloneNode(false), b=node.lastElementChild.cloneNode(false)
+      a.hidden=b.hidden=false
+      const holder=node.cloneNode(false)
+      holder.style.visibility='hidden'
+      holder.append(a,b)
+      node.after(holder)
+      const ok=a.getBoundingClientRect().left<b.getBoundingClientRect().left&&a.offsetWidth>b.offsetWidth
+      holder.remove()
+      return ok
+    })
+    assert(layout,'Brief should have the wider left column')
     // Empty editions keep history available without a panel or a second feed.
     await tab.route('**/portal/briefings',r=>r.fulfill({json:[
       {date:'2000-01-01',generatedAt:'2000-01-01T00:00:00Z',items:[{title:'Archived',body:'Sample',source:'Demo'}]}

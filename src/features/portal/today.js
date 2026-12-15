@@ -37,10 +37,6 @@ const portal=(()=>{
     </div>
     <div id="fl-offline" hidden><span>当前打开的是离线文件。双击「启动 Orbit.command」即可查看邮件、求职、健康和每日简报。</span><a href="http://127.0.0.1:${config.demo?4821:4820}/">打开完整版 ${arrow}</a></div>
     <div class="fl-top">
-      <div class="fl-panel fl-tasks">
-        <div class="fl-row"><h2>优先处理</h2><div class="fl-links"><button id="fl-past" hidden>近七日简报</button><a href="#checks">账户提醒 ${next}</a></div></div>
-        <div id="fl-list"></div><button id="fl-expand" hidden></button>
-      </div>
       <div class="fl-brief">
         <div class="fl-brow">${icon('today')}${local?'AI 每日简报':'本月收支'}<span id="fl-stamp"></span></div>
         <div id="fl-story" aria-live="polite"></div>
@@ -49,6 +45,10 @@ const portal=(()=>{
           <button id="fl-read" hidden></button>
           <div id="fl-pager"><button aria-label="上一条">${svg('m15 6-6 6 6 6')}</button><span></span><button aria-label="下一条">${next}</button></div>
         </div>
+      </div>
+      <div class="fl-panel fl-tasks">
+        <div class="fl-row"><h2>优先处理</h2><div class="fl-links"><button id="fl-past" hidden>近七日简报</button><a href="#checks">账户提醒 ${next}</a></div></div>
+        <div id="fl-list"></div><button id="fl-expand" hidden></button>
       </div>
     </div>
     <div class="fl-row fl-label"><h2>我的近况</h2><div class="fl-utils"><button id="fl-sources" aria-haspopup="dialog" aria-controls="fl-inspect"><i></i><span>数据状态</span></button><button id="fl-edit">${svg('M4 6h4m5 0h7M4 18h7m5 0h4M8 4h5v4H8zM11 16h5v4h-5z')}我想关注</button><button id="fl-refresh" aria-label="刷新" title="重新读取本机数据">${svg('M20 11a8 8 0 1 0-1 5M20 4v7h-7')}刷新</button></div></div>

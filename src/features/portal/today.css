@@ -20,7 +20,7 @@
 #fl-add{background:var(--ob-highlight);color:var(--ob-on-highlight);border-color:transparent}
 #fl-meal svg{color:var(--green)}
 .fl-top,.fl-grid{display:grid;gap:var(--gap)}
-.fl-top{grid-template-columns:minmax(0,1.44fr) minmax(386px,1fr)}
+.fl-top{grid-template-columns:minmax(0,1.36fr) minmax(348px,1fr)}
 .fl-panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);min-width:0;padding:var(--space,var(--pad))}
 
 /* Preserve the artwork's proportions. A long story adds space above the scene
@@ -61,10 +61,10 @@
 #fl-stamp{font-size:12px;color:var(--brief-muted);font-weight:450;margin-left:4px}
 #fl-story{width:100%;margin-block:auto;padding:20px 0;text-wrap:pretty;overflow-wrap:anywhere}
 #today #fl-story h2{
-  max-width:69%;font-size:clamp(22px,1.86vw,27px);font-weight:640;letter-spacing:-.015em;
+  max-width:76%;font-size:clamp(22px,1.86vw,27px);font-weight:640;letter-spacing:-.015em;
   line-height:1.4;color:var(--brief-title);text-wrap:balance
 }
-#fl-story p{max-width:68%;font-size:14px;line-height:1.75;color:var(--brief-text);margin:9px 0 14px}
+#fl-story p{max-width:min(74%,36em);font-size:14px;line-height:1.7;color:var(--brief-text);margin:9px 0 14px}
 #fl-story>div{
   display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;color:var(--brief-muted);
   font-size:12px;max-width:68%
