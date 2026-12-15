@@ -110,7 +110,8 @@ class MailTests(unittest.TestCase):
     def test_preflight_and_dry_run_never_create_or_update_the_digest(self):
         from io import StringIO
         import json
-        with patch.object(mail,'HOME',self.home),patch.object(mail,'clock',return_value=self.now):
+        with patch.object(mail,'HOME',self.home), patch.object(mail,'clock',return_value=self.now), \
+                patch.dict(mail.os.environ, FOLIO_DEMO='0'):
             with patch.object(sys,'argv',['mail.py','prepare']):
                 plan=mail.main()
             self.assertFalse(self.home.exists())
@@ -122,6 +123,13 @@ class MailTests(unittest.TestCase):
             self.publish(base=plan['base'])
             with patch.object(sys,'argv',['mail.py','prepare']):
                 self.assertEqual(mail.main()['due'],[])
+
+    def test_demo_never_reads_a_private_mailbox_for_handoff(self):
+        with patch.dict(mail.os.environ, FOLIO_DEMO='1'), patch.object(mail,'load') as read:
+            for command in ('prepare','validate','publish','status','toggle','wait'):
+                with patch.object(sys,'argv',['mail.py',command]), self.assertRaises(ValueError):
+                    mail.main()
+            read.assert_not_called()
 
     def test_atomic_wait_and_no_yesterday(self):
         self.assertEqual(self.result()['status'],'timeout')
