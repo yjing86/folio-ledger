@@ -91,11 +91,13 @@ const choice=['返现选类','sample','Sample · 选择返现类别','选择后�
 
 test('category choices begin at account-local midnight, with no effect on fee or payment totals',()=>{
   const f=fixture([choice,monthly,repayment],'2028-11-30')
-  assert.equal(f.find('#categoryChecks').hidden,true)
+  assert.equal(f.find('[data-panel="categoryChecks"]').hidden,true)
   f.days.us='2028-12-31'
   f.days.local='2029-01-01'
   f.refreshDay()
   assert.equal(f.rows[0]('input').checked,true)
+  assert.equal(f.find('[data-panel="categoryChecks"]').hidden,false)
+  assert.equal(f.find('[data-panel="categoryChecks"]').textContent,'每月权益')
   assert.match(f.rows[0]('small').textContent,/Groceries/)
   assert.equal(f.reminderSummary().choices.length,0)
   f.days.us='2029-01-01'

@@ -2,6 +2,7 @@ const period = document.querySelector('#period')
 const checklist = document.querySelector('#checklist')
 const warning = document.querySelector('#saveError')
 const sections = [
+  {id:'categoryChecks', title:'每月权益', cadence:'每月 1 日重新选择', groups:['每月权益'], start:1},
   {id:'fees', title:'账户费用', cadence:'月费按月 · 年费按半年', groups:['美国账户月费','内地信用卡年费','香港年费']},
   {id:'payments', title:'还款', cadence:'每月核对 · 双币账单分别确认', groups:['内地信用卡','香港信用卡','美国信用卡','信用账户']}
 ]
@@ -35,7 +36,6 @@ function dismissUndo() {
 const reminderDrafts = new Map()
 const draftNotice = document.querySelector('#draftNotice')
 const categoryTasks = tasks.filter(task=>task[0]==='返现选类')
-const categoryChecks = document.querySelector('#categoryChecks')
 let followRegions=true
 function taskMonth(task){
   return followRegions?today(task[8]).slice(0,7):period.value
@@ -136,6 +136,7 @@ function updateProgress() {
   badge.dataset.points=alerts
   for (const section of sections) {
     const panel = document.getElementById(section.id)
+    const start=(section.start||6)+' 日起核对'
     const boxes = [...panel.querySelectorAll('.entry:not(.upcoming) > label input')]
     const count = boxes.filter(box => box.checked).length
     const left = boxes.length - count
@@ -145,13 +146,15 @@ function updateProgress() {
     ring.textContent = boxes.length ? Math.round(100*count/boxes.length)+'%' : '—'
     for (const group of panel.querySelectorAll('.checkGroup')) {
       const pending = group.querySelectorAll('.entry:not(.upcoming) > label input:not(:checked)').length
-      group.querySelector('h3 span').textContent = pending ? pending+' 待办' : group.querySelector('.entry:not(.upcoming)') ? '✓ 已完成' : '6 日起核对'
+      group.querySelector('h3 span').textContent = pending ? pending+' 待办' : group.querySelector('.entry:not(.upcoming)') ? '✓ 已完成' : start
     }
     panel.querySelector('output').textContent = !boxes.length ? '尚未到期' : left ? left+' 项待办' : '已全部核对'
-    panel.querySelector('small').textContent = boxes.length ? count+' / '+boxes.length : '6 日起核对'
+    panel.querySelector('small').textContent = boxes.length ? count+' / '+boxes.length : start
     panel.querySelector('progress').max = boxes.length||1
     panel.querySelector('progress').value = count
-    document.querySelector('[data-panel="'+section.id+'"]').textContent = section.title+' · '+(boxes.length ? left+' 待办' : '6 日起核对')
+    const tab=document.querySelector('[data-panel="'+section.id+'"]')
+    tab.textContent=section.title+(left?' · '+left:'')
+    tab.setAttribute('aria-label',section.title+'，'+(boxes.length ? left+' 待办' : start))
   }
 }
 function addTask(group,task) {
@@ -339,13 +342,14 @@ function addTask(group,task) {
 function renderChecks() {
   dismissUndo()
   checklist.replaceChildren()
-  categoryChecks.textContent=''
-  const visibleChoices=categoryTasks.filter(task=>activeAccount(task,taskMonth(task)))
-  categoryChecks.hidden=!visibleChoices.length
-  for (const task of visibleChoices) addTask(categoryChecks,task)
+  const showChoices=categoryTasks.some(task=>activeAccount(task,taskMonth(task)))
+  if(!showChoices&&activePanel==='categoryChecks')activePanel='fees'
   for (const section of sections) {
     const panel = document.createElement('div')
     panel.id = section.id
+    const tab=document.querySelector('[data-panel="'+section.id+'"]')
+    tab.hidden=panel.hidden=section.id==='categoryChecks'&&!showChoices
+    tab.setAttribute('aria-pressed',String(section.id===activePanel))
     panel.className = 'checkPanel'
     panel.classList.toggle('active',section.id === activePanel)
     panel.innerHTML = '<div class="checkHead"><span class="completion" aria-hidden="true"></span><h2>'+section.title+'<output></output></h2><div>'+section.cadence+'<small></small></div><progress aria-label="'+section.title+'进度"></progress></div>'
@@ -355,7 +359,7 @@ function renderChecks() {
       const group = document.createElement('div')
       group.className = 'checkGroup'
       const heading = document.createElement('h3')
-      heading.append(title,document.createElement('span'))
+      heading.append(section.start===1?'返现类别':title,document.createElement('span'))
       group.append(heading)
       const zone=items[0][8],month=taskMonth(items[0])
       if (title.endsWith('年费')) {
@@ -366,7 +370,7 @@ function renderChecks() {
         range.textContent = '本期自 '+cycle+'-06 起 · 下次更新 '+nextFeeDate
         group.append(range)
       }
-      if(!title.endsWith('年费')){
+      if(!title.endsWith('年费')&&section.start!==1){
         const range=document.createElement('p')
         range.className='range'
         range.textContent=month+'-06 · '+zoneName(zone)+'时间'

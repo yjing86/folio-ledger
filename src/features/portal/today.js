@@ -341,7 +341,7 @@ const portal=(()=>{
         if(target==='ledger')return finance.view({status:'待确认'})
         if(target==='checks'){
           document.getElementById('now').click()
-          if(kind!=='choices')document.querySelector(`#jump button[data-panel=${kind}]`).click()
+          document.querySelector(`#jump button[data-panel=${kind==='choices'?'categoryChecks':kind}]`).click()
         }
         location.hash=target
       }
