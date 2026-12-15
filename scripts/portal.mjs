@@ -488,6 +488,7 @@ export async function createPortal({
       if(!demo&&unified&&['POST','PUT','DELETE'].includes(req.method)){
         const entry=path==='/portal/focus'?['today','preferences']:path==='/portal/mail'?['mail','check']:
           path==='/portal/mail/calendar'?['mail','calendar']:path==='/api/meal-sync'?['health','queue']:
+          path==='/api/doses/import'?['health','accept']:path==='/api/doses/auto'?['health','edit']:
           path==='/api/sheet/resolve'?['health','resolve']:path==='/api/meals'?['health','add']:
           /^\/api\/meals\/[0-9a-f-]+$/.test(path)?['health',req.method==='DELETE'?'remove':'edit']:null
         if(entry)res.once('finish',()=>{
