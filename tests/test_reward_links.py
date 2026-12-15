@@ -46,6 +46,15 @@ class RewardLinks(unittest.TestCase):
         payload = json.loads(ledger.embed('/*source-rows*/', [dict(年度='2023', 收入年度=income)]))
         return [dict(zip(payload['fields'], values)) for values in payload['rows']]
 
+    def test_page_only_build_does_not_write_reports(self):
+        previous = self.reports / '重算结果.json'
+        previous.write_text('old')
+        files = set(self.reports.iterdir())
+        payload = ledger.embed('/*source-rows*/', [dict(年度='2023', 收入年度='70.00')], write_reports=False)
+        self.assertEqual(len(json.loads(payload)['rows']), 1)
+        self.assertEqual(previous.read_text(), 'old')
+        self.assertEqual(files, set(self.reports.iterdir()))
+
     def test_export_uses_original_cny_only_for_reconciliation(self):
         row, = self.build()
         self.assertEqual((row['币种'], row['金额']), ('USD', '10.00'))

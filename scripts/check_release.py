@@ -59,6 +59,8 @@ scripts/folio/classification.py
 scripts/folio/config.py
 scripts/folio/exchange_rates.py
 scripts/folio/ledger.py
+scripts/folio/render.py
+tests/test_render.py
 scripts/folio/reconciliation.py
 scripts/import_shark.py
 scripts/insights.py

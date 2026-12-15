@@ -10,6 +10,7 @@ from .classification import CORRECTIONS, classify
 from .reconciliation import (INVESTMENTS, TRANSFERS, REFUND_RECEIPTS, ZERO, amount,
                              contribution, periods, reconcile, reporting_kind, summarize)
 from . import exchange_rates
+from .render import script_data, write_private
 
 BOOK = DATA / '日常记账'
 FIELDS = 'id 日期 类型 分类 备注 金额 币种 渠道 商户 状态 来源 定位 原分类 原金额 汇率 时区 到期入账 奖励说明 用途标记'.split()
@@ -230,7 +231,7 @@ def consolidated(rows, quotes, today):
     return converted, pending
 
 
-def embed(template, historical):
+def embed(template, historical, *, write_reports=True):
     rewards = reward_links()
     source, rows = ledger_sources(rewards)
     adjustments, audit = reconcile(source, historical)
@@ -249,11 +250,6 @@ def embed(template, historical):
         '历史补充': adjustments,
         '历史核对': audit,
     }
-    for name, data in reports.items():
-        path = DATA / '投资' / (name + '.json')
-        tmp = path.with_suffix('.tmp')
-        tmp.write_text(json.dumps(data, ensure_ascii=False, default=float, indent=2)+'\n')
-        tmp.replace(path)
     advice = BOOK / '建议.json'
     # An absent tag preserves older browser edits. An explicit empty string clears it.
     packed = [[r.get(k, None if k == '用途标记' else '') for k in FIELDS] for r in rows]
@@ -261,5 +257,9 @@ def embed(template, historical):
                   transfers=TRANSFERS, refundReceipts=REFUND_RECEIPTS,
                   adjustments=adjustments, audit=audit, advice=json.loads(advice.read_text()) if advice.is_file() else {},
                   retired=[k for k,v in CORRECTIONS.items() if v.get('重复于')], rewards=rewards)
-    compact = json.dumps(bundle,ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c')
+    compact = script_data(bundle)
+    if write_reports:
+        for name, data in reports.items():
+            path = DATA / '投资' / (name + '.json')
+            write_private(path, json.dumps(data, ensure_ascii=False, default=float, indent=2, allow_nan=False)+'\n')
     return template.replace('/*source-rows*/',compact)

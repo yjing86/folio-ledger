@@ -8,10 +8,13 @@ import re
 
 args = argparse.ArgumentParser(description='Build a standalone Orbit dashboard.')
 args.add_argument('--demo', action='store_true', help='Use only the synthetic dataset.')
-if args.parse_args().demo:
+args.add_argument('--page-only', action='store_true', help='Rebuild the page without replacing saved reports.')
+options = args.parse_args()
+if options.demo:
     os.environ['FOLIO_DEMO'] = '1'
 
 from folio.assets import asset_data
+from folio.render import render, script_data, write_private
 from folio.config import ROOT as root, SRC, DATA, DEMO, PAGE, SETTINGS, ZONE
 if DEMO and not (DATA / '设置.json').exists():
     from seed_demo import generate
@@ -155,7 +158,6 @@ template = component('index.html') + '\n'
 config = dict(book=ZONE.key,us=SETTINGS.get('美国时区','America/Los_Angeles'),
               hkStart=SETTINGS.get('香港年费开始',''), demo=DEMO, pointsDate=SETTINGS.get('积分核对',SETTINGS.get('导出日期','')),
               planDate=SETTINGS.get('产品核对',''),cardDate=SETTINGS.get('卡费核对',''),art=art_path)
-template = template.replace('/*app-config*/null',json.dumps(config,ensure_ascii=False).replace('<',r'\u003c'))
 
 
 def plan_catalog():
@@ -197,11 +199,8 @@ def plan_catalog():
                   (0 if p['id'] not in local_ids else 1 if p['issuer'] == 'Chase' else 2))
     held = [{'id':'held-'+card['last4'], 'label':card['bank']+' · '+card['name']+' '+card['last4']}
             for card in groups['美国信用卡']]
-    return json.dumps(dict(products=products, priority=priority, held=held),
-                      ensure_ascii=False, separators=(',', ':')).replace('<', r'\u003c')
+    return dict(products=products, priority=priority, held=held)
 
-template = template.replace('/*catalog*/null', plan_catalog())
-template = template.replace('/*asset-data*/null', asset_data(root, DATA, DEMO))
 
 accounts = json.loads((DATA / '积分' / '账户.json').read_text())
 for item in accounts:
@@ -209,8 +208,6 @@ for item in accounts:
     if item['id'] != policy['id'] or not all(policy.get(k) for k in ('validity', 'spend', 'sources')):
         raise ValueError(f"积分规则不完整 {item['id']}")
     item.update(policy)
-points_data = json.dumps(accounts, ensure_ascii=False, separators=(',', ':')).replace('<', r'\u003c')
-template = template.replace('/*pointdata*/null', points_data)
 
 def recalculate(rows):
     assets = Decimal(0)
@@ -226,13 +223,16 @@ def recalculate(rows):
 from folio.ledger import embed
 original = json.loads((DATA / '投资/年度数据.json').read_text(), parse_float=Decimal)
 history = list(recalculate(original))
-data = json.dumps(history, ensure_ascii=False, default=float, indent=2)
-template = embed(template, history)
-template = template.replace('/*checks*/null', json.dumps(build_checks(groups), ensure_ascii=False).replace('<', r'\u003c'))
-page = template.replace('<!--buttons-->', buttons).replace('<!--cards-->', cards)
-page = page.replace('/*history*/null', data.replace('<', r'\u003c'))
-tmp = PAGE.with_suffix('.html.tmp')
-tmp.write_text(page,encoding='utf-8')
-tmp.chmod(0o600)
-tmp.replace(PAGE)
+page = render(template, {
+    '/*app-config*/null': script_data(config),
+    '/*catalog*/null': script_data(plan_catalog()),
+    '/*asset-data*/null': asset_data(root, DATA, DEMO),
+    '/*pointdata*/null': script_data(accounts),
+    '/*checks*/null': script_data(build_checks(groups)),
+    '<!--buttons-->': buttons,
+    '<!--cards-->': cards,
+    '/*history*/null': script_data(history),
+    '/*source-rows*/': embed('/*source-rows*/', history, write_reports=not options.page_only),
+})
+write_private(PAGE, page)
 print('已构建', PAGE.name, '·', DATA.name)
