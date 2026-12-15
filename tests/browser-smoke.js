@@ -89,6 +89,33 @@ async page=>{
     }
     await tab.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'})
     await tab.waitForFunction(()=>document.documentElement.dataset.mode==='dark')
+    // Empty editions keep history available without a panel or a second feed.
+    await tab.route('**/portal/briefings',r=>r.fulfill({json:[
+      {date:'2000-01-01',generatedAt:'2000-01-01T00:00:00Z',items:[{title:'Archived',body:'Sample',source:'Demo'}]}
+    ]}))
+    await tab.goto(base.origin+'/#today')
+    await $('#fl-refresh').click()
+    await $('#fl-past').waitFor()
+    assert(!await $('.fl-brief').isVisible(),'Quiet day reserved a brief')
+    await $('#fl-past').click()
+    assert((await $('#fl-issues').innerText()).includes('Archived'),'History lost on quiet days')
+    await tab.keyboard.press('Escape')
+    // The demo has no product photos. Exercise all three slots with local stand-ins.
+    const gear=$('#fl-gear')
+    await gear.evaluate(b=>b.querySelector('.fl-images').replaceChildren(...Array.from({length:3},()=>new Image())))
+    const poses=()=>gear.locator('.fl-images img').evaluateAll(xs=>xs.map(x=>getComputedStyle(x).transform))
+    await gear.hover()
+    assert((await poses()).every(p=>p==='none'),'Reduced motion moved equipment')
+    await tab.emulateMedia({reducedMotion:'no-preference'})
+    await tab.waitForTimeout(300)
+    const hover=await poses()
+    assert(hover.length===3&&hover.every(p=>p!=='none'&&p===hover[0]),'Equipment thumbnails did not lift together')
+    await tab.mouse.down()
+    await tab.waitForTimeout(170)
+    const press=await poses()
+    assert(press.length===3&&press.every(p=>p!==hover[0]&&p===press[0]),'Equipment thumbnails did not press together')
+    await tab.mouse.up()
+    await $('#assets').waitFor()
     assert(!errors.length,'Script error in demo: '+errors.join(', '))
     return {routes:routes.length,widths:widths.length,errors:errors.length}
   }finally{

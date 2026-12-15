@@ -176,7 +176,7 @@
 .fl-diet svg{color:var(--tone)}
 .fl-diet small{margin-left:auto;font-size:12px;font-weight:450}
 .fl-images{display:flex;align-items:center;width:100%;justify-content:flex-end;height:54px;margin-top:auto}
-.fl-images img{height:100%;max-width:31%;object-fit:contain;filter:drop-shadow(0 3px 4px #17233f12);transition:transform .27s var(--ease)}
+.fl-images img{height:100%;max-width:31%;object-fit:contain;filter:drop-shadow(0 3px 4px #17233f12);transition:transform .22s var(--ease)}
 .fl-images img+img{margin-left:2%}
 .fl-images svg{width:55px;color:var(--muted);stroke:currentColor;stroke-width:1.25;stroke-linecap:round;fill:none;opacity:.65}
 .fl-meta{color:var(--muted);font-size:12px;margin-top:18px;flex-wrap:wrap}
@@ -195,8 +195,12 @@
   #fl-add:hover{background:color-mix(in srgb,var(--ob-highlight) 92%,var(--ob-on-highlight))}
 }
 @media(hover:hover) and (prefers-reduced-motion:no-preference){
-  .fl-tile:hover .fl-images img:nth-child(2){transform:translateY(-3px)}
+  #fl-gear:hover .fl-images img{transform:translateY(-3px)}
   #fl-story a:hover svg{transform:translateX(3px)}
+}
+@media(prefers-reduced-motion:no-preference){
+  #fl-gear:focus-visible .fl-images img{transform:translateY(-3px)}
+  #fl-gear:active .fl-images img{transform:translateY(1px) scale(.97);transition-duration:.09s}
 }
 @media(min-width:881px){
   .fl-top:has(#fl-expand[aria-expanded=true]) .fl-brief{align-self:start}
