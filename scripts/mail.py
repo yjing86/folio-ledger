@@ -212,13 +212,17 @@ def calendar_view(item):
     return result
 
 
+def message_id(source, key):
+    require(source in PROVIDERS and isinstance(key, str) and 1 <= len(key) <= 1024)
+    return hashlib.sha256((source + ':' + key).encode()).hexdigest()[:32]
+
+
 def normalize(raw, day):
     fields = {'source','key','sender','title','summary','category','priority','state','receivedAt',
               'action','english','deadline','eventAt','eventEndAt','location','estimated','careerId','link','target'}
     require(isinstance(raw, dict) and raw.keys() <= fields.union(CLOCK_FIELDS,ZONE_FIELDS,{'language'}))
     source, key = raw['source'], raw['key']
-    require(source in PROVIDERS and isinstance(key, str) and 1 <= len(key) <= 1024)
-    item = dict(id=hashlib.sha256((source + ':' + key).encode()).hexdigest()[:32], source=source,
+    item = dict(id=message_id(source, key), source=source,
                 receivedAt=timestamp(raw['receivedAt']), day=day, done=False,
                 link=link(raw.get('link',''),source), target=raw.get('target',''),
                 estimated=raw.get('estimated', False), careerId=raw.get('careerId',''))
@@ -337,6 +341,31 @@ def handoff(db, now):
                 base=hashlib.sha256(key.encode()).hexdigest())
 
 
+TRACKED = ('待处理', '已保留')
+
+
+def match_inbox(db, payload, now):
+    """Read-only ID match. A time window can never establish that an item left the Inbox."""
+    require(isinstance(payload,dict) and set(payload)=={'source','base','scope','complete','keys'})
+    plan = handoff(db,now)
+    source, scope = payload['source'], payload['scope']
+    require(source in plan['due'] and payload['base']==plan['base'])
+    require(scope in ('inbox','window') and type(payload['complete']) is bool)
+    keys = payload['keys']
+    require(isinstance(keys,list) and len(keys)<=100000)
+    ids = [message_id(source,key) for key in keys]
+    seen = set(ids)
+    # Duplicate IDs can indicate offset drift during pagination. Recheck the
+    # listing instead of treating a skipped row as evidence of a manual move.
+    require(len(seen)==len(ids))
+    new = [i for i,ident in enumerate(ids) if ident not in db['items']]
+    missing = None
+    if scope=='inbox' and payload['complete']:
+        missing = sorted(ident for ident,row in db['items'].items()
+                         if row['source']==source and row['state'] in TRACKED and ident not in seen)
+    return dict(source=source,checked=len(ids),unseen=new,missing=missing)
+
+
 def publish(db, payload, now):
     day = now.date().isoformat()
     require(payload.keys() <= {'day','sources','items','archived','retire','startedAt','initial','base'})
@@ -368,7 +397,7 @@ def publish(db, payload, now):
     require(isinstance(retire,list) and not set(retire).intersection(i['id'] for i in items))
     for key in retire:
         prior = db['items'][key]
-        require(requested[prior['source']]=='ok')
+        require(requested[prior['source']]=='ok' and prior['state'] in TRACKED)
         del db['items'][key]
     for item in items:
         old = db['items'].get(item['id'])
@@ -512,7 +541,7 @@ def sample(now):
 
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument('command',choices=('prepare','validate','publish','view','status','wait','toggle'))
+    parser.add_argument('command',choices=('prepare','match','validate','publish','view','status','wait','toggle'))
     parser.add_argument('--seconds',type=int,default=600)
     parser.add_argument('--day')
     args=parser.parse_args()
@@ -535,6 +564,8 @@ def main():
     db=load(HOME)
     if args.command=='prepare':
         return handoff(db,now)
+    if args.command=='match':
+        return match_inbox(db,json.load(sys.stdin),now)
     if args.command=='validate':
         # Dry run against a detached copy. No file lock, new directory,
         # activity entry, mailbox operation or checkpoint on this path.
@@ -543,7 +574,7 @@ def main():
         return view(db,now)
     return dict(day=now.date().isoformat(),startedAt=now.isoformat(),checkpoints=db['checkpoints'],
                 last=db['runs'][:1], tracked=[{k:item[k] for k in ('id','source','link','state','done')}
-                for item in db['items'].values() if item['state'] in ('待处理','已保留')])
+                for item in db['items'].values() if item['state'] in TRACKED])
 
 
 if __name__=='__main__':

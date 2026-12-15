@@ -50,6 +50,48 @@ class MailTests(unittest.TestCase):
         self.assertFalse(changed['done'])
         self.assertNotIn('cancelled',changed)
 
+    def test_inbox_match_uses_message_identity_and_never_writes(self):
+        from io import StringIO
+        import json
+        self.publish(items=[self.item,dict(self.item,source='outlook'),
+                            dict(self.item,key='old',state='已归档')])
+        original=(self.home/'digest.json').read_bytes()
+        self.now+=timedelta(days=1)
+        self.day=self.now.date().isoformat()
+        snapshot=mail.load(self.home)
+        key=mail.message_id('gmail',self.item['key'])
+        plan=mail.handoff(snapshot,self.now)
+        payload=dict(base=plan['base'],source='gmail',keys=[self.item['key'],'new-id'],
+                     scope='window',complete=True)
+        def run(**options):
+            return mail.match_inbox(snapshot,{**payload,**options},self.now)
+        with patch.object(mail,'HOME',self.home),patch.object(mail,'clock',return_value=self.now), \
+                patch.dict(mail.os.environ,FOLIO_DEMO='0'),patch.object(sys,'argv',['mail.py','match']), \
+                patch.object(sys,'stdin',StringIO(json.dumps(payload))):
+            result=mail.main()
+        self.assertEqual(result,dict(source='gmail',checked=2,unseen=[1],missing=None))
+        self.assertNotIn(self.item['key'],str(result))
+        self.assertIsNone(run(keys=[])['missing'])
+        self.assertIsNone(run(keys=[],scope='inbox',complete=False)['missing'])
+        self.assertEqual(run(scope='inbox')['missing'],[])
+        self.assertEqual(run(keys=[],scope='inbox')['missing'],[key])
+        for bad in (dict(complete='true'),dict(scope='all'),dict(keys=['a','a']),dict(keys=[None]),
+                    dict(source='other'),dict(base='stale'),dict(extra=1)):
+            with self.assertRaises(ValueError):
+                run(**bad)
+        self.assertEqual((self.home/'digest.json').read_bytes(),original)
+        self.publish(sources=dict(gmail='ok',outlook='error'),items=[])
+        fixed=mail.load(self.home)
+        with self.assertRaises(ValueError):
+            mail.match_inbox(fixed,dict(payload,base=mail.handoff(fixed,self.now)['base']),self.now)
+
+    def test_retire_does_not_remove_archived_or_closed_history(self):
+        for state in ('已归档','已完成'):
+            self.publish(items=[dict(self.item,state=state)])
+            with self.assertRaises(ValueError):
+                self.publish(items=[],retire=[mail.message_id('gmail',self.item['key'])])
+            self.assertEqual(len(mail.load(self.home)['items']),1)
+
     def test_only_missing_inboxes_are_checked_on_a_retry(self):
         start = mail.handoff(mail.empty(),self.now)
         self.assertEqual(start['due'],list(mail.PROVIDERS))
@@ -126,7 +168,7 @@ class MailTests(unittest.TestCase):
 
     def test_demo_never_reads_a_private_mailbox_for_handoff(self):
         with patch.dict(mail.os.environ, FOLIO_DEMO='1'), patch.object(mail,'load') as read:
-            for command in ('prepare','validate','publish','status','toggle','wait'):
+            for command in ('prepare','match','validate','publish','status','toggle','wait'):
                 with patch.object(sys,'argv',['mail.py',command]), self.assertRaises(ValueError):
                     mail.main()
             read.assert_not_called()
