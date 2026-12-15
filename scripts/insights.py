@@ -112,26 +112,69 @@ def recurring_candidates(records, months):
 
 def report(now):
     day = now.date().isoformat()
+    # The first live year can still compare against dated imports from the previous year.
+    start = min(START, f'{now.year-1:04d}-{now.month:02d}-01')
     rows = (r for r in ledger_rows() if r['状态']=='已入账'
-            and valid_day(r['日期']) and START <= r['日期'] <= day and reporting_kind(r) != '资金往来')
+            and valid_day(r['日期']) and start <= r['日期'] <= day and reporting_kind(r) != '资金往来')
     converted, pending = consolidated(rows, exchange_rates.load(), day)
     records = sorted((r['日期'], reporting_kind(r), r['分类'] if r['分类'] in CATEGORIES else '未列分类',
                       Decimal(r['金额'])) for r in converted if r['类型'] in KINDS)
     # Revisit advice on ledger, FX valuation or month changes, not on note edits.
-    signature = json.dumps([str(ZONE), day[:7], records, len(pending)], default=str)
+    missing = sorted({r['日期'][:7] for r in pending if r['日期'][-2:] <= day[-2:]})
+    signature = json.dumps([str(ZONE), day[:7], records, len(pending), missing], default=str)
     fingerprint = sha256(signature.encode()).hexdigest()
     meta = dict(asOf=day, through=records[-1][0] if records else '', timezone=str(ZONE),
-                currency='CNY', booked=len(records), missing=len(pending), fingerprint=fingerprint)
+                currency='CNY', booked=len(records), missing=len(pending), unpricedPeriods=missing,
+                fingerprint=fingerprint)
     return meta, records
 
 
-def brief(meta, rows):
+def needs_update(meta, rows):
     try:
         previous = json.loads(FILE.read_text(encoding='utf-8'))
     except (OSError, ValueError):
         previous = {}
     if not isinstance(previous, dict):
         previous = {}
+    return bool(rows) and (previous.get('fingerprint') != meta['fingerprint'] or not previous.get('items'))
+
+
+def month_baseline(meta, rows):
+    """Use the same elapsed days and completeness rule as the interactive monthly report."""
+    day = date.fromisoformat(meta['asOf'])
+    index = day.year*12 + day.month-1
+    months = {f'{i//12:04d}-{i%12+1:02d}': [] for i in range(index-12, index+1)}
+    for row in rows:
+        if row[0][:7] in months and int(row[0][-2:]) <= day.day:
+            months[row[0][:7]].append(row)
+    current = meta['asOf'][:7]
+    gaps = [key for key, records in months.items() if not records or key in meta.get('unpricedPeriods', ())]
+    result = dict(起始月=next(iter(months)), 当月=current, 同期截至日=day.day, 资料不足月份=gaps)
+    if not gaps:
+        prior = [totals(items) for key,items in months.items() if key != current]
+        result['前十二月同期均值'] = {
+            key:amount(sum(Decimal(item[key]) for item in prior)/12)
+            for key in ('普通收入','净支出','投资净收益','结余')
+        }
+    return result
+
+
+def daily(meta, rows):
+    """Return a small status when unchanged and only actionable evidence otherwise."""
+    needs = needs_update(meta, rows)
+    month = meta['asOf'][:7]
+    current = [r for r in rows if r[0][:7] == month]
+    result = dict(asOf=meta['asOf'], through=meta['through'], currency='CNY', needsUpdate=needs,
+                  missing=meta['missing'], 本月至今=totals(current) if current else None,
+                  同期比较=month_baseline(meta, rows))
+    if needs:
+        full = brief(meta, rows)
+        for key in ('fingerprint','口径','本年累计','本月分类','上月分类','本月剩余天数','近60日大额支出','相邻月同额候选','核对提示'):
+            result[key] = full[key]
+    return result
+
+
+def brief(meta, rows):
     day = meta['asOf']
     today = date.fromisoformat(day)
     month = day[:7]
@@ -153,7 +196,7 @@ def brief(meta, rows):
             prior = sum(Decimal(full[m][key]) for m in months[:3])/3
             latest = sum(Decimal(full[m][key]) for m in months[3:])/3
             change[key] = dict(前三月均=amount(prior), 近三月均=amount(latest), 月均变化=amount(latest-prior))
-    return dict(**meta, needsUpdate=bool(rows) and previous.get('fingerprint') != meta['fingerprint'],
+    return dict(**meta, needsUpdate=needs_update(meta, rows),
                 口径='仅文件账本，按交易日折人民币，普通收入含银行奖励，投资净收益单列。资金往来不计收支，退款冲减支出。分类数组依次为总额、笔数、最大一笔。空月未知，不保证流水齐全。缺价未计入，未列分类不可筛选。同期从每月初至本日对应日期，最晚到当月末。剩余天数不含今天。',
                 本年累计=totals(year), 年内分类=groups(year), 本月至今=totals(by_month[month]),
                 本月分类=groups(by_month[month]), 最近六个已结束自然月=full,
@@ -229,12 +272,13 @@ def validate(payload, meta, records):
 
 
 def main():
-    if sys.argv[1:] not in ([], ['save']):
-        raise ValueError('用法为 python3 scripts/insights.py [save]')
+    if sys.argv[1:] not in ([], ['save'], ['--daily']):
+        raise ValueError('用法为 python3 scripts/insights.py [--daily | save]')
     now = datetime.now(ZONE)
     meta, records = report(now)
-    if len(sys.argv)==1:
-        print(json.dumps(brief(meta, records), ensure_ascii=False, separators=(',', ':')))
+    if sys.argv[1:] != ['save']:
+        read = daily if '--daily' in sys.argv else brief
+        print(json.dumps(read(meta, records), ensure_ascii=False, separators=(',', ':')))
         return
     items = validate(json.load(sys.stdin), meta, records)
     data = dict(**meta, updatedAt=now.isoformat(timespec='seconds'), items=items)

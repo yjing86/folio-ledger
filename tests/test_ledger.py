@@ -585,6 +585,28 @@ def test_insights():
         meta, records = ai.report(now)
         summary = ai.brief(meta, records)
         assert not ai.FILE.exists()
+        first = ai.daily(meta, records)
+        assert first['needsUpdate'] and first['fingerprint'] == meta['fingerprint']
+        assert '前十二月同期均值' not in first['同期比较']
+        assert 'hidden-' not in json.dumps(first, ensure_ascii=False)
+        ai.FILE.write_text(json.dumps(dict(fingerprint=meta['fingerprint'], items=[{}])))
+        quiet = ai.daily(meta, records)
+        assert not quiet['needsUpdate'] and '近60日大额支出' not in quiet
+        assert quiet['本月至今'] == summary['本月至今']
+        assert ai.daily(meta, [])['本月至今'] is None
+        # A short February and the year boundary still form a twelve-month basis.
+        period = dict(asOf='2026-03-30')
+        compared = [('2025-%02d-01'%m,'支出','餐饮',Decimal('12.00')) for m in range(3,13)]
+        compared += [('2026-01-30','支出','餐饮',Decimal('12.00')),
+                     ('2026-01-31','支出','交通',Decimal('400')),
+                     ('2026-02-28','支出','交通',Decimal('12.06')),
+                     ('2026-03-01','收入','工资',Decimal('100'))]
+        complete = ai.month_baseline(period, compared)
+        assert complete['起始月']=='2025-03' and complete['资料不足月份']==[]
+        assert complete['前十二月同期均值']['净支出']=='12.01'
+        assert complete['前十二月同期均值']['结余']=='-12.01'
+        gap = ai.month_baseline(dict(period, unpricedPeriods=['2026-01']), compared[1:])
+        assert gap['资料不足月份']==['2025-03','2026-01'] and '前十二月同期均值' not in gap
     assert meta['booked'] == 15 and 'hidden-' not in json.dumps(summary, ensure_ascii=False)
     assert summary['本月至今']['普通收入'] == '0.00'
     assert summary['本月分类']['退款']['退款回款'] == ['5.00', 1, '5.00']
