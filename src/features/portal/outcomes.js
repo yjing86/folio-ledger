@@ -47,7 +47,7 @@
     const status=modal.querySelector('[role=status]')
     const display=record=>{
       status.textContent=record.invalid?'暂时无法读取原记录，已暂停覆盖。':record.at?
-        record.label+' · '+today(config.book,new Date(record.at))+' '+time(record.at)+' '+zoneName(config.book):'尚未记录处理结果'
+        record.label+' · '+localDate(record.at)+' '+time(record.at)+' '+zoneName(displayZone):'尚未记录处理结果'
     }
     display(current)
     modal.querySelector('[data-close]').onclick=()=>modal.close()

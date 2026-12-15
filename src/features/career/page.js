@@ -3,7 +3,9 @@ const careerView=(()=>{
   const local=location.protocol==='http:'&&location.hostname==='127.0.0.1'
   const esc=v=>String(v??'').replace(/[<>"'&]/g,c=>'&#'+c.charCodeAt(0)+';')
   const el=id=>root.querySelector('#cr-'+id)
-  const zones=new Intl.DateTimeFormat('zh-CN',{timeZone:config.book,month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
+  let displayZone=systemZone()
+  const formatter=zone=>new Intl.DateTimeFormat('zh-CN',{timeZone:zone,month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
+  let zones=formatter(displayZone)
   const deadline=r=>`${r.estimated?'约 ':''}${zones.format(new Date(r.deadline))}`
   const labels={screen:'初筛',assessment:'笔试测评',interview:'面试',offer:'Offer'}
   const progress={done:'已完成',invited:'已邀请',recorded:'有记录',accepted:'已接受',received:'已收到'}
@@ -24,7 +26,7 @@ const careerView=(()=>{
           <small>每岗只计一次。收到测评邀请后又进入面试的岗位，图中只计入面试。</small>
         </section>
         <div class="cr-side">
-          <section class="fl-panel"><div class="fl-row"><h2>近期截止</h2><small>${esc(zoneName(config.book))}时间</small></div><div id="cr-due"></div></section>
+          <section class="fl-panel"><div class="fl-row"><h2>近期截止</h2><small id="cr-zone"></small></div><div id="cr-due"></div></section>
           <section class="fl-panel"><div class="fl-row"><h2>每周新增</h2><small>近 8 周 · 首次记录</small></div><div id="cr-bars"></div></section>
         </div>
       </div>
@@ -158,7 +160,7 @@ const careerView=(()=>{
         ${marks.length?`<p class="cr-tags">${marks.map(text=>`<span>${text}</span>`).join('')}</p>`:''}
         ${r.invalidTime?'<p>有邀请缺少有效时间或时区，请核对原通知。该时间未计入截止日程。</p>':''}
         ${review?'<p><strong>时间待复核</strong>　同一天记录的邀请时间不一致，请对照原通知确认。</p>':''}
-        ${events.map(e=>`<p>${esc(e.event||'截止')}　<time datetime="${esc(e.deadline)}">${deadline(e)}</time>（${esc(zoneName(config.book))}时间）${e.needsReview?' · 待复核 #'+esc(e.attemptId):''}${Date.parse(e.deadline)<=Date.now()?' · 已过截止':''}</p>`).join('')}
+        ${events.map(e=>`<p>${esc(e.event||'截止')}　<time datetime="${esc(e.deadline)}">${deadline(e)}</time>（${esc(zoneName(displayZone))}时间）${e.needsReview?' · 待复核 #'+esc(e.attemptId):''}${Date.parse(e.deadline)<=Date.now()?' · 已过截止':''}</p>`).join('')}
         ${r.summary?`<p>${esc(r.summary)}</p>`:''}<small>${r.applied?'提交记录':'来源编号'}　${ids}</small></div></details>`
   }
   function render(){
@@ -215,7 +217,13 @@ const careerView=(()=>{
       const next=await response.json()
       if(id!==serial)return
       if(!response.ok||!next.available)throw Error('Tracker unavailable')
-      const signature=JSON.stringify({...next,updated:null})+today()
+      const nextZone=systemZone()
+      if(nextZone!==displayZone){
+        displayZone=nextZone
+        zones=formatter(displayZone)
+      }
+      el('zone').textContent=zoneName(displayZone)+'时间'
+      const signature=JSON.stringify({...next,updated:null})+today()+displayZone
       el('note').hidden=!next.stale
       if(next.stale)el('note').textContent=`${next.stale} 条补充信息与源表不再匹配，已暂停使用，需复核。`
       el('view').hidden=false
@@ -255,7 +263,7 @@ const careerView=(()=>{
     }
   }
   el('refresh').onclick=()=>sync()
-  const tick=()=>{if(!document.hidden&&Date.now()-updated>=60000)sync()}
+  const tick=()=>{if(visible&&!document.hidden&&(Date.now()-updated>=60000||displayZone!==systemZone()))sync()}
   setInterval(tick,30000)
   window.addEventListener('focus',tick)
   document.addEventListener('visibilitychange',tick)

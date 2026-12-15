@@ -1,5 +1,5 @@
 // 日历日保留当地含义，只有在需要绝对时间（例如导出日历）时才转换成 UTC。
-const {today,zoneName,zoneDayKey,zonedMillis,registerZone} = (() => {
+const {today,zoneName,zoneDayKey,zonedMillis,registerZone,systemZone,wallTime} = (() => {
   const labels = {
     'Asia/Shanghai':'北京','Asia/Hong_Kong':'香港','Asia/Seoul':'首尔',
     'America/Los_Angeles':'洛杉矶','America/New_York':'纽约','America/Chicago':'芝加哥',
@@ -30,6 +30,16 @@ const {today,zoneName,zoneDayKey,zonedMillis,registerZone} = (() => {
     return entry
   }
   const today=(zone=config.book,instant=new Date())=>wall(zone,instant).date
+  // The dashboard follows the device. Account days and ledger periods retain their own zone.
+  const systemZone=()=>Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'
+  const wallTime=(instant,zone=systemZone())=>wall(zone,instant).time
+  function nameDeviceZone(zone){
+    if(Object.hasOwn(labels,zone))return
+    // Resolve only the current zone, never all options in the calendar picker.
+    const name=new Intl.DateTimeFormat('zh-CN',{timeZone:zone,timeZoneName:'longGeneric'})
+      .formatToParts(new Date()).find(p=>p.type==='timeZoneName')?.value
+    if(name?.endsWith('时间'))labels[zone]=name.replace(/(?:标准)?时间$/,'')
+  }
   // 通过目标日期在当地的实际偏移量定位上午 9 点，支持夏令时及半小时时区。
   function zonedMillis(date,zone,hour=9){
     const target=Date.parse(date+'T00:00:00Z')+hour*3600000
@@ -48,10 +58,11 @@ const {today,zoneName,zoneDayKey,zonedMillis,registerZone} = (() => {
   const clockText=document.getElementById('clockText'), world=document.getElementById('worldTimes')
   function draw(){
     const instant=new Date()
-    if(clockText)clockText.textContent=zoneName(config.book)+' '+wall(config.book,instant).time
+    const device=systemZone()
+    nameDeviceZone(device)
+    if(clockText)clockText.textContent=zoneName(device)+' '+wallTime(instant,device)
     if(!world)return
-    const device=Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
-    const list=[...new Set([...places,config.book,config.us,device])]
+    const list=[...new Set([device,config.book,config.us,...places])]
     world.replaceChildren(...list.map(zone=>{
       const row=document.createElement('div'), city=document.createElement('span'), time=document.createElement('time')
       const stamp=wall(zone,instant)
@@ -74,5 +85,5 @@ const {today,zoneName,zoneDayKey,zonedMillis,registerZone} = (() => {
   document.addEventListener('visibilitychange',sync)
   window.addEventListener('pageshow',sync)
   window.addEventListener('focus',sync)
-  return {today,zoneName,zoneDayKey,zonedMillis,registerZone}
+  return {today,zoneName,zoneDayKey,zonedMillis,registerZone,systemZone,wallTime}
 })()

@@ -69,6 +69,7 @@ html{scroll-padding-block:calc(var(--fl-bar,68px) + 14px) calc(var(--ob-bottom) 
 #clock summary{padding-inline:7px}
 #clock summary::-webkit-details-marker{display:none}
 #clock summary svg{width:16px;height:16px}
+#clockText{max-width:16em;overflow:hidden;text-overflow:ellipsis}
 #clock[open] summary{color:var(--accent);background:var(--selection)}
 .clock-pop{
   position:absolute;right:0;top:calc(100% + 7px);border-radius:var(--radius);width:285px;
@@ -165,6 +166,7 @@ html{scroll-padding-block:calc(var(--fl-bar,68px) + 14px) calc(var(--ob-bottom) 
   #appnav .pages{padding:14px 6px;gap:clamp(0px,1vh,10px)}
   #appnav .pages :is(a,button){min-height:clamp(60px,9vh,72px)}
   #folio-find{max-width:47%}
+  #clockText{max-width:10em}
   #appnav .app-actions{gap:8px}
 }
 @media(max-width:900px){

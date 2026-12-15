@@ -7,7 +7,13 @@ const portal=(()=>{
   const next=svg('m9 6 6 6-6 6'),arrow=svg('M4 12h15m-6-6 6 6-6 6')
   const icon=name=>document.querySelector(`.pages a[href="#${name}"] svg`).outerHTML
   const dateLabel=day=>`${+day.slice(5,7)} 月 ${+day.slice(-2)} 日`
-  const time=t=>new Intl.DateTimeFormat('zh-CN',{timeZone:config.book,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(t))
+  let displayZone=systemZone()
+  const time=t=>wallTime(new Date(t),displayZone)
+  const localDate=t=>today(displayZone,new Date(t))
+  const localStamp=t=>{
+    const date=localDate(t)
+    return (date===today(displayZone)?'':dateLabel(date)+' ')+time(t)
+  }
   const area={life:'生活',finance:'财务',health:'健康',career:'求职',mail:'邮件'}
   const actionIcons={
     career:'M3 6h18v15H3ZM8 6V3h8v3M3 11q9 5 18 0M12 12v3',
@@ -101,9 +107,9 @@ const portal=(()=>{
   window.addEventListener('orbit-mail-changed',()=>{mail=undefined;if(visible)sync()})
   find('refresh').onclick=()=>{finance.refresh();show()}
   function welcome(){
-    const day=today(),hour=+time(Date.now()).slice(0,2)
+    const now=new Date(),day=today(displayZone,now),hour=+time(now).slice(0,2)
     find('hello').textContent=hour<5?'夜深了':hour<11?'早上好':hour<14?'中午好':hour<18?'下午好':'晚上好'
-    find('date').innerHTML=`${dateLabel(day)}，星期${'日一二三四五六'[new Date(day).getUTCDay()]}<span> · ${esc(zoneName(config.book))}时间</span>`
+    find('date').innerHTML=`${dateLabel(day)}，星期${'日一二三四五六'[new Date(day).getUTCDay()]}<span> · ${esc(zoneName(displayZone))}时间</span>`
   }
   const current=()=>editions?.find(e=>!e.unreadable&&e.date===today())
   const unreadable=()=>editions?.some(e=>e.unreadable&&e.date===today())
@@ -134,7 +140,7 @@ const portal=(()=>{
     pager.hidden=items.length<2
     pager.querySelector('span').textContent=`${position+1} / ${items.length}`
     find('archive').hidden=!local
-    find('stamp').textContent=edition?`${time(edition.generatedAt)} 更新`:''
+    find('stamp').textContent=edition?`${localStamp(edition.generatedAt)} 更新`:''
     updateRead()
     let title,body,cta=''
     if(item){
@@ -175,7 +181,7 @@ const portal=(()=>{
   find('pager').lastElementChild.onclick=()=>turn(1)
   const history=find('history')
   find('archive').onclick=()=>{
-    find('issues').innerHTML=editions?.map(e=>e.unreadable?`<h3>${dateLabel(e.date)} · 读取失败</h3>`:`<h3>${dateLabel(e.date)} · ${time(e.generatedAt)}</h3>`+
+    find('issues').innerHTML=editions?.map(e=>e.unreadable?`<h3>${dateLabel(e.date)} · 读取失败</h3>`:`<h3>${dateLabel(e.date)} · ${wallTime(new Date(e.generatedAt),config.book)}${displayZone===config.book?"":" "+esc(zoneName(config.book))+"时间"}</h3>`+
       (e.items.map((item,i)=>`<div><small>${area[item.area]} · ${esc(item.source)}</small><b>${esc(item.title)}</b><p>${esc(item.body)}</p>${resultButton(e,i)}${link(item)}</div>`).join('')||(!e.blocks?.length?'<p>当日没有重要新事项。</p>':''))+blocks(e,true)).join('')||
       `<p>${editions?'近七日还没有简报。':'简报暂时无法读取。'}</p>`
     for(const button of find('issues').querySelectorAll('[data-result]')){
@@ -194,8 +200,7 @@ const portal=(()=>{
   const mailTitle=item=>item.category==='健康'?'健康事项':item.title
   function mailStatus(){
     if(!mail)return mail===undefined?'正在读取邮件摘要':'邮件摘要暂不可用'
-    const stamp=mail.checkedAt&&today(config.book,new Date(mail.checkedAt))
-    const checked=stamp?(stamp===today()?'':dateLabel(stamp)+' ')+time(mail.checkedAt):''
+    const checked=mail.checkedAt?localStamp(mail.checkedAt):''
     const missing=['gmail','outlook'].filter(key=>mail.sources?.[key]!=='ok').map(k=>k==='gmail'?'Gmail':'Outlook')
     if(mail.status==='ready'&&!missing.length)return 'Gmail · Outlook'+(checked?' · '+checked+' 检查':'')
     if(mail.status==='partial')return (missing.join('、')||'部分邮箱')+' 未完成检查'
@@ -225,15 +230,14 @@ const portal=(()=>{
   function eventRow(row){
     const [first]=row.emails,job=row.job
     const rawDay=row.at&&row.at.length===10
-    const device=first?Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC':config.book
+    const device=displayZone
     const day=row.at&&(rawDay?row.at:today(device,new Date(row.at)))
     const localDay=today(device)
     const date=day===localDay?'今天':day?(day.slice(0,4)===localDay.slice(0,4)?'':day.slice(2,4)+'/')+(+day.slice(5,7))+'/'+(+day.slice(-2)):''
     const kind=first&&row.at===first.deadline?'deadline':'event'
     const hint=rawDay&&first?.[kind+'Time']
     const assumed=first?.[kind+'Zone']
-    const displayTime=at=>new Intl.DateTimeFormat('zh-CN',{timeZone:device,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(at))
-    const stamp=day?date+(rawDay?(hint?' '+hint:row.end?' 全天':''):' '+displayTime(row.at)):''
+    const stamp=day?date+(rawDay?(hint?' '+hint:row.end?' 全天':''):' '+time(row.at)):''
     const sources=[]
     if(job)sources.push(['投递表',()=>careerView.open('record:'+job.id)])
     for(const item of row.emails)sources.push([item.source==='gmail'?'Gmail':'Outlook',()=>mailView.open('all',item.id)])
@@ -283,7 +287,7 @@ const portal=(()=>{
       tone:item.priority==='紧急'?'fl-stream-hot':'',
       open:()=>mailView.open('all',item.id)
     })),mail?.status==='ready'?'没有其他重要通知':'暂时没有可显示的邮件摘要')
-    const meta=[zoneName(config.book)+'时间']
+    const meta=[zoneName(displayZone)+'时间']
     if(!jobs)meta.push(jobs===undefined?'正在读取求职表':'求职表未连接')
     if(mail?.status!=='ready')meta.push('邮件待更新')
     find('agenda-meta').textContent=meta.join(' · ')
@@ -415,7 +419,7 @@ const portal=(()=>{
       return
     }
     const {records,latest,meals,drive,checked,conflicts}=health
-    const sync=conflicts==null?'同步状态未知':!drive?'云表未连接':checked?`同步于 ${dateLabel(today(config.book,new Date(checked)))} ${time(checked)}`:'云表已连接，等待首次同步'
+    const sync=conflicts==null?'同步状态未知':!drive?'云表未连接':checked?`同步于 ${dateLabel(localDate(checked))} ${time(checked)}`:'云表已连接，等待首次同步'
     info.innerHTML+=`<strong>${records??'—'} <em>次检查</em></strong><small>最近检查 ${esc(latest||'—')}</small>
       <span class="fl-diet">${svg(actionIcons.meals)}今日已记 ${meals??'—'} 餐<small>${sync}</small></span>`
   }
@@ -467,6 +471,7 @@ const portal=(()=>{
   }
   function show(){
     visible=true
+    displayZone=systemZone()
     if(lastDay!==today()){
       lastDay=today();observed=0
       position=0;agendaExpanded=false;health=jobs=mail=editions=undefined
@@ -484,7 +489,7 @@ const portal=(()=>{
   }
   function tick(){
     if(!visible||document.hidden)return
-    if(lastDay!==today())return show()
+    if(lastDay!==today()||displayZone!==systemZone())return show()
     welcome()
     if(Date.now()-lastRead>=60000&&!history.open)sync()
   }

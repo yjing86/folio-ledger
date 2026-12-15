@@ -26,3 +26,46 @@ test('command matching normalizes full width text, case and whitespace',()=>{
   assert.deepEqual(titles('  ５／２４  '),['开卡计划'])
   assert.deepEqual(titles('  ＤＲＩＶＥ  google '),['饮食记录'])
 })
+
+test('a local clock change leaves statement days and fixed appointment instants intact',()=>{
+  const {today,wallTime,zonedMillis}=runInNewContext(source('lib/time.js')+';({today,wallTime,zonedMillis})',{
+    config:{book:'Asia/Shanghai',us:'America/Los_Angeles'},
+    window:{addEventListener(){}},document:{hidden:true,getElementById(){},addEventListener(){}},clearTimeout(){}
+  })
+  const instant=new Date('2030-01-01T01:05:00Z')
+  assert.equal(today(undefined,instant),'2030-01-01')
+  assert.equal(today('America/Los_Angeles',instant),'2029-12-31')
+  assert.equal(wallTime(instant,'Asia/Kathmandu'),'06:50')
+  assert.equal(wallTime(instant,'America/Los_Angeles'),'17:05')
+  assert.equal(wallTime(instant,'Asia/Shanghai'),'09:05')
+  assert.equal(zonedMillis('2030-01-01','Asia/Shanghai'),Date.parse('2030-01-01T01:00:00Z'))
+  assert.equal(zonedMillis('2030-07-01','America/Los_Angeles'),Date.parse('2030-07-01T16:00:00Z'))
+})
+
+test('invalid preferences fall back to the system and other tabs only update their own workspace',()=>{
+  let onStorage,onMedia,value='bad',aligned=0
+  const dataset={}
+  const media={matches:true,addEventListener(type,fn){onMedia=fn}}
+  const script=source('lib/preferences.js').replace('/*app-config*/null','{demo:true}')
+  runInNewContext(script,{
+    navigator:{},matchMedia:()=>media,createWriteGate:()=>({}),
+    window:{localStorage:{getItem:()=>value},addEventListener(type,fn){onStorage=fn}},
+    document:{documentElement:{dataset},querySelectorAll:()=>[],getElementById(){}},
+    slideSelection(){aligned++}
+  })
+  assert.equal(dataset.mode,'dark')
+  media.matches=false
+  onMedia()
+  assert.equal(dataset.mode,'light')
+  value='dark'
+  onStorage({key:'finance-mode'})
+  assert.equal(dataset.mode,'light')
+  onStorage({key:'folio-demo:finance-mode'})
+  assert.equal(dataset.mode,'dark')
+  onMedia()
+  assert.equal(dataset.mode,'dark')
+  value=null
+  onStorage({key:null})
+  assert.equal(dataset.mode,'light')
+  assert.equal(aligned,2)
+})

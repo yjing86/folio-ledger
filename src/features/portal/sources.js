@@ -2,8 +2,8 @@
   let observed=0,renderedSources=''
   const sourceDate=t=>{
     if(!t||!Number.isFinite(new Date(t).getTime()))return ''
-    const d=today(config.book,new Date(t))
-    return (d===today()?'今天':d)+' '+time(t)
+    const d=localDate(t)
+    return (d===today(displayZone)?'今天':d)+' '+time(t)
   }
   // A successful local read says nothing about a remote mailbox or an iPhone run.
   function sources(){
@@ -34,7 +34,7 @@
     else{
       if(health.records==null)unavailable('健康档案','#health')
       const stamp=sourceDate(health.apple)
-      const recent=stamp&&today(config.book,new Date(health.apple))===today()
+      const recent=stamp&&localDate(health.apple)===today(displayZone)
       add('Apple 健康','#health/apple',recent?'ok':'wait',recent?'今日有更新':stamp?'今日待更新':'未读到时间',
         stamp?'本机快照 '+stamp+'，分组进度见详情':'查看手机传输与 Mac 接收进度')
       if(health.conflicts==null)unavailable('饮食记录','#health/meals')
@@ -42,7 +42,7 @@
       else if(!health.drive)add('饮食记录','#health/meals','info','仅本机','私人表格未连接')
       else {
         const checked=sourceDate(health.checked)
-        const active=checked&&today(config.book,new Date(health.checked))===today()
+        const active=checked&&localDate(health.checked)===today(displayZone)
         add('饮食记录','#health/meals',active?'ok':'wait',active?'已检查':'等待检查',checked?'上次检查 '+checked:'私人表格尚未同步')
       }
     }
@@ -59,7 +59,7 @@
     button.querySelector('span').textContent=alerts&&(!busy||observed)?`${alerts} 项需核对`:'数据状态'
     button.setAttribute('aria-label',alerts?'数据状态，'+alerts+' 项需核对':'数据状态')
     if(!inspect.open)return
-    find('observed').textContent=busy?'正在重新读取…':local?stamp+' · '+zoneName(config.book)+'时间':'离线文件仅显示本机账本'
+    find('observed').textContent=busy?'正在重新读取…':local?stamp+' · '+zoneName(displayZone)+'时间':'离线文件仅显示本机账本'
     find('recheck').disabled=busy
     const list=find('sources-list'),active=list.contains(document.activeElement)?document.activeElement.dataset.source:null
     const html=rows.map(({label,href,state,summary,detail})=>`<a href="${href}" data-level="${state}" data-source="${label}">

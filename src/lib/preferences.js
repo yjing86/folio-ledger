@@ -14,13 +14,27 @@ const bookStore={
     })
   }
 }
-let preference = 'auto'
-try { preference = bookStore.getItem('finance-mode') || 'auto' } catch {}
+function readAppearance(){
+  try {
+    const mode=bookStore.getItem('finance-mode')
+    if(mode==='light'||mode==='dark')return mode
+  } catch {}
+  return 'auto'
+}
+let preference=readAppearance()
 function applyMode() {
   document.documentElement.dataset.mode = preference === 'auto' ? (systemDark.matches ? 'dark' : 'light') : preference
   for (const button of document.querySelectorAll('#mode button')) {
     button.setAttribute('aria-pressed', button.dataset.mode === preference)
   }
 }
-systemDark.addEventListener('change',applyMode)
+systemDark.addEventListener('change',()=>{if(preference==='auto')applyMode()})
+bookStore.watch(({key})=>{
+  if(key!==null&&key!=='finance-mode')return
+  const next=readAppearance()
+  if(next===preference)return
+  preference=next
+  applyMode()
+  if(typeof slideSelection==='function')slideSelection(document.getElementById('mode'),false)
+})
 applyMode()
