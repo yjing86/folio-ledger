@@ -63,9 +63,32 @@
 .as-metrics strong,.as-metrics b{font-size:clamp(18px,1.85vw,25px);letter-spacing:-.032em;line-height:1.23;font-weight:600;overflow-wrap:anywhere}
 .as-metrics strong{font-size:clamp(24px,2.3vw,32px);font-weight:650}
 .as-chart{position:relative;margin-top:17px;color:var(--accent)}
-.as-chart svg{width:100%;height:94px;display:block;overflow:hidden;margin:5px 0}
-.as-chart input{position:absolute;left:0;bottom:21px;width:100%;height:98px;cursor:crosshair;opacity:0;touch-action:pan-y}
-.as-chart:focus-within svg{outline:1px dashed currentColor;outline-offset:2px}
+.as-graph{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:7px;height:clamp(144px,11vw,176px);margin:10px 0 2px}
+.as-axis{display:flex;flex-direction:column;justify-content:space-between;align-items:end;margin-block:auto;height:88%;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;line-height:0}
+.as-hero .as-axis{color:var(--hero-note)}
+.as-plot{position:relative;min-width:0;min-height:0}
+.as-plot svg{width:100%;height:100%;display:block;overflow:hidden}
+.as-plot input{position:absolute;inset:0;margin:0;padding:0;width:100%;height:100%;cursor:crosshair;opacity:0;touch-action:pan-y}
+.as-plot:focus-within svg{outline:1px dashed currentColor;outline-offset:2px}
+.as-cross,.as-cross i,.as-event,.as-peak{position:absolute;pointer-events:none;transform:translate(-50%,-50%)}
+.as-event,.as-cross i{box-sizing:border-box;border-radius:50%;background:var(--as-pin,var(--panel));border:2px solid currentColor;width:8px;height:8px}
+.as-cross{top:50%;height:100%;width:1px;background:color-mix(in srgb,currentColor 32%,transparent)}
+.as-cross i{background:currentColor;width:11px;height:11px;left:50%;border-color:var(--as-pin,var(--panel))}
+.as-peak,.as-above i{top:5%;width:11px;height:9px;background:currentColor;clip-path:polygon(50% 0,100% 100%,0 100%);border:0;border-radius:0}
+.as-above i{width:15px;height:13px}
+.as-graph+.as-ticks{min-height:24px;flex-wrap:wrap;gap:4px}
+.as-chart .as-zoom{border-radius:8px;padding:4px 7px;min-height:28px;color:var(--accent);font:inherit;font-weight:550;white-space:nowrap}
+.as-hero .as-zoom{color:var(--hero-plot)}
+.as-chart .as-zoom:is(:hover,:focus-visible){background:color-mix(in srgb,currentColor 9%,transparent)}
+.as-leg{flex-wrap:wrap;font-variant-numeric:tabular-nums}
+@media(max-width:760px){
+  .as-graph{height:134px;gap:4px}
+  .as-axis{font-size:10px}
+  .as-event{width:7px;height:7px}
+}
+@media(max-width:400px){
+  .as-ticks:has(.as-zoom) button{order:1;width:100%;min-height:33px;background:color-mix(in srgb,currentColor 6%,transparent)}
+}
 .as-leg,.as-ticks{color:var(--muted);font-size:12px;line-height:1.4}
 .as-hero .as-chart{color:var(--hero-plot)}
 .as-hero :is(.as-leg,.as-ticks){color:var(--hero-note)}

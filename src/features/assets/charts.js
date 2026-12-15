@@ -1,78 +1,132 @@
 const graphData=new Map()
 const palette=['#4977e4','#17ac99','#8568d4','#f4a14c','#4aa7dc','#da6e86','#60b57d','#70849c']
-function chart(id,data,label,daily=false,inspect){
+// All inputs are minor currency units. Grid labels are rounded outwards,
+// never the data. Equal amounts always occupy equal vertical distances.
+function valueAxis(values,daily,magnified){
+  const low=Math.min(0,...values),high=Math.max(0,...values)
+  const bounds=top=>{
+    const target=Math.max(1,(top-low)/4)
+    const power=10**(Math.floor(Math.log10(target)))
+    const step=[1,1.25,1.5,2,2.5,3,5,7.5,10].map(n=>Math.ceil(n*power)).find(n=>n>=target)||Math.ceil(target)
+    const min=Math.floor(low/step)*step,max=Math.ceil(top/step)*step
+    const ticks=[]
+    for(let n=max;n>=min;n-=step)ticks.push(n)
+    return {min,max,ticks}
+  }
+  const full=bounds(high===0&&low===0?1:high)
+  const normal=daily&&!low?values.filter(v=>v>0).sort((a,b)=>a-b):[]
+  // Offer a second, explicitly marked view only for a pronounced spike.
+  // The median keeps a single purchase from setting the magnifier range.
+  const middle=normal[Math.floor((normal.length-1)/2)]
+  const focus=normal.length>=4?bounds(middle*3):null
+  const limit=focus?.max||0
+  const zoomable=limit>0&&high>=limit*2
+  const zoomed=!!magnified&&zoomable
+  const {min,max,ticks}=zoomed?focus:full
+  const y=value=>value===null?null:94-88*(value-min)/(max-min)
+  return {min,max,ticks,y,zoomable,zoomed,limit}
+}
+function chart(id,data,label,daily=false,inspect,zoom=false,position=data.length-1){
   if(!data.length)return ''
   const start=data[0],last=data.at(-1)
   const values=data.map(p=>p.value).filter(Number.isFinite)
   if(!values.length)return '<div class="as-empty">缺少汇率，暂时无法计算完整走势。</div>'
-  const bottom=Math.min(...values),high=Math.max(1,...values)
-  const low=inspect&&bottom>0&&bottom<high?Math.max(0,bottom-(high-bottom)*.15):Math.min(0,bottom)
-  const scale=daily&&high>20*Math.max(1,bottom)&&low>=0
-  const f=n=>scale?Math.log1p(n):n
+  const axis=valueAxis(values,daily,zoom)
   const days=Math.max(1,assetSpan(start.date,last.date))
   const points=data.map(p=>({...p,x:6+488*assetSpan(start.date,p.date)/days,
-    y:p.value===null?null:8+80*(f(high)-f(p.value))/(f(high)-f(low))}))
-  graphData.set(id,{points,daily,inspect})
-  const groups=[]
-  let run
+    y:Number.isFinite(p.value)?axis.y(p.value):null}))
+  graphData.set(id,{points,daily,inspect,label,data,position,zoomed:axis.zoomed})
+  const groups=[],peaks=[]
+  let run,peak
   for(const p of points){
+    if(p.value>axis.max){
+      if(!peak||p.value>peak.value){
+        if(peak)peaks.pop()
+        peaks.push(p)
+        peak=p
+      }
+    }else peak=null
     if(p.y===null){run=null;continue}
     if(!run){run=[];groups.push(run)}
     run.push(p)
   }
   const paths=groups.map(series=>{
-    const path=series.map((p,i)=>(i?daily?'L':'H':'M')+p.x.toFixed(2)+(i&&!daily?'V':' ')+p.y.toFixed(2)).join(' ')
+    const path=series.map((p,i)=>(i?daily?'L':'H':'M')+p.x.toFixed(2)+(i&&!daily?'V':' ')+Math.max(-1e5,p.y).toFixed(2)).join(' ')
     if(series.length===1)return `<circle cx="${series[0].x}" cy="${series[0].y}" r="2.2" fill="currentColor"/>`
-    return `<path d="${path} V96 H${series[0].x} Z" fill="url(#as-fill-${id})"/>
+    return `<path d="${path} V${axis.y(0)} H${series[0].x} Z" fill="url(#as-fill-${id})"/>
       <path d="${path}" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>`
   }).join('')
-  const markers=points.filter(p=>p.events?.length&&p.y!==null)
-  const dots=markers.map(p=>`<circle cx="${p.x}" cy="${p.y}" r="3" stroke="currentColor" fill="var(--as-pin,#fff)" stroke-width="1.6"/>`).join('')
+  const markers=points.filter(p=>p.events?.length&&p.y!==null&&p.y>=6)
+  const dots=markers.map(p=>`<i class="as-event" style="left:${p.x/5}%;top:${p.y}%"></i>`).join('')
   const stamp=p=>p.date.replaceAll('-','.')
+  const zoomLabel=axis.zoomed?'查看全幅':'放大 0 – '+money(axis.limit)
+  const legend=axis.zoomed?'▲ 超出上限，峰值 '+money(Math.max(...values)):label
   return `<div class="as-chart" data-chart="${id}">
-    <div class="as-leg"><span>${label}${scale?' · 对数刻度':''}</span><output></output></div>
-    <svg viewBox="0 0 500 98" preserveAspectRatio="none" role="img" aria-label="${label}，${stamp(start)} 至 ${stamp(last)}">
-      <defs><linearGradient id="as-fill-${id}" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".28"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
-      ${[8,48,88].map(y=>`<path d="M6 ${y}H494" stroke="currentColor" stroke-opacity=".18" stroke-dasharray="3 5"/>`).join('')}
-      ${paths}${dots}
-      <g><path d="M0 -96v190" stroke="currentColor" stroke-opacity=".34"/><circle r="4" fill="currentColor" stroke="var(--as-pin,#fff)" stroke-width="1.8"/></g>
-    </svg>
-    <input type="range" min="0" max="${points.length-1}" value="${points.length-1}" aria-label="${label}，左右键查看历史">
-    <div class="as-ticks"><span>${stamp(start)}</span>${markers.length?'<span>○ 费用或持有变化</span>':''}<span>${start===last?'':stamp(last)}</span></div>
+    <div class="as-leg"><span>${legend}</span><output></output></div>
+    <div class="as-graph">
+      <div class="as-axis" aria-hidden="true">${axis.ticks.map(t=>`<span>${money(t)}</span>`).join('')}</div>
+      <div class="as-plot">
+        <svg viewBox="0 0 500 100" preserveAspectRatio="none" role="img" aria-label="${label}，${stamp(start)} 至 ${stamp(last)}，线性刻度 ${money(axis.min)} 至 ${money(axis.max)}">
+          <defs>
+            <linearGradient id="as-fill-${id}" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".17"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient>
+            <clipPath id="as-clip-${id}"><rect width="500" height="90" y="5"/></clipPath>
+          </defs>
+          ${axis.ticks.map(t=>`<path d="M6 ${axis.y(t)}H494" stroke="currentColor" stroke-opacity="${t?'.16':'.32'}" ${t?'stroke-dasharray="3 5"':''} vector-effect="non-scaling-stroke"/>`).join('')}
+          <g clip-path="url(#as-clip-${id})">${paths}</g>
+        </svg>
+        ${dots}${peaks.map(p=>`<i class="as-peak" style="left:${p.x/5}%" aria-hidden="true"></i>`).join('')}
+        <i class="as-cross" aria-hidden="true"><i></i></i>
+        <input type="range" min="0" max="${points.length-1}" value="${position}" aria-label="${label}，左右键查看历史">
+      </div>
+    </div>
+    <div class="as-ticks"><span>${stamp(start)}</span>${axis.zoomable?`<button type="button" class="as-zoom" aria-pressed="${axis.zoomed}">${zoomLabel}</button>`:markers.length?'<span>○ 费用或持有变化</span>':''}<span>${start===last?'':stamp(last)}</span></div>
   </div>`
 }
 function bindChart(parent){
-  for(const el of parent.querySelectorAll('[data-chart]')){
-    const {points,daily,inspect}=graphData.get(el.dataset.chart)
-    const range=el.querySelector('input')
-    let last=-1,locked=points.length-1
-    const move=idx=>{
-      if(idx===last)return
-      last=idx
-      const p=points[idx]
-      const value=p.date+' · '+(p.value===null?'缺汇率':daily?dayCost(p.value):money(p.value))
-      el.querySelector('output').textContent=inspect?p.date:value
-      range.value=idx
-      range.setAttribute('aria-valuetext',value)
-      const pin=el.querySelector('g')
-      pin.setAttribute('transform',`translate(${p.x},${p.y??48})`)
-      pin.querySelector('circle').style.display=p.y===null?'none':''
-      if(inspect)inspect(p,el)
-    }
-    range.oninput=()=>move(locked=+range.value)
-    const seek=e=>{
-      const rect=range.getBoundingClientRect()
-      const x=(e.clientX-rect.left)/rect.width*500
-      let best=0
-      for(let n=1;n<points.length;n++)if(Math.abs(points[n].x-x)<Math.abs(points[best].x-x))best=n
-      if(e.buttons||e.type==='pointerdown')locked=best
-      move(best)
-    }
-    range.onpointermove=seek
-    range.onpointerdown=e=>{e.preventDefault();range.focus({preventScroll:true});seek(e)}
-    range.onpointerleave=()=>move(locked)
-    move(locked)
+  for(const el of parent.querySelectorAll('[data-chart]'))bindPlot(el)
+}
+function bindPlot(el){
+  const id=el.dataset.chart
+  const {points,daily,inspect,label,data,position,zoomed}=graphData.get(id)
+  const range=el.querySelector('input')
+  let last=-1,locked=position
+  const zoom=el.querySelector('.as-zoom')
+  if(zoom)zoom.onclick=()=>{
+    if(id==='all')viewPrefs.save('assets.zoom',!zoomed)
+    const holder=el.parentElement
+    el.outerHTML=chart(id,data,label,daily,inspect,!zoomed,locked)
+    const replacement=holder.querySelector('[data-chart="'+id+'"]')
+    bindPlot(replacement)
+    replacement.querySelector('.as-zoom').focus({preventScroll:true})
   }
+  const move=idx=>{
+    if(idx===last)return
+    last=idx
+    const p=points[idx]
+    const value=p.date+' · '+(p.y===null?'缺汇率':daily?dayCost(p.value):money(p.value))
+    el.querySelector('output').textContent=inspect?p.date:value
+    range.value=idx
+    range.setAttribute('aria-valuetext',value)
+    const pin=el.querySelector('.as-cross')
+    pin.style.left=p.x/5+'%'
+    pin.firstElementChild.hidden=p.y===null
+    pin.firstElementChild.style.top=Math.max(6,p.y)+'%'
+    pin.classList.toggle('as-above',p.y!==null&&p.y<6)
+    if(inspect)inspect(p,el)
+  }
+  range.oninput=()=>move(locked=+range.value)
+  const seek=e=>{
+    const rect=range.getBoundingClientRect()
+    const x=(e.clientX-rect.left)/rect.width*500
+    let best=0
+    for(let n=1;n<points.length;n++)if(Math.abs(points[n].x-x)<Math.abs(points[best].x-x))best=n
+    if(e.buttons||e.type==='pointerdown')locked=best
+    move(best)
+  }
+  range.onpointermove=seek
+  range.onpointerdown=e=>{e.preventDefault();range.focus({preventScroll:true});seek(e)}
+  range.onpointerleave=()=>move(locked)
+  move(locked)
 }
 const spans={'30':'30 天','90':'90 天','365':'1 年','0':'全部'}
 let span=viewPrefs.pick('assets.days',Object.keys(spans),'90')
@@ -131,7 +185,7 @@ function holdingSummary(shown,day){
   const min=Math.min(...usable),max=Math.max(...usable)
   const windowLabel=usable.length&&Math.round(min)!==Math.round(max)?
     '区间 '+dayCost(min)+' – '+dayCost(max):'持有成本分摊'
-  const graph=chart('all',data,windowLabel,true,inspect)
+  const graph=chart('all',data,windowLabel,true,inspect,viewPrefs.flag('assets.zoom'))
   return `<div class="as-stats">
     <section class="as-hero">
       ${metricSwitch()}
@@ -218,7 +272,8 @@ function dailyChart(item){
   }
   const data=[...times].sort((x,y)=>x-y).map(n=>{
     const date=assetDate(item.a.date,n)
-    return {date,value:costAt(item,date)/(n+1)}
+    const value=costAt(item,date)
+    return {date,value:value===null?null:value/(n+1)}
   })
   return chart('device',data,'日均成本走势',true)
 }

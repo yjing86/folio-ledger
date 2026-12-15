@@ -284,3 +284,49 @@ test('backup cannot replace newer device edits after preview',()=>{
   assert.throws(()=>s.restore([],null),/更新/)
   assert.equal(s.get('test').favorite,true)
 })
+
+const chartSource=readFileSync(resolve(__dirname,'../src/features/assets/charts.js'),'utf8')
+const {valueAxis,chart}=runInNewContext(chartSource+'\n;({valueAxis,chart})',{
+  viewPrefs:{pick:(name,list,fallback)=>fallback},assetSpan:(from,to)=>(Date.parse(to)-Date.parse(from))/86400000,
+  money:cents=>'¥'+cents/100
+})
+test('daily axis keeps 200 and 1000 at one-to-five heights even beside a purchase spike',()=>{
+  const samples=[200,238,252,265,300,1000,12042.79].map(m=>Math.round(m*100))
+  for(const zoom of [false,true]){
+    const axis=valueAxis(samples,true,zoom)
+    assert.equal(axis.zoomed,zoom)
+    assert.equal(axis.min,0)
+    const height=n=>axis.y(0)-axis.y(n*100)
+    assert.ok(Math.abs(height(1000)/height(200)-5)<1e-9)
+    assert.equal(axis.y(null),null)
+    assert.equal(axis.y(0),94)
+    assert.equal(axis.y(axis.max),6)
+    assert.ok(zoom?axis.max<samples.at(-1):axis.max>=samples.at(-1))
+    if(zoom)assert.ok(height(1000)-height(200)>50)
+  }
+})
+test('asset ticks bound tiny values, zero and credits using evenly spaced minor units',()=>{
+  for(const values of [[0],[0.007],[4,4],[-5021,0,419],[-2300,-1701],[1e9,1.4594e12]]){
+    const {min,max,ticks,y,zoomed}=valueAxis(values,true,true)
+    assert.ok(min<=Math.min(...values)&&max>=Math.max(...values)&&min<=0&&max>=0)
+    assert.equal(zoomed,false)
+    assert.ok(ticks.length>=2&&ticks.length<=6&&ticks.includes(0))
+    for(const amount of values)assert.ok(Number.isFinite(y(amount)))
+    for(let i=1;i<ticks.length;i++)assert.equal(ticks[i-1]-ticks[i],ticks[0]-ticks[1])
+  }
+})
+test('daily detail marks off-scale peaks, leaves quote gaps open and preserves the selection',()=>{
+  const rows=[200,215,null,275,1000,12000,8000,530].map((value,i)=>({
+    date:'2026-03-0'+(i+1),value:value===null?null:value*100
+  }))
+  const full=chart('asset',rows,'cost',true)
+  assert.match(full,/线性刻度/)
+  assert.doesNotMatch(full,/as-peak|对数刻度|NaN/)
+  const detail=chart('asset',rows,'cost',true,null,true,3)
+  assert.match(detail,/查看全幅/)
+  assert.match(detail,/超出上限/)
+  assert.match(detail,/value="3"/)
+  assert.equal((detail.match(/class="as-peak"/g)||[]).length,1)
+  assert.equal((detail.match(/stroke-linejoin/g)||[]).length,2)
+  assert.doesNotMatch(chart('total',rows,'cost'),/as-zoom/)
+})

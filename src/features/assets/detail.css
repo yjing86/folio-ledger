@@ -10,7 +10,6 @@
 .as-profile h3+span,.as-source{color:var(--muted);font-size:12px}
 .as-source{display:block;margin:7px 0 0}
 .as-detail .as-chart{background:var(--soft);padding:14px;border-radius:16px}
-.as-detail .as-chart input{width:calc(100% - 28px);left:14px;bottom:35px}
 .as-section{margin:18px 0 6px}
 #as-dialog .as-section h3{font-size:16px}
 .as-section .as-btn{height:33px;font-size:13px!important;color:var(--accent)}
@@ -63,8 +62,6 @@
   .as-metrics>div+div{padding-left:8px}
   .as-metrics :is(strong,b){font-size:clamp(14px,4vw,19px)}
   .as-chart{margin-top:12px}
-  .as-chart svg{height:72px}
-  .as-chart input{height:76px}
   .as-leg,.as-ticks{font-size:11px}
   .as-ring{width:94px}
   .as-ring b{font-size:19px}
@@ -112,8 +109,6 @@
   .as-categories{padding-block:12px}
   .as-controls .as-btn{gap:4px}
   #assets .as-top{gap:10px}
-  .as-hero .as-chart svg{height:58px}
-  .as-hero .as-chart input{height:60px}
 }
 @media(max-width:390px){
   #assets .as-controls .as-btn[data-as=manage] svg{display:none}
