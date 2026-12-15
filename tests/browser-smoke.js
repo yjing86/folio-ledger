@@ -261,10 +261,25 @@ async page=>{
     assert(!await $('#fl-journal .fl-context').count(),'Missing meal context treated as no meal')
     measurement.weight.averages={recent:62,previous:61,change:1}
     await refreshMeal([])
+    assert((await $('.fl-baseline').innerText()).includes('暂不判断'),'Incomplete recent sample produced an average')
+    measurement.weight.samples=3
+    await refreshMeal([])
     assert((await $('.fl-baseline').innerText()).includes('124 斤'),'Missing supported trend')
     measurement.weight.date='2000-01-01'
     await refreshMeal([])
     assert(!await $('.fl-wellbeing').count(),'Stale measurement kept its panel')
+    for(const [basis,label] of [['activity','活动安排'],['sleep','睡眠安排']]){
+      custom.notes.wellbeing.basis=basis
+      await refreshMeal([])
+      assert((await $('.fl-body-title').innerText()).includes(label),'Missing independently supported advice')
+      assert(!await $('.fl-measure,.fl-baseline').count(),'Stale measurement shown with independent advice')
+      measurement.weight=null
+    }
+    custom.expires.wellbeing=custom.expires['item:0']
+    await refreshMeal([])
+    assert(!await $('.fl-wellbeing').count(),'Expired independent activity advice survived')
+    delete custom.expires.wellbeing
+    delete custom.notes.wellbeing.basis
     await tab.unroute('**/api/weight-context?*')
     await tab.unroute('**/portal/health-summary?*')
     assert(!await $(firstRead).count(),'Expired action remains on homepage')

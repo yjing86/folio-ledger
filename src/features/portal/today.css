@@ -480,7 +480,7 @@
 }
 #fl-journal:has(.fl-guidance)>strong{font-size:18px}
 #today .fl-guided .fl-measure strong{font-size:20px}
-#today .fl-guided .fl-baseline:has(+.fl-pick){margin-bottom:14px}
+#today .fl-guided :is(p,.fl-baseline):has(+.fl-pick){margin-bottom:14px}
 #today .fl-wellbeing .fl-plan{color:var(--ink);font-weight:510}
 @media(pointer:coarse){.fl-pick button{min-height:44px}}
 

@@ -149,7 +149,7 @@ def check_sections(data, day):
         raise ValueError('生活建议只在当天需要时配置，并保留对应的位置。')
     for key, value in notes.items():
         fields = {'body', 'source'}
-        optional = {'meals': {'beforeMeal', 'title'}, 'wellbeing': {'options', 'title'}}.get(key, set())
+        optional = {'meals': {'beforeMeal', 'title'}, 'wellbeing': {'options', 'title', 'basis'}}.get(key, set())
         if (sections and key not in used) or not isinstance(value, dict) or not fields <= value.keys() <= fields | optional:
             raise ValueError('请为已选栏目提供建议和依据。')
         if 'title' in value:
@@ -160,6 +160,8 @@ def check_sections(data, day):
         if 'beforeMeal' in value and value['beforeMeal'] not in ('早餐', '午餐', '晚餐'):
             raise ValueError('餐前提示须指定早餐、午餐或晚餐。')
         if key == 'wellbeing':
+            if 'basis' in value and value['basis'] not in ('activity', 'sleep'):
+                raise ValueError('独立的生活建议须以近期活动或睡眠为依据。')
             variants = value.get('options', [])
             if 'options' in value and (not isinstance(variants, list) or len(variants) != 2):
                 raise ValueError('两种日程有实质区别时才提供两个方案。')

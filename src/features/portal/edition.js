@@ -233,26 +233,37 @@
       if(!res.ok)return null
       const data=await res.json()
       const valid=x=>Number.isFinite(x?.value)&&x.value>0&&Number.isSafeInteger(x.samples)&&x.samples>0&&x.samples<=14
-        &&/^\d{4}-\d\d-\d\d$/.test(x.date)&&x.date<=data.asOf&&Date.parse(data.asOf)-Date.parse(x.date)<14*86400000
+        &&/^\d{4}-\d\d-\d\d$/.test(x.date)&&x.date<=data.asOf&&Number.isFinite(Date.parse(x.date))
+        &&new Date(x.date).toISOString().slice(0,10)===x.date&&Date.parse(data.asOf)-Date.parse(x.date)<14*86400000
       if(data.asOf!==e.date||!valid(data.weight))return null
       return {asOf:data.asOf,weight:data.weight,fat:valid(data.bodyFat)?data.bodyFat:null}
     }catch{return null}
   }
-  function wellbeing(e){
-    if(!bodyView||!hasPlan(e)||bodyView.asOf!==e.date)return
-    const {weight:w,fat}=bodyView,n=e.notes.wellbeing,choices=n.options||[]
+  function liveMeasures({weight:w,fat},e){
     const jin=v=>Number((v*2).toFixed(2))+' 斤'
     const measured=x=>x.date===e.date?'今天':dateLabel(x.date)
     const change=w.averages
-    const baseline=change&&[change.previous,change.recent,change.change].every(Number.isFinite)
+    const baseline=w.samples>=3&&change&&[change.previous,change.recent,change.change].every(Number.isFinite)
       ?'近两周均值 '+jin(change.recent)+'，前两周 '+jin(change.previous)
       :'近两周测了 '+w.samples+' 天，暂不判断趋势'
-    const node=tile(`<article class="fl-panel fl-module fl-health fl-wellbeing${n.title?' fl-guided':''}">
-      <div class="fl-row fl-body-title"><span class="fl-chip">${svg('M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4Zm.2 5.2a7 7 0 0 1 9.6 0M12 12l2-3')}</span>体重管理<span>${esc(n.source)}</span></div>
-      ${n.title?'<h3>'+esc(n.title)+'</h3><p>'+esc(n.body)+'</p>':''}
-      <div class="fl-measure"><strong>${jin(w.value)}</strong><span>${measured(w)}测量</span>
+    return `<div class="fl-measure"><strong>${jin(w.value)}</strong><span>${measured(w)}测量</span>
         ${fat?`<span>${fat.date===w.date?'':measured(fat)+' '}体脂率 ${fat.value}%</span>`:''}</div>
-      <div class="fl-baseline">${baseline}</div>
+      <div class="fl-baseline">${baseline}</div>`
+  }
+  function wellbeing(e){
+    if(!hasPlan(e))return
+    const n=e.notes.wellbeing,choices=n.options||[]
+    const measured=bodyView?.asOf===e.date
+    // Advice explicitly based on activity or sleep can stand on its own.
+    // All older, measurement-dependent editions still require a current reading.
+    const topic=n.basis==='activity'?'活动安排':n.basis==='sleep'?'睡眠安排':''
+    if(!measured&&!topic)return
+    const glyph=measured?'M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4Zm.2 5.2a7 7 0 0 1 9.6 0M12 12l2-3':
+      n.basis==='sleep'?'M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z':'M2 12h5l3-8 4 16 3-8h5'
+    const node=tile(`<article class="fl-panel fl-module fl-health fl-wellbeing${n.title?' fl-guided':''}">
+      <div class="fl-row fl-body-title"><span class="fl-chip">${svg(glyph)}</span>${measured?'体重管理':topic}<span>${esc(n.source)}</span></div>
+      ${n.title?'<h3>'+esc(n.title)+'</h3><p>'+esc(n.body)+'</p>':''}
+      ${measured?liveMeasures(bodyView,e):''}
       ${n.title?'':'<p>'+esc(n.body)+'</p>'}
       ${choices.length===2?`<div class="fl-pick" role="group" aria-label="按今天的安排查看建议">
         ${choices.map(o=>`<button type="button" aria-pressed="false">${esc(o.label)}</button>`).join('')}

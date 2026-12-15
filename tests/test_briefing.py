@@ -66,9 +66,12 @@ class BriefingTests(unittest.TestCase):
             return dict(self.payload, sections=panels, notes={'wellbeing': n})
         simple = dict(body='今晚顺路走一段。', source='近期安排')
         self.assertEqual(briefing.save(payload(simple))['notes']['wellbeing'], simple)
+        for basis in ('activity', 'sleep'):
+            self.assertEqual(briefing.save(payload(dict(simple, basis=basis)))['notes']['wellbeing']['basis'], basis)
         saved = briefing.save(payload(note))
         options = note['options']
         for data in [dict(self.payload, sections=panels), dict(self.payload, notes={'wellbeing': note}),
+                     *[payload(dict(note, basis=v)) for v in ('', 'medical', 'activity ', None, [], 3)],
                      payload(dict(note, body='最近测得一百斤。')), payload(dict(note, source='步数 8800')),
                      payload(dict(note, options=[options[0], dict(options[1], body='<b>')])),
                      payload(dict(note, options=[options[0], dict(options[1], body='计划 12 kg')])),
