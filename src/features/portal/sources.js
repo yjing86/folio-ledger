@@ -25,7 +25,12 @@
     }
     const snapshot=syncState?.snapshot
     if(snapshot){
-      const pending=Date.parse(mirror?.updated)>Date.parse(snapshot.asOf)
+      const edition=current()
+      const newer=[
+        ['财务记录',mirror?.updated],['求职',jobs?.updated],['邮件',mail?.checkedAt],
+        ['每日简报',edition?.updatedAt||edition?.generatedAt],['餐食核对',health?.checked],
+        ['健康接收',health?.apple]
+      ].filter(([,stamp])=>Date.parse(stamp)>Date.parse(snapshot.asOf)).map(([label])=>label)
       const states={
         stale:['attention','超过一天','请核对最近的同步结果'],
         pending:['wait','新版本待核对','仍保留上次通过核对的内容'],
@@ -34,7 +39,8 @@
       }
       const checked=sourceDate(snapshot.verifiedAt)
       const [level,caption,detail]=Object.hasOwn(states,snapshot.state)?states[snapshot.state]:
-        pending?['wait','本机有新修改','待下次处理']:['ok','已回读',checked?'回读于 '+checked:'']
+        newer.length?['wait','本机更新较晚',newer.join('、')+' · 待下次同步']:
+          ['ok','已回读',checked?'回读于 '+checked:'']
       add('手机查询',null,level,caption,[snapshot.asOf?'截至 '+sourceDate(snapshot.asOf):'',detail].filter(Boolean).join(' · '))
     }
     if(mirror&&mirror.state!=='disabled'){

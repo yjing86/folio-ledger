@@ -71,3 +71,18 @@ test('time and integrity checks use only the last published generation and never
   write('mobile/latest.json','{')
   assert.deepEqual(run(),{schedule:null,snapshot:{state:'review'}})
 })
+
+test('equal counts cannot validate a different workbook or index',t=>{
+  const {stamp,write,run}=fixture(t)
+  const index=hash('index-A'), target=hash('sheet-A')
+  const last={asOf:stamp,completed:stamp,verified:1,sources:[],count:1,index,target}
+  write('mobile/latest.json',last)
+  write('mobile/registry.json',{v:2,asOf:stamp,pages:{index:{sha:index}}})
+  write('mobile/audit-after.json',{asOf:stamp,ok:true,mismatch:0,formulas:0,compared:1,workbook:target})
+  assert.equal(run().snapshot.state,'verified')
+  for(const fields of [{target:hash('other')},{index:hash('other')},{index:null},{target:null}]){
+    write('mobile/latest.json',{...last,...fields})
+    assert.equal(run().snapshot.state,'review')
+    assert.ok(!JSON.stringify(run()).includes(target))
+  }
+})

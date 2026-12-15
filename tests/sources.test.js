@@ -67,3 +67,21 @@ test('a retry displays the original check time for an already successful Inbox',
   assert.match(rows.find(r=>r.label==='Gmail').detail,/00:04/)
   assert.match(rows.find(r=>r.label==='Outlook').detail,/00:38/)
 })
+
+test('the mobile edition lists only newer sources, respecting offsets and audit failures',()=>{
+  const stamp='2031-01-02T08:00:00+08:00'
+  const config={jobs:{updated:'2031-01-02T00:01:00Z'},health:{checked:stamp},
+    current:()=>({generatedAt:'2031-01-01T16:12:00-08:00'}),mail:{checkedAt:'invalid'}}
+  function query(state){
+    const readiness={snapshot:{state,asOf:stamp,verifiedAt:stamp}}
+    return panel({...config,readiness}).rows.find(x=>x.label==='手机查询')
+  }
+  assert.equal(query('verified').state,'wait')
+  assert.match(query('verified').detail,/求职、每日简报/)
+  assert.doesNotMatch(query('verified').detail,/餐食|邮件/)
+  assert.equal(query('review').state,'attention')
+  assert.equal(query('stale').state,'attention')
+  config.current=()=>null
+  config.jobs.updated='2031-01-01T16:00:00-08:00'
+  assert.equal(query('verified').state,'ok')
+})

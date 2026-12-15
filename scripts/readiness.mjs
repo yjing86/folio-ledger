@@ -62,6 +62,13 @@ function mobile(work,now) {
   if(!audit?.ok||audit.asOf!==last.asOf||audit.mismatch!==0||audit.formulas!==0||audit.compared!==last.count||
       version?.asOf!==last.asOf||!Number.isSafeInteger(last.verified)||last.verified<1||
       Object.keys(version.pages||{}).length!==last.verified)return {state:'review',asOf}
+  // Counts can match across two unrelated releases. Compare the actual
+  // document index and the audited workbook without exposing either ID.
+  if(version.v===2||last.target||version.pages?.index){
+    const digest=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s)
+    if(!digest(last.index)||!digest(last.target)||last.index!==version.pages.index?.sha||
+       last.target!==audit.workbook)return {state:'review',asOf}
+  }
   // Label a snapshot older than one full daily cycle. Do not infer that
   // the phone actually read it, or that a morning job ran.
   const state=last.sources.length?'incomplete':now-stamp>=86400000?'stale':'verified'

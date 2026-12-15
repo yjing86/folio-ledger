@@ -322,6 +322,8 @@ def snapshot(data, now, summary=False):
                   **{k: sum(k in r for r in applied) for k, _ in PHASES})
     if not summary:
         result.update(data)
+    elif data.get('updated'):
+        result['updated'] = data['updated']
     return result
 
 

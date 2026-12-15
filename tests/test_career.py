@@ -46,6 +46,10 @@ class CareerTests(unittest.TestCase):
             data = snapshot(read_local(p), NOW)
             self.assertEqual((data['applied'], data['stale'], data['upcoming']), (1, 1, []))
             self.assertEqual(data['records'][0]['assessment'], 'done')
+            brief = snapshot(read_local(p), NOW, True)
+            self.assertEqual(brief['updated'], data['updated'])
+            self.assertNotIn('records', brief)
+            self.assertNotIn('threads', brief)
 
     def test_activities_overlap_but_flow_does_not(self):
         obj = project('1', row('1', 'AI 面试已完成（测评待确认）'), {'assessment': 'invited'})
