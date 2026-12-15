@@ -23,6 +23,7 @@ node_modules/
 !/shortcuts/
 !/shortcuts/README.md
 !/shortcuts/build.py
+!/shortcuts/morning.py
 !/shortcuts/Folio Capture.shortcut
 !/shortcuts/Folio Note.shortcut
 !/skills/

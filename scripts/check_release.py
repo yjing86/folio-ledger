@@ -183,8 +183,10 @@ tests/test_ledger.py
 tests/test_reward_links.py
 tests/test_inbox_notes.py
 tests/test_assets.py
+tests/test_morning.py
 shortcuts/README.md
 shortcuts/build.py
+shortcuts/morning.py
 skills/folio-daily-review/SKILL.md
 skills/folio-daily-review/agents/openai.yaml
 '''.split()) | SHORTCUTS.keys()

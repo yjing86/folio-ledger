@@ -1,4 +1,4 @@
-# Folio Shortcuts
+# Orbit shortcuts
 
 Use these two signed Apple Shortcuts to collect financial information for the [Folio inbox](../README.md). The files contain a portable destination template. Pick your own iCloud folder during setup.
 
@@ -6,6 +6,12 @@ Use these two signed Apple Shortcuts to collect financial information for the [F
 | --- | --- | --- |
 | [Folio Capture](Folio%20Capture.shortcut) | Capture the current screen | Save one or more images in the order shared |
 | [Folio Note](Folio%20Note.shortcut) | Type or dictate a note | Save selected text |
+
+## Optional morning handoff
+
+Build `python3 shortcuts/morning.py --build Morning.shortcut` on a Mac. Sign a copy with Apple's `shortcuts sign` and compare the actions with `python3 shortcuts/morning.py --verify /path/to/signed/Morning.shortcut`. Signing sends the generic shortcut to Apple for verification.
+
+Run it unlocked the first time. It writes only the city, region, country, zone and time to `iCloud Drive/Shortcuts/OrbitMorning/City.txt`. An optional local brief producer can write `Brief.txt` alongside it with four lines containing `ORBIT_SPEECH_1 YYYY-MM-DD`, city aliases separated by `|`, one short Chinese greeting starting with `早安`, and `END`. The shortcut reads a matching greeting aloud. Keep private details out of spoken text. Test with the phone's actual permissions before relying on hands-free use.
 
 ## Set up on iPhone
 
