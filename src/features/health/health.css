@@ -1,7 +1,7 @@
 /* The embedded page owns its own scrolling, modal focus and print layout. */
-main:has(>#health:not([hidden])){padding-bottom:0}
+main:has(>#health:not([hidden])){padding-bottom:var(--ob-bottom)}
 #health{position:relative;min-width:0;color:var(--ink)}
-#health iframe{display:block;border:0;width:100%;height:max(312px,calc(100dvh - var(--health-offset,100px)));visibility:hidden}
+#health iframe{display:block;border:0;width:100%;height:max(312px,calc(100dvh - var(--health-offset,100px) - var(--ob-bottom)));visibility:hidden}
 #health iframe.health-ready{visibility:visible}
 #health.health-expanded{position:fixed;inset:0;width:100%;height:100dvh;z-index:9999;padding:0 max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left));background:var(--bg)}
 #health.health-expanded iframe{height:100%;max-width:1500px;margin:auto}

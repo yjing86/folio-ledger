@@ -63,7 +63,7 @@ progress::-webkit-progress-value{background:var(--tint);border-radius:12px}
 .checkGroup .range{font-size:12px;margin:0 0 6px}
 .checkPanel .complete{display:none}
 #checks:has(#pending:checked) .checkPanel[data-complete=true] .complete{display:block;text-align:center;color:var(--green);padding:22px 0}
-#undoBox{position:fixed;bottom:calc(18px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:5;max-width:94vw;width:max-content;box-shadow:0 8px 35px #0003;background:var(--panel);border:1px solid var(--line);padding:8px 16px;border-radius:14px}
+#undoBox{position:fixed;bottom:calc(18px + var(--ob-bottom));left:calc(50% + var(--ob-rail) / 2);transform:translateX(-50%);z-index:5;max-width:94vw;width:max-content;box-shadow:0 8px 35px #0003;background:var(--panel);border:1px solid var(--line);padding:8px 16px;border-radius:14px}
 #undoBox span{margin-right:10px}
 #jump{position:sticky;top:0;z-index:2;background:var(--bg);padding:8px 0}
 #checks input[type=checkbox]{cursor:pointer}

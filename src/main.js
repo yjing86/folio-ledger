@@ -1,23 +1,43 @@
 const sectionsByHash={'#today':'today','#home':'home','#ledger':'ledger','#assets':'assets','#health':'health','#career':'career','#mail':'mail',
   '#rewards':'rewards','#checks':'checks','#investments':'investments','#cards':'wallet','#plan':'plan','#points':'points'}
-// Measure the real header after font, zoom, reminder count and orientation changes.
-function pinNavigation(){
-  const bar=document.getElementById('appnav'),row=bar.querySelector('.pages')
-  const style=document.documentElement.style
-  const measure=()=>{
-    const fold=Math.max(0,row.offsetTop-9)
-    style.setProperty('--fl-fold',fold+'px')
-    style.setProperty('--fl-bar',bar.offsetHeight-fold+'px')
-  }
-  const observer=new ResizeObserver(measure)
-  observer.observe(bar)
-  observer.observe(row)
+// The same anchors drive the side rail, bottom bar and compact overflow sheet.
+function navigation(){
+  const bar=document.getElementById('appnav'),links=bar.querySelector('.pages')
+  const more=document.getElementById('ob-more'),sheet=document.getElementById('ob-modules')
+  const extra=[...links.querySelectorAll('.ob-extra')]
+  const badge=document.getElementById('badge')
+  const measure=()=>document.documentElement.style.setProperty('--fl-bar',bar.offsetHeight+'px')
+  new ResizeObserver(measure).observe(bar)
   measure()
-  const pin=()=>bar.classList.toggle('fl-pinned',window.scrollY>20)
+  const pin=()=>bar.classList.toggle('fl-pinned',window.scrollY>8)
   window.addEventListener('scroll',pin,{passive:true})
   pin()
+  function update(){
+    const current=extra.find(a=>a.getAttribute('aria-current')==='page')
+    more.classList.toggle('is-current',!!current)
+    const count=badge.textContent
+    document.getElementById('ob-more-count').textContent=count
+    more.setAttribute('aria-label',['更多页面',current&&'当前为'+current.dataset.title,count&&count+' 项提醒'].filter(Boolean).join('，'))
+    for(const item of sheet.querySelectorAll('.ob-nav-count'))item.textContent=count
+  }
+  new MutationObserver(update).observe(badge,{childList:true,characterData:true,subtree:true})
+  more.onclick=()=>{
+    const items=extra.map(link=>{
+      const copy=link.cloneNode(true)
+      copy.querySelector('.ob-nav-count')?.removeAttribute('id')
+      return copy
+    })
+    sheet.querySelector('.ob-links').replaceChildren(...items)
+    sheet.showModal()
+    items[0].focus({preventScroll:true})
+  }
+  sheet.onclick=event=>{
+    if(event.target===sheet||event.target.closest('button,a'))sheet.close()
+  }
+  matchMedia('(max-width:760px)').addEventListener('change',()=>sheet.close())
+  return ()=>{sheet.close();update()}
 }
-pinNavigation()
+const updateNavigation=navigation()
 if(!bookStore.available||location.protocol==='file:'){
   const note=document.createElement('aside')
   note.setAttribute('role','status')
@@ -52,7 +72,7 @@ function showPage(){
   for(const group of [document.querySelector('#appnav .pages'),money]){
     const old=group.querySelector('[aria-current=page]')
     const section=financial&&group!==money?'#home':current
-    for(const link of group.children){
+    for(const link of group.querySelectorAll(':scope > a')){
       const active=link.hash===section
       link.setAttribute('aria-current',active?'page':'false')
       if(active){
@@ -62,6 +82,7 @@ function showPage(){
       }
     }
   }
+  updateNavigation()
   window.scrollTo(0,0)
   requestAnimationFrame(()=>window.scrollTo(0,0))
   if(current==='#plan')planView.show()

@@ -1,7 +1,6 @@
 *{box-sizing:border-box}
-:root{color-scheme:dark;--muted:#a8b5ca;--line:#ffffff1a}
-body{margin:0;background:radial-gradient(ellipse at 12% 0,#1b2942,transparent 48%),#090e19;color:#f3f6ff;font:14px/1.6 system-ui,"PingFang SC",sans-serif;min-height:100vh}
-main{width:min(1140px,92%);margin:auto;padding:48px 0}
+body{margin:0;font:14px/1.6 system-ui,"PingFang SC",sans-serif;min-height:100vh}
+main{margin:auto}
 .top,nav{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
 .top{justify-content:space-between;margin-bottom:28px}
 h1{font-size:32px;letter-spacing:1px;margin:0}
@@ -47,10 +46,9 @@ ul{color:#a7eedc;padding-left:20px}
 a{color:#acd8ff}
 footer{margin:25px 0}
 @media(max-width:960px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.top{gap:18px}}
-@media(max-width:660px){main{padding:24px 0}.grid{grid-template-columns:1fr;gap:14px}nav{width:100%;justify-content:space-between;gap:0}nav button{padding:8px 1.5%;font-size:13px}nav span{margin:0}h1{font-size:27px}.top{margin-bottom:18px}}
+@media(max-width:660px){.grid{grid-template-columns:1fr;gap:14px}nav{width:100%;justify-content:space-between;gap:0}nav button{padding:8px 1.5%;font-size:13px}nav span{margin:0}h1{font-size:27px}.top{margin-bottom:18px}}
 @media(prefers-reduced-motion:reduce){*,:before,:after{animation:none!important;transition:none!important}.face:after{display:none}}
 
-.pages a{color:var(--muted);font-size:16px;text-decoration:none;padding-bottom:10px}
 #investments{font-variant-numeric:tabular-nums}
 .overview{display:grid;grid-template-columns:1.55fr 1fr;gap:18px;margin-bottom:30px}
 .box,.scroll{background:#131e30;border:1px solid var(--line);border-radius:20px}
@@ -72,15 +70,7 @@ th{font-weight:500;color:var(--muted)}
 td:first-child,th:first-child{text-align:left}
 
 @media(max-width:760px){.overview{grid-template-columns:1fr}.box{padding:16px}td,th{padding:12px}#bars button{gap:6px}}
-:root{--bg:#101116;--panel:#1c1d24;--ink:#f5f5f7;--muted:#acafbf;--line:#ffffff14;--accent:#83b6ff;--green:#5edaba;--red:#ff9489;--soft:#ffffff0d;--violet:#b59cff;--shadow:0 6px 24px #0001}
-:root[data-mode=light]{color-scheme:light;--bg:#f4f5f9;--panel:#fff;--ink:#181a24;--muted:#606678;--line:#19264616;--accent:#1764d8;--green:#007d67;--red:#c13932;--soft:#25427f0c;--violet:#7955d6;--shadow:0 6px 24px #24355308}
-body{background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
-main{padding:24px 0 56px}
-.pages{align-items:center;gap:24px;padding-bottom:12px}
-.pages a{font-weight:600;padding:6px 0;font-size:15px}
-.pages [aria-current=page],a{color:var(--accent)}
-#mode{margin-left:auto;background:var(--soft);border-radius:10px;padding:3px;display:flex}
-#mode button{padding:5px 12px;font-size:13px;border-radius:8px;color:var(--muted)}
+a{color:var(--accent)}
 #mode [aria-pressed=true]{background:var(--panel);color:var(--ink);box-shadow:0 1px 5px #0002}
 .tile,dialog{background:radial-gradient(ellipse at 50% 28%,color-mix(in srgb,var(--glow) 23%,transparent),transparent 70%),var(--panel)}
 nav,.arrow,#bars button:hover,#bars [aria-pressed=true],tr.selected{background:var(--soft)}
@@ -108,6 +98,4 @@ summary{cursor:pointer;font-weight:550}
 details p{font-size:14px}
 td:first-child,th:first-child{position:sticky;left:0;background:var(--panel);box-shadow:1px 0 var(--line)}
 @media(max-width:860px){.stats{grid-template-columns:1fr 1fr}.charts,.overview{grid-template-columns:1fr}}
-@media(max-width:600px){.pages{gap:14px;margin-bottom:18px}.pages a{font-size:14px}#mode button{padding:5px 7px;font-size:12px}.stats,.charts,.overview{gap:10px;margin-bottom:10px}.stats .box{padding:14px 12px}.stats b{font-size:clamp(16px,4.8vw,22px)}.box,.scroll,details{border-radius:16px}.plot text{font-size:15px}.readout{gap:8px;font-size:12px}.top{gap:4px}}
-.pages{flex-wrap:wrap}
-#badge:not(:empty){display:inline-block;margin-left:5px;color:white;background:#d94445;border-radius:18px;padding:0 6px;font-size:12px}
+@media(max-width:600px){.stats,.charts,.overview{gap:10px;margin-bottom:10px}.stats .box{padding:14px 12px}.stats b{font-size:clamp(16px,4.8vw,22px)}.box,.scroll,details{border-radius:16px}.plot text{font-size:15px}.readout{gap:8px;font-size:12px}.top{gap:4px}}

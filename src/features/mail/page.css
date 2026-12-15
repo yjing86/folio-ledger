@@ -129,7 +129,7 @@
 #mail .ml-add svg{width:16px;height:16px}
 #mail .ml-pick{min-height:44px;cursor:pointer;font-size:14px;color:var(--accent)}
 #mail .ml-pick input{margin:0;min-height:0;accent-color:var(--accent);width:19px;height:19px;cursor:pointer}
-#ml-feedback{position:fixed;bottom:calc(26px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);max-width:min(90vw,520px);width:max-content;padding:13px 19px;border:1px solid var(--line);border-radius:16px;background:var(--ink);color:var(--panel);box-shadow:0 8px 32px #0002;font-size:14px;line-height:1.6;z-index:150;pointer-events:none}
+#ml-feedback{position:fixed;bottom:calc(26px + var(--ob-bottom));left:calc(50% + var(--ob-rail) / 2);transform:translateX(-50%);max-width:min(90vw,520px);width:max-content;padding:13px 19px;border:1px solid var(--line);border-radius:16px;background:var(--ink);color:var(--panel);box-shadow:0 8px 32px #0002;font-size:14px;line-height:1.6;z-index:150;pointer-events:none}
 @media(max-width:630px){
   .ml-slot{display:grid;gap:0;grid-template-columns:minmax(0,1fr);padding-bottom:12px}
   .ml-slot>.ml-add,.ml-pick{justify-self:start}

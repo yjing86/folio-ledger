@@ -11,6 +11,7 @@
   --raised:0 2px 6px #0307121f,0 12px 26px #03071236;
   --radius:17px;--control-radius:10px;--gap:16px;--pad:clamp(18px,1.8vw,24px);
   --hero:linear-gradient(120deg,#192948,#203962);
+  --ob-highlight:#263d60;--ob-search:#212730;
   --ob-mark:#88abff;--ob-point:#54d7c6;
   --ob-field:color-mix(in srgb,var(--ink) 22%,transparent);
   --ob-title:clamp(26px,2.35vw,32px)
@@ -25,6 +26,7 @@
   --shadow:0 1px 2px #0e254306;
   --raised:0 2px 6px #12244b07,0 10px 25px #11244c0d;
   --hero:linear-gradient(120deg,#14284f,#1c4076);
+  --ob-highlight:#dce9ff;--ob-search:#e8edf5;
   --ob-mark:#2858d9;--ob-point:#029b9d
 }
 body{

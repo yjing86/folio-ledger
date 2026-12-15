@@ -171,7 +171,7 @@ dialog :is(textarea,input)::placeholder{color:var(--muted);opacity:1}
 }
 @media(forced-colors:active){
   #appnav,.ob-panel,.fl-panel,.fl-brief,.box,.ob-chip,.slider{border:1px solid CanvasText}
-  #appnav .pages a[aria-current=page]::after{background:Highlight}
+  #appnav .pages :is([aria-current=page],.is-current){outline:2px solid Highlight;outline-offset:-3px}
   #appnav .brand svg{color:LinkText;fill:LinkText}
   :is(a[aria-current=page],button[aria-pressed=true],button[aria-selected=true]){
     outline:2px solid Highlight;outline-offset:-3px
