@@ -1,6 +1,6 @@
 const healthView=(()=>{
   const root=document.getElementById('health')
-  const sections=new Set(['overview','meals','apple','records','meds','archive'])
+  const sections=new Set(['overview','meals','apple','followup','records','meds','archive'])
   const section=name=>sections.has(name)?name:'overview'
   const route=name=>name==='overview'?'#health':'#health/'+name
   const app='http://127.0.0.1:'+(config.demo?'4821':'4820')
