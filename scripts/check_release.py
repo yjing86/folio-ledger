@@ -4,7 +4,6 @@ from tempfile import TemporaryDirectory
 import os
 from hashlib import sha256
 import re
-import shutil
 import subprocess
 import sys
 
@@ -53,6 +52,7 @@ tests/test_briefing.py
 tests/portal.test.mjs
 scripts/build.py
 scripts/check_release.py
+scripts/verify.py
 scripts/folio/__init__.py
 scripts/folio/assets.py
 scripts/folio/classification.py
@@ -201,17 +201,8 @@ def main():
             sys.exit('缺少预期源文件 '+str(ALLOWED-paths))
         print('代码清单通过，共',len(paths),'个文件',flush=True)
         env={**os.environ,'FOLIO_DEMO':'1','PYTHONPATH':''}
-        for args in [('scripts/build.py','--demo'), ('tests/test_ledger.py',), ('tests/test_reward_links.py',), ('tests/test_inbox_notes.py',), ('tests/test_assets.py',), ('tests/test_briefing.py',), ('tests/test_career.py',), ('tests/test_mail.py',)]:
-            subprocess.run([sys.executable,*args],cwd=root,check=True,env=env)
-        doc=(root/'demo.html').read_text()
-        if '本地数据/' in doc or 'data/local/' in doc or '/*source-rows*/' in doc or '@include ' in doc or (root/'index.html').exists():
-            sys.exit('演示数据未正确隔离')
-        if shutil.which('node'):
-            subprocess.run(['node','--test', *sorted((root/'tests').glob('*.test.js')), *sorted((root/'tests').glob('*.test.mjs'))],cwd=root,check=True)
-            for path in sorted((root/'src').rglob('*.js')):
-                subprocess.run(['node','--check',path],cwd=root,check=True)
-            for script in re.findall(r'<script>(.*?)</script>',doc,re.S):
-                subprocess.run(['node','--check'],cwd=root,text=True,input=script,check=True)
+        subprocess.run([sys.executable, '-B', 'scripts/verify.py', '--release'],
+                       cwd=root, check=True, env=env)
 
 
 if __name__=='__main__':
