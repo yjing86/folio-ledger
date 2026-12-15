@@ -25,6 +25,7 @@ src/features/portal/outcomes.js
 tests/priorities.test.js
 tests/shell.test.js
 tests/theme.test.js
+tests/browser-smoke.js
 src/features/portal/priorities.js
 src/features/portal/queue.css
 tests/write-gate.test.js

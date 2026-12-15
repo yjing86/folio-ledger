@@ -39,6 +39,7 @@ def main():
     for test in python:
         run(sys.executable, '-B', str(test), demo=True)
     run(node, '--test', *map(str, javascript))
+    run(node, '--check', str(tests / 'browser-smoke.js'))
     for script in re.findall(r'<script>(.*?)</script>', doc, re.S):
         run(node, '--check', script=script)
     if release:
