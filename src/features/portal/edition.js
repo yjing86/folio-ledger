@@ -138,6 +138,59 @@
     fragment.innerHTML=html.trim()
     return fragment.content.firstElementChild
   }
+  // Read current measurements only for a relevant local edition. They never
+  // become part of the stored brief, its archive or the choice preference.
+  let bodyView=null
+  function hasPlan(e){
+    return e?.date===today(displayZone)&&e?.notes?.wellbeing&&
+      (!e.expires?.wellbeing||Date.parse(e.expires.wellbeing)>Date.now())&&
+      e.sections?.some(g=>g.cards.includes('wellbeing'))
+  }
+  async function loadMeasurements(e,signal){
+    if(!hasPlan(e))return null
+    try{
+      const res=await fetch('/api/weight-context?zone='+encodeURIComponent(displayZone),{cache:'no-store',signal})
+      if(!res.ok)return null
+      const data=await res.json()
+      const valid=x=>Number.isFinite(x?.value)&&x.value>0&&Number.isSafeInteger(x.samples)&&x.samples>0&&x.samples<=14
+        &&/^\d{4}-\d\d-\d\d$/.test(x.date)&&x.date<=data.asOf&&Date.parse(data.asOf)-Date.parse(x.date)<14*86400000
+      if(data.asOf!==e.date||!valid(data.weight))return null
+      return {asOf:data.asOf,weight:data.weight,fat:valid(data.bodyFat)?data.bodyFat:null}
+    }catch{return null}
+  }
+  function wellbeing(e){
+    if(!bodyView||!hasPlan(e)||bodyView.asOf!==e.date)return
+    const {weight:w,fat}=bodyView,n=e.notes.wellbeing,choices=n.options||[]
+    const jin=v=>Number((v*2).toFixed(2))+' 斤'
+    const measured=x=>x.date===e.date?'今天':dateLabel(x.date)
+    const change=w.averages
+    const baseline=change&&[change.previous,change.recent,change.change].every(Number.isFinite)
+      ?'近两周均值 '+jin(change.recent)+'，前两周 '+jin(change.previous)
+      :'近两周测了 '+w.samples+' 天，暂不判断趋势'
+    const node=tile(`<article class="fl-panel fl-module fl-health fl-wellbeing">
+      <div class="fl-row fl-body-title"><span class="fl-chip">${svg('M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4Zm.2 5.2a7 7 0 0 1 9.6 0M12 12l2-3')}</span>体重管理<span>${esc(n.source)}</span></div>
+      <div class="fl-measure"><strong>${jin(w.value)}</strong><span>${measured(w)}测量</span>
+        ${fat?`<span>${fat.date===w.date?'':measured(fat)+' '}体脂率 ${fat.value}%</span>`:''}</div>
+      <div class="fl-baseline">${baseline}</div>
+      <p>${esc(n.body)}</p>
+      ${choices.length===2?`<div class="fl-pick" role="group" aria-label="按今天的安排查看建议">
+        ${choices.map(o=>`<button type="button" aria-pressed="false">${esc(o.label)}</button>`).join('')}
+      </div><p class="fl-plan" aria-live="polite"></p>`:''}
+    </article>`)
+    if(choices.length===2){
+      const key='today.plan',period=e.date+':'+(e.updatedAt||e.generatedAt)
+      const buttons=[...node.querySelectorAll('.fl-pick button')]
+      function choose(value){
+        buttons.forEach((btn,i)=>btn.setAttribute('aria-pressed',String(String(i)===value)))
+        node.querySelector('.fl-plan').textContent=choices[Number(value)].body
+      }
+      buttons.forEach((btn,i)=>btn.onclick=()=>{
+        choose(String(i));viewPrefs.save(key,String(i),period)
+      })
+      choose(viewPrefs.pick(key,['0','1'],'0',period))
+    }
+    return node
+  }
   function story(e,index){
     const item=e.items[index]
     const node=tile(`<article class="fl-panel fl-module fl-decision fl-${item.area}">
@@ -158,13 +211,13 @@
       const end=e.expires?.[key]
       return esc(source)+(end?' · 有效至 '+esc(localStamp(end))+' '+esc(zoneName(displayZone))+'时间':'')
     }
-    const topics={meals:'饮食',finance:'财务',career:'求职'}
+    const topics={wellbeing:'生活安排',meals:'饮食',finance:'财务',career:'求职'}
     const times=(e.moments||[]).map(m=>`<p><time datetime="${esc(m.at)}">${esc(localStamp(m.at))}</time>　${esc(m.label)}</p>`).join('')
     const parts=[
       e.summary?`<div><small>${recorded('summary',e.summary.source)}</small><b>${esc(e.summary.title)}</b><p>${esc(e.summary.body)}</p>${link(e.summary)}</div>`:'',
       times?`<div><small>当日安排 · ${esc(zoneName(displayZone))}时间</small>${times}</div>`:'',
       ...e.items.map((item,i)=>`<div><small>${area[item.area]||''} · ${recorded('item:'+i,item.source)}</small><b>${esc(item.title)}</b><p>${esc(item.body)}</p>${resultButton(e,i)}${link(item)}</div>`),
-      ...Object.entries(e.notes||{}).map(([key,n])=>`<div><small>${topics[key]} · ${recorded(key,n.source+(n.beforeMeal?' · '+n.beforeMeal+'前':''))}</small><p>${esc(n.body)}</p></div>`),
+      ...Object.entries(e.notes||{}).map(([key,n])=>`<div><small>${topics[key]} · ${recorded(key,n.source+(n.beforeMeal?' · '+n.beforeMeal+'前':''))}</small><p>${esc(n.body)}</p>${(n.options||[]).map(o=>`<p><strong>${esc(o.label)}</strong>　${esc(o.body)}</p>`).join('')}</div>`),
       blocks(e,true)
     ].join('')
     return `<h3>${date}${zone}</h3>`+(parts||'<p>当日没有重要新事项。</p>')
@@ -190,6 +243,7 @@
         let card
         if(kind==='item'&&e?.items[+n])card=story(e,+n)
         else if(kind==='block'&&e?.blocks?.[+n])card=tile(blocks(e,false,+n))
+        else if(kind==='wellbeing')card=wellbeing(e)
         else if(Object.hasOwn(live,id))card=live[id]
         if(!card)continue
         if(Object.hasOwn(live,id))addContext(id)
@@ -214,7 +268,7 @@
   }
   function brief(force=false){
     const edition=current(),now=Date.now()
-    const key=JSON.stringify([edition,displayZone,editions?.length,unreadable()])
+    const key=JSON.stringify([edition,displayZone,editions?.length,unreadable(),bodyView])
     if(local&&!force&&key===editionKey&&now<deadline)return
     editionKey=key
     deadline=Infinity

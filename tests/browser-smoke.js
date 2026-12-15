@@ -5,7 +5,7 @@ async page=>{
   assert(base.protocol==='http:'&&base.hostname==='127.0.0.1'&&base.pathname==='/'&&
     await page.locator('#demoFlag').isVisible(),'Open the demo server before running the smoke test')
   const context=await page.context().browser().newContext({
-    viewport:{width:390,height:844},colorScheme:'light',reducedMotion:'reduce'
+    viewport:{width:390,height:844},timezoneId:'Asia/Shanghai',colorScheme:'light',reducedMotion:'reduce'
   })
   try{
     // The smoke test exercises offline behavior and never changes the original tab.
@@ -162,6 +162,11 @@ async page=>{
       rows:[{label:'带好资料',value:'出门前检查'}]}]
     custom.expires={'item:0':'2000-01-01T08:00+08:00'}
     custom.notes.meals.beforeMeal='晚餐'
+    custom.sections[1].cards.push('wellbeing')
+    custom.notes.wellbeing={body:'按今晚的空闲时间安排活动。',source:'演示安排',
+      options:[{label:'出门',body:'散步回家。'},{label:'在家',body:'起身收拾桌面。'}]}
+    let measurement={asOf:custom.date,weight:{date:custom.date,value:62.67,samples:1},bodyFat:null}
+    await tab.route('**/api/weight-context?*',r=>r.fulfill({json:measurement}))
     let occasions=['早餐']
     await tab.route('**/portal/health-summary?*',r=>r.fulfill({json:{meals:occasions?.length||0,
       diet:{day:custom.date,occasions,count:occasions?.length||0,known:0,days:1,sodiumDays:0}}}))
@@ -169,9 +174,14 @@ async page=>{
     await tab.reload()
     const step='.fl-grid [data-step]'
     await $(step).check()
+    await $('.fl-pick button').last().click()
+    assert((await $('.fl-baseline').innerText()).includes('暂不判断'),'Single weight produced a trend')
     await tab.waitForFunction(()=>!document.querySelector('.fl-grid [data-step]')?.hasAttribute('aria-busy'))
     await tab.reload()
     await $(step+':checked').waitFor()
+    await $('.fl-pick button[aria-pressed=true]').last().waitFor()
+    assert((await $('.fl-plan').innerText())===custom.notes.wellbeing.options[1].body,'Lost the local activity choice')
+    assert(!await tab.evaluate(()=>JSON.stringify(localStorage).includes('62.67')), 'Local measurement persisted in browser settings')
     const refreshMeal=async list=>{
       occasions=list
       await Promise.all([tab.waitForResponse(r=>r.url().includes('/portal/health-summary')),$('#fl-refresh').click()])
@@ -184,12 +194,20 @@ async page=>{
     await $('#fl-journal .fl-context').waitFor()
     await refreshMeal(null)
     assert(!await $('#fl-journal .fl-context').count(),'Missing meal context treated as no meal')
+    measurement.weight.averages={recent:62,previous:61,change:1}
+    await refreshMeal([])
+    assert((await $('.fl-baseline').innerText()).includes('124 斤'),'Missing supported trend')
+    measurement.weight.date='2000-01-01'
+    await refreshMeal([])
+    assert(!await $('.fl-wellbeing').count(),'Stale measurement kept its panel')
+    await tab.unroute('**/api/weight-context?*')
     await tab.unroute('**/portal/health-summary?*')
     assert(!await $(firstRead).count(),'Expired action remains on homepage')
     await $('#fl-archive').click()
     assert(await $('#fl-issues [data-step]').isDisabled(),'Archived list accepted edits')
     const archiveText=await $('#fl-issues').innerText()
-    for(const text of [custom.items[0].title,custom.moments[0].label,custom.notes.meals.body,'有效至']){
+    assert(!archiveText.includes('125.34 斤'),'Live measurement leaked into history')
+    for(const text of [custom.notes.wellbeing.options[1].body,custom.items[0].title,custom.moments[0].label,custom.notes.meals.body,'有效至']){
       assert(archiveText.includes(text),'History lost a dated detail')
     }
     await tab.keyboard.press('Escape')

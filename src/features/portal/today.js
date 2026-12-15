@@ -432,9 +432,15 @@ const portal=(()=>{
         health=h
         journal();todo()
       }),
-      load('briefings',signal).then(data=>{
+      load('briefings',signal).then(async data=>{
         if(id!==request)return
         editions=Array.isArray(data)?data:null
+        const e=current()
+        if(!hasPlan(e)||bodyView?.asOf!==e?.date)bodyView=null
+        brief()
+        const next=await loadMeasurements(e,signal)
+        if(id!==request)return
+        bodyView=next
         brief()
       })
     ])
@@ -447,7 +453,7 @@ const portal=(()=>{
     visible=true
     displayZone=systemZone()
     if(lastDay!==today(displayZone)){
-      lastDay=today(displayZone);observed=0
+      lastDay=today(displayZone);observed=0;bodyView=null
       editionKey='';agendaExpanded=false;health=jobs=mail=editions=undefined
     }
     welcome();refreshFinance();journal();career();streams();brief();sync()

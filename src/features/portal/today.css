@@ -422,3 +422,18 @@
   #fl-refresh{font-size:0;gap:0;min-width:30px;justify-content:center}
   #today .fl-label h2{font-size:17px}
 }
+
+/* Keep the measurements local and the selected action easy to change. */
+#today .fl-wellbeing{padding:clamp(17px,1.55vw,22px) var(--pad)}
+.fl-body-title{justify-content:flex-start;gap:7px 10px;flex-wrap:wrap;font-weight:580;font-size:15px}
+.fl-body-title>span:last-child{margin-left:auto;font-weight:400;overflow-wrap:anywhere}
+.fl-body-title>span:last-child,.fl-measure span,.fl-baseline{font-size:13px;line-height:1.6;color:var(--muted)}
+.fl-measure{display:flex;align-items:baseline;gap:3px 12px;flex-wrap:wrap;margin:14px 0 4px}
+.fl-measure strong{font-weight:615;font-size:clamp(24px,2vw,29px);line-height:1.3;letter-spacing:-.025em}
+.fl-pick{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
+.fl-pick button{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);background:transparent;color:var(--text);padding:7px 16px;min-height:36px;font-size:14px;line-height:1.4;border-radius:36px;transition:background-color .18s,color .18s,border-color .18s}
+.fl-pick button:hover{border-color:var(--tone)}
+.fl-pick button[aria-pressed=true]{color:var(--tone);background:color-mix(in srgb,var(--tone) 11%,var(--panel));border-color:transparent;font-weight:600}
+#today .fl-wellbeing p:last-child{margin-bottom:0}
+#today .fl-wellbeing .fl-plan{color:var(--ink);font-weight:510}
+@media(pointer:coarse){.fl-pick button{min-height:44px}}
