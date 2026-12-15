@@ -1,16 +1,20 @@
 <div id="checks" hidden>
 <div class="top">
   <div><h1>提醒与记录</h1>
-    <small id="checkScope">月份只影响费用与还款，积分和保修按今天提醒。</small>
+    <small id="checkScope">月费与还款每月 6 日核对，年费每年 3 月、9 月 6 日核对</small>
   </div>
   <div class="months" role="group" aria-label="账户费用与还款的核对月份">
     <button type="button" id="prev" aria-label="上个月"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
-    <input type="month" id="period" aria-label="检查月份" aria-describedby="checkScope">
+    <input type="month" id="period" aria-label="检查月份" aria-describedby="checkScope" placeholder="YYYY-MM" min="1000-01" max="9999-12">
     <button type="button" id="next" aria-label="下个月"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
     <button type="button" id="now">本月</button>
   </div>
 </div>
-<div class="check-notices" role="group" aria-label="按今天提醒">
+<button type="button" id="noticeToggle" aria-controls="checkNotices" aria-expanded="false" hidden>
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v4m10-4v4M3 10h18M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2zM7 15h4"/></svg>
+  <span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+</button>
+<div id="checkNotices" class="check-notices" role="group" aria-label="按今天提醒">
   <div id="expiryChecks" hidden></div>
   <div id="equipmentChecks" hidden></div>
 </div>
@@ -20,6 +24,6 @@
 <p id="draftNotice" class="loss" role="alert" hidden>有备注尚未保存，请在对应的记录中重试。刷新前请先复制未保存的内容。</p>
 <div id="checklist"></div>
 <div id="undoBox" role="status" hidden><span></span><button>撤销</button></div>
-<p>勾选和备注保存在当前浏览器。年费记录每半年共用，月费和还款按月记录。还款勾选表示已还清或本期无需还款。</p>
+<p>勾选和备注保存在当前浏览器。年费核对一次，沿用至下期。还款勾选表示已还清或本期无需还款。</p>
 <template id="entry"><div class="entry"><label><input type="checkbox"><span class="mini" aria-hidden="true"></span><span><b></b><p></p><small></small><small class="saveFailure" role="alert" hidden></small></span></label><details><summary>备注</summary><input class="memo" maxlength="5000" aria-label="填写备注" placeholder="填写备注"><button type="button" class="retryNote" hidden>重试保存备注</button><label class="waiver"><input type="checkbox">本期起默认免年费</label></details></div></template>
 </div>

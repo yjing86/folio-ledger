@@ -121,7 +121,16 @@ dialog :is(textarea,input)::placeholder{color:var(--muted);opacity:1}
 #checks .months svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #checks .months :is(button,input){border-color:var(--ob-field)}
 #checks .checkTools{gap:6px 15px;margin-bottom:11px}
-#checks .checkTools label{min-height:36px}
+#checks .checkTools label{
+  min-height:36px;padding:4px 12px;border:1px solid var(--ob-field);
+  border-radius:100px;font-weight:550;color:var(--ink)
+}
+#checks .checkTools label:has(input:checked){
+  color:var(--accent);background:var(--ob-highlight);border-color:transparent
+}
+#checks .checkTools label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+#checks .checkTools label input{inline-size:16px;block-size:16px;outline:none}
+#noticeToggle{display:none}
 #checks .check-notices{
   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap);
   margin-bottom:12px
@@ -145,10 +154,31 @@ dialog :is(textarea,input)::placeholder{color:var(--muted);opacity:1}
 #jump{margin-bottom:8px}
 #jump button{border-radius:var(--control-radius)}
 #jump button[aria-pressed=true]{border-color:var(--focus)}
+@media(max-width:900px){
+  #checks:not([hidden]) #noticeToggle:not([hidden]){
+    display:flex;align-items:center;gap:10px;width:100%;min-height:42px;margin-bottom:6px;
+    padding:9px 12px;border-radius:var(--control-radius);background:var(--selection);
+    color:var(--accent);text-align:left;font-size:13px;font-weight:550
+  }
+  #noticeToggle svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round}
+  #noticeToggle svg:last-child{margin-left:auto;transition:transform .18s var(--ease)}
+  #noticeToggle[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
+  #checks #noticeToggle[aria-expanded=false]+#checkNotices{display:none}
+  #checks .top{margin-bottom:12px}
+  #checks .checkTools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:4px 0 0}
+  #checks .checkTools label{padding-inline:10px}
+  #checks #dateHint{line-height:1.55;font-variant-numeric:tabular-nums;text-wrap:balance}
+  #checks #jump{margin-bottom:4px;gap:4px}
+  #checks #jump button{min-height:42px;font-size:14px;padding-inline:4px;border-radius:24px}
+  #checks #jump button[aria-pressed=true]{background:var(--ob-highlight);border-color:transparent}
+  #checks .checkHead h2{margin-bottom:4px}
+  #checks .checkHead div{font-size:12px}
+  #checks .checkHead small{white-space:nowrap}
+}
 @media(max-width:760px){
   #fl-date,#ml-date,#cr-at,#checkScope{font-size:12px}
   #checks .check-notices{grid-template-columns:minmax(0,1fr);gap:8px}
-  #checks .checkTools{margin-bottom:2px}
+  #checks #checkScope{font-size:12px;text-wrap:pretty}
   #checks :is(#expiryChecks,#equipmentChecks){padding:11px var(--pad) 2px}
   #checks .months{width:100%;display:grid;grid-template-columns:40px minmax(0,1fr) 40px auto}
   #checks .months :is(button,input){width:100%;min-width:0;max-width:none}
@@ -165,6 +195,9 @@ dialog :is(textarea,input)::placeholder{color:var(--muted);opacity:1}
   #fl-date{font-size:11px}
 }
 @media(max-width:375px){
+  #checks #jump button{font-size:13px}
+  #checks .checkTools label{padding-inline:8px}
+  #checks #checkScope{font-size:11px}
   #checks .months{grid-template-columns:32px minmax(0,1fr) 32px 42px;gap:4px}
   #checks .months button{min-width:32px;padding-inline:5px}
   #checks #period{font-size:14px;padding-inline:4px}

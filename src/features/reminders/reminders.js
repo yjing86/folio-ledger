@@ -2,7 +2,7 @@ const period = document.querySelector('#period')
 const checklist = document.querySelector('#checklist')
 const warning = document.querySelector('#saveError')
 const sections = [
-  {id:'fees', title:'账户费用', cadence:'月费每月更新 · 年费 3 月 6 日、9 月 6 日更新', groups:['美国账户月费','内地信用卡年费','香港年费']},
+  {id:'fees', title:'账户费用', cadence:'月费按月 · 年费按半年', groups:['美国账户月费','内地信用卡年费','香港年费']},
   {id:'payments', title:'还款', cadence:'每月核对 · 双币账单分别确认', groups:['内地信用卡','香港信用卡','美国信用卡','信用账户']}
 ]
 let activePanel = 'fees'
@@ -19,6 +19,12 @@ for (const button of document.querySelectorAll('#jump button')) {
   }
 }
 const undoBox = document.querySelector('#undoBox')
+const noticeToggle = document.querySelector('#noticeToggle')
+noticeToggle.onclick = () => {
+  const open = noticeToggle.getAttribute('aria-expanded')!=='true'
+  noticeToggle.setAttribute('aria-expanded', String(open))
+  if (open) reveal(document.querySelectorAll('#checkNotices>div:not([hidden])'),24,6)
+}
 let undoTimer
 function dismissUndo() {
   clearTimeout(undoTimer)
@@ -93,15 +99,27 @@ function reminderSummary() {
   }
   return {counts,review}
 }
+const checkZones=[...new Set([config.book,...tasks.map(task=>task[8])])]
 function updateProgress() {
-  const local=today(),us=today(config.us)
+  const local=today()
+  const dates=checkZones.map(zone=>({zone,day:today(zone)}))
   const {counts}=reminderSummary()
   const due=counts.fees+counts.payments
   const alerts=pointsView.alerts()
-  document.querySelector('#dateHint').textContent=followRegions?
-    zoneName(config.book)+' '+local+'  ·  '+zoneName(config.us)+' '+us+'  ·  月费与还款每月 6 日起核对':
-    '查看 '+period.value+' · 按所选月份核对'
+  const important=dates.filter(({zone,day})=>zone===config.book||zone===config.us||day!==local)
+  const stamp=day=>day.slice(0,4)===local.slice(0,4)?day.slice(5).replace('-','/'):day
+  const hint=document.querySelector('#dateHint')
+  hint.textContent=followRegions?
+    important.map(({zone,day})=>zoneName(zone)+' '+stamp(day)).join(' · '):
+    '核对月份 '+period.value
+  hint.title=dates.map(({zone,day})=>zoneName(zone)+' '+day).join(' · ')
   const warranty=Number(document.getElementById('equipmentChecks')?.dataset.count||0)
+  noticeToggle.hidden=!(alerts+warranty)
+  noticeToggle.querySelector('span').textContent=[
+    alerts&&'积分到期 '+alerts+' 批', warranty&&'保修到期 '+warranty+' 件'
+  ].filter(Boolean).join('  ·  ')
+  noticeToggle.setAttribute('aria-label','按今天提醒，'+noticeToggle.querySelector('span').textContent)
+  if(noticeToggle.hidden)noticeToggle.setAttribute('aria-expanded','false')
   const badge=document.querySelector('#badge')
   badge.textContent=(due+alerts+warranty)||''
   badge.dataset.due=due
@@ -340,24 +358,21 @@ function renderChecks() {
   updateProgress()
   if (checklist.offsetWidth) reveal(checklist.querySelectorAll('.checkGroup'),30,9)
 }
+function setReviewMonth(value) {
+  followRegions=!/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(value)
+  period.value=followRegions ? today().slice(0,7) : value
+  renderChecks()
+}
 function changeMonth(offset) {
-  followRegions=false
   const [year,month] = period.value.split('-').map(Number)
-  period.value = new Date(Date.UTC(year,month-1+offset,1)).toISOString().slice(0,7)
-  renderChecks()
+  if (!Number.isInteger(year)||!Number.isInteger(month)||year<1000||year>9999||month<1||month>12) return setReviewMonth('')
+  const next = new Date(Date.UTC(year,month-1+offset,1))
+  if(next.getUTCFullYear()>=1000&&next.getUTCFullYear()<=9999)setReviewMonth(next.toISOString().slice(0,7))
 }
-period.onchange = () => {
-  followRegions=false
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(period.value)) period.value = today().slice(0,7)
-  renderChecks()
-}
+period.onchange = () => setReviewMonth(period.value)
 document.querySelector('#prev').onclick = () => changeMonth(-1)
 document.querySelector('#next').onclick = () => changeMonth(1)
-document.querySelector('#now').onclick = () => {
-  followRegions=true
-  period.value = today().slice(0,7)
-  renderChecks()
-}
+document.querySelector('#now').onclick = () => setReviewMonth('')
 period.value = today().slice(0,7)
 renderChecks()
 let lastDay = zoneDayKey()

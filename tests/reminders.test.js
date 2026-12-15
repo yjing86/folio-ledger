@@ -53,6 +53,39 @@ function fixture(tasks=[annual],date='2026-04-01'){
   return {...api,days,bookStore,data,rows,find,counts:()=>structuredClone(api.reminderSummary().counts)}
 }
 
+test('clearing a review month restores each region on the right side of a year boundary',()=>{
+  const f=fixture([monthly,repayment],'2027-01-01'),period=f.find('#period')
+  f.days.us='2026-12-31'
+  f.refreshDay()
+  assert.equal(f.rows[0]('.entry').classList.contains('upcoming'),false)
+  assert.match(f.find('#dateHint').textContent,/2026-12-31/)
+  f.find('#prev').onclick()
+  assert.equal(period.value,'2026-12')
+  f.find('#next').onclick()
+  assert.equal(period.value,'2027-01')
+  assert.equal(f.find('#dateHint').textContent,'核对月份 2027-01')
+  period.value=''
+  period.onchange()
+  assert.equal(period.value,'2027-01')
+  assert.match(f.find('#dateHint').textContent,/2026-12-31/)
+  f.days.local='2027-02-01'
+  f.days.us='2027-01-31'
+  f.refreshDay()
+  assert.equal(period.value,'2027-02')
+  assert.equal(f.rows[0]('.entry').classList.contains('upcoming'),false)
+  assert.equal(f.rows[1]('.entry').classList.contains('upcoming'),true)
+  assert.equal(f.find('#noticeToggle').hidden,true)
+})
+
+test('month navigation recovers from incomplete input and does not wrap extreme years',()=>{
+  const f=fixture([annual],'2026-06-12'),period=f.find('#period')
+  for(const [month,button] of [['1000-01','#prev'],['9999-12','#next'],['202a','#next'],['','#prev']]){
+    period.value=month
+    f.find(button).onclick()
+    assert.equal(period.value,month.length===7?month:'2026-06')
+  }
+})
+
 test('an unpaid annual fee stays due on the first of the month and through September 5',()=>{
   const f=fixture([annual,monthly,repayment],'2026-03-31')
   for(const date of ['2026-04-01','2026-09-05']){
