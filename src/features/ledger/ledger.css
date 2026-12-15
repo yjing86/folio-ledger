@@ -38,6 +38,11 @@
 #ledger .ld-caption,#ledger .ld-explain,#ledger .ld-note{font-size:13px;color:var(--muted)}
 #ledger .ld-note{font-size:12px;margin:14px 4px}
 #ledger .ld-negative{color:var(--red)}
+#ld-totals-toggle{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;text-align:left;font-size:13px;color:var(--muted)}
+#ld-balance{margin-inline-start:auto;font-size:clamp(15px,4.5vw,19px);letter-spacing:-.02em;overflow-wrap:anywhere;text-align:right}
+#ld-balance:not(.ld-negative){color:var(--accent)}
+#ld-totals-toggle[aria-expanded=true]{border-bottom:1px solid var(--line)}
+#ld-totals-toggle[aria-expanded=true] svg{transform:rotate(180deg)}
 #ledger .ld-in{color:var(--green)}
 #ledger .ld-audit-note{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;border-top:1px solid var(--line);padding:9px 0;color:var(--muted);font-size:13px}
 #ledger .ld-audit-link{color:var(--accent);font-weight:560;min-height:28px}
@@ -50,7 +55,7 @@
 #ledger .ld-tab:hover{color:var(--accent)}
 #ledger .ld-scopes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr)) auto auto;gap:8px;margin:0 var(--ld-pad) 16px}
 #ledger .ld-applied,#ld-chips{display:flex;align-items:center;flex-wrap:wrap;gap:7px;min-width:0}
-#ledger .ld-applied{margin:-4px var(--ld-pad) 12px}
+#ledger .ld-applied{margin:0 var(--ld-pad) 12px}
 #ld-detail-filter{display:inline-flex;align-items:center;gap:8px;max-width:100%;padding-left:2px;color:var(--muted);font-size:12px;white-space:nowrap}
 #ledger #ld-category{height:33px;min-width:0;max-width:min(250px,62vw);font-size:13px}
 #ledger .ld-scope-chip{display:inline-flex;align-items:center;gap:7px;background:var(--ld-wash);color:var(--accent);font-size:12px;font-weight:560;min-height:31px;padding:0 10px;border-radius:20px;overflow-wrap:anywhere;max-width:100%}
@@ -63,7 +68,11 @@
 #ledger select{cursor:pointer;text-overflow:ellipsis}
 #ledger select:hover,#ledger .ld-search:focus-within,#ld-form input:focus{border-color:var(--ld-border)}
 #ledger select.ld-on,#ld-changed[aria-pressed=true]{color:var(--accent);border-color:var(--ld-border);background-color:var(--ld-wash)}
-#ledger .ld-find{display:flex;align-items:center;gap:8px;flex:0 1 396px;min-width:0}
+#ledger .ld-find{display:flex;align-items:center;gap:8px;flex:0 1 422px;min-width:0}
+#ledger #ld-filter{flex:none;min-height:40px}
+#ledger #ld-filter[aria-expanded=true],#ledger #ld-filter:has(span:not([hidden])){color:var(--accent);background:var(--ld-wash);border-color:transparent}
+#ld-filter-count{min-width:18px;line-height:18px;border-radius:12px;padding-inline:4px;font-size:12px;background:var(--accent);color:var(--panel)}
+#ledger .ld-remove-all{padding:6px;font-size:13px;color:var(--accent)}
 #ledger .ld-search{display:flex;align-items:center;gap:8px;flex:1;min-width:0;color:var(--muted);background:var(--soft)}
 #ledger .ld-search input{outline:none;border:none;background:none;width:100%;height:100%;padding:0}
 #ledger .ld-search:focus-within{box-shadow:0 0 0 2px var(--ld-wash)}
@@ -137,6 +146,10 @@
   #ledger .ld-thead [data-sort-key=source],#ledger .ld-channel{display:none}
 }
 @media(max-width:760px){
+  #ledger .ld-toolbar{gap:9px;padding-block:10px 12px}
+  #ledger .ld-search{min-height:42px}
+  #ledger #ld-filter{padding-inline:11px;min-height:42px}
+  #ledger .ld-scope-chip{min-height:36px}
   #ledger .ld-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px 0}
   #ledger .ld-code{padding:1px 6px;font-size:11px;grid-column:1/-1}
   #ledger .ld-metric{border:0;padding:0}
@@ -161,6 +174,9 @@
   #ledger .ld-page{min-width:28px;font-size:12px}
 }
 @media(max-width:520px){
+  #ledger>.ld-title .ld-actions button:not(.ld-new){width:40px;height:40px;padding:0;border:0;background:var(--soft);color:var(--muted)}
+  #ledger>.ld-title .ld-actions button:not(.ld-new) span{display:none}
+  #ledger>.ld-title .ld-actions button svg{display:block;width:18px;height:18px}
   #ld-shortcuts{gap:5px}
   #ld-shortcuts button{padding-inline:8px;font-size:12px;min-height:38px}
   #ledger .ld-title h1{font-size:26px}
@@ -174,7 +190,7 @@
   #ledger .ld-caption{font-size:12px;align-self:center}
 }
 @media(max-width:375px){
-  #ledger .ld-actions svg{display:none}
+  #ledger>.ld-title .ld-new svg{display:none}
   #ledger .ld-tab{font-size:12px;padding:4px 5px}
   #ld-pagination{gap:1px}
 }
@@ -190,6 +206,8 @@
 #ledger .ld-native .ld-metrics{padding:12px 0}
 #ledger .ld-native .ld-metric b{font-size:clamp(14px,1.55vw,20px)}
 @media(prefers-reduced-motion:no-preference){
+  #ld-totals-toggle svg{transition:transform .18s ease-out}
+  #ld-scopes:not([hidden]),#ld-totals-toggle:not([hidden])+#ld-summary:not([hidden]){animation:ld-reveal .17s ease-out}
   #ledger .ld-tab,#ledger .ld-row,#ledger .ld-btn{transition:background-color .16s ease,color .16s ease,border-color .16s ease}
   #ledger dialog[open]{animation:ld-reveal .2s cubic-bezier(.2,.8,.2,1)}
   @keyframes ld-reveal{from{opacity:0;translate:0 6px}to{opacity:1;translate:0 0}}

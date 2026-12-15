@@ -3,6 +3,7 @@
 function createLedgerUI(api) {
   const root = document.getElementById('ledger')
   const paths = {
+    filter:'M3 6h18M6 12h12M10 18h4',
     search:'M20 20l-4.6-4.6M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0',
     sort:'M4 6h16M4 12h11M4 18h6M19 11v10m-3-3 3 3 3-3',
     up:'M6 15l6-6 6 6',
@@ -33,21 +34,27 @@ function createLedgerUI(api) {
   <div class="ld-title">
     <h1>收支明细</h1>
     <div class="ld-actions">
-      <button class="ld-btn" id="ld-backup">${icon('backup')}备份与恢复</button>
-      <button class="ld-btn" id="ld-export">${icon('export')}导出 CSV</button>
+      <button class="ld-btn" id="ld-backup" aria-label="备份与恢复" title="备份与恢复">${icon('backup')}<span>备份与恢复</span></button>
+      <button class="ld-btn" id="ld-export" aria-label="导出 CSV" title="导出 CSV">${icon('export')}<span>导出 CSV</span></button>
       <button class="ld-btn ld-primary ld-new" id="ld-new">${icon('add')}记一笔</button>
     </div>
   </div>
   ${api.rateBar()}
-  <div class="ld-summary" id="ld-summary"></div>
+  <div class="ld-summary">
+    <button id="ld-totals-toggle" aria-expanded="false" aria-controls="ld-summary" hidden>
+      <span id="ld-totals-label"></span><b id="ld-balance"></b>${icon('down')}
+    </button>
+    <div id="ld-summary"></div>
+  </div>
   <div class="ld-board">
     <div class="ld-toolbar">
       <div class="ld-tabs" role="group" aria-label="状态"></div>
       <div class="ld-find">
-        <label class="ld-search">${icon('search')}<input type="search" id="ld-q" aria-label="搜索交易" placeholder="搜索商户、分类、金额、备注或标记"></label>
+        <label class="ld-search">${icon('search')}<input type="search" id="ld-q" aria-label="搜索交易" placeholder="搜索交易" title="搜索商户、分类、金额或备注"></label>
+        <button id="ld-filter" class="ld-btn" aria-expanded="false" aria-controls="ld-scopes">${icon('filter')}筛选<span id="ld-filter-count" hidden></span></button>
       </div>
     </div>
-    <div class="ld-scopes">
+    <div class="ld-scopes" id="ld-scopes" hidden>
       ${Object.entries(scopes).map(([key,label])=>'<select id="ld-'+key+'" aria-label="筛选'+label+'"></select>').join('')}
       <button id="ld-changed" aria-pressed="false">分类调整</button><button id="ld-reset">清空筛选</button>
     </div>
@@ -150,6 +157,16 @@ function createLedgerUI(api) {
   const format=(value,code)=>code?api.fmt(value,code):'—'
   let rows=[], matched=[], filters={}, page=1, editing, initialVersion, timer
   const dialog=get('editor'), form=get('form'),audit=get('audit')
+  const compact=matchMedia('(max-width:760px)')
+  const totalsToggle=get('totals-toggle')
+  let totalsOpen=false,canFold=false
+  function showTotals(){
+    totalsToggle.hidden=!compact.matches||!canFold
+    totalsToggle.setAttribute('aria-expanded',String(totalsOpen))
+    get('summary').hidden=!totalsToggle.hidden&&!totalsOpen
+  }
+  compact.addEventListener('change',showTotals)
+  totalsToggle.onclick=()=>{totalsOpen=!totalsOpen;showTotals()}
   const field=k=>form.elements.namedItem(k)
   const zones={
     'Asia/Shanghai':'中国内地','Asia/Hong_Kong':'中国香港','Asia/Tokyo':'日本','Asia/Seoul':'韩国',
@@ -265,6 +282,18 @@ function createLedgerUI(api) {
     }
     const summary=[...totals.entries()].sort()
     if(others&&bookedCount>pending)summary.unshift([base(),equivalent])
+    // A partial FX total must never appear as the balance of the full selection.
+    canFold=bookedCount>0&&!pending
+    if(canFold){
+      const [currency,total]=summary[0]
+      const balance=total.values[3]
+      const transfersOnly=total.count===bookedCount
+      const value=transfersOnly?total.incoming-total.outgoing:balance
+      get('totals-label').textContent=(transfersOnly?'往来净额':'结余')+' · '+(total===equivalent?'折合 ':'')+currency
+      get('balance').textContent=format(value,currency)
+      get('balance').classList.toggle('ld-negative',value<0)
+    }
+    showTotals()
     const native=totals.size>1&&others&&bookedCount>pending?node('details','native'):null
     if(native){
       native.open=!!expanded
@@ -301,7 +330,7 @@ function createLedgerUI(api) {
         filters.source=filters.source==='历史补充'?'':'历史补充'
         get('source').value=filters.source
         apply()
-        get('source').focus({preventScroll:true})
+        get(get('scopes').hidden?'filter':'source').focus({preventScroll:true})
       }
       note.append(node('span','', '含 '+adjustments+' 项历史补充，仅计入年度。'),button)
       wrap.append(note)
@@ -311,23 +340,63 @@ function createLedgerUI(api) {
   }
   function showContext(){
     const box=get('chips')
+    const folded=get('scopes').hidden
     box.replaceChildren()
+    let count=0
     function chip(text,clear){
+      count++
       const button=node('button','scope-chip',text)
       button.setAttribute('aria-label','移除筛选 · '+text)
       button.insertAdjacentHTML('beforeend',icon('x'))
-      button.onclick=()=>{clear();apply();get('type').focus({preventScroll:true})}
+      button.onclick=()=>{
+        const index=Array.from(box.children).indexOf(button)
+        clear()
+        setOptions(filters)
+        apply()
+        const target=box.children[index]||get('filter')
+        target.focus({preventScroll:true})
+      }
       box.append(button)
     }
-    if(filters.category&&!filters.categoryGroup)chip('细分类 · '+filters.category,()=>{delete filters.category})
+    for(const key of Object.keys(scopes)){
+      const value=filters[key]
+      if(!value)continue
+      if(!folded){count++;continue}
+      const label=key==='year'?yearLabel(value):key==='month'?Number(value)+' 月':value
+      chip(label,()=>{
+        delete filters[key]
+        if(key==='categoryGroup')delete filters.category
+      })
+    }
+    if(filters.category&&(folded||!filters.categoryGroup))chip('细分类 · '+filters.category,()=>{delete filters.category})
+    else if(filters.category)count++
+    if(filters.changed){
+      if(folded)chip('分类调整',()=>{delete filters.changed})
+      else count++
+    }
     if(filters.ids)chip((filters.comparison||(filters.evidence?'建议依据':'奖励关联'))+' · '+filters.ids.size+' 笔',()=>{delete filters.ids})
-    if(filters.flow&&filters.type)chip(flows[filters.flow],()=>{delete filters.flow})
-    if(filters.mode==='priced')chip('可计入 '+base()+' 合计',()=>{delete filters.mode})
+    if(filters.flow&&(folded||filters.type))chip(flows[filters.flow],()=>{delete filters.flow})
+    else if(filters.flow)count++
+    if(filters.mode==='priced')chip('折合 '+base(),()=>{delete filters.mode})
     if(filters.missing)chip('缺少 '+filters.missing+' 汇率',()=>{
       delete filters.missing;delete filters.from;delete filters.yearPrefix
     })
+    if(folded&&count>1){
+      const reset=node('button','remove-all','清空筛选')
+      reset.onclick=()=>{show();get('filter').focus({preventScroll:true})}
+      box.append(reset)
+    }
+    get('filter-count').hidden=!count
+    get('filter-count').textContent=String(count)
+    get('detail-filter').hidden=folded||!filters.categoryGroup
     box.hidden=!box.childElementCount
-    get('applied').hidden=box.hidden&&!filters.categoryGroup
+    get('applied').hidden=box.hidden&&get('detail-filter').hidden
+  }
+  get('filter').onclick=()=>{
+    const panel=get('scopes')
+    panel.hidden=!panel.hidden
+    get('filter').setAttribute('aria-expanded',String(!panel.hidden))
+    showContext()
   }
   function apply(reset=true){
     clearTimeout(timer)
