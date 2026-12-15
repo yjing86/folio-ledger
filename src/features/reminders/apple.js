@@ -22,6 +22,9 @@ const appleTasks=(()=>{
   const enabled=location.hostname==='127.0.0.1'&&location.protocol==='http:'&&!config.demo
   const endpoint='/portal/reminders'
   let state,reading,pending,subject,limit=12,version=0
+  let restoreList=true
+  viewPrefs.restore('apple.when',when)
+  panel.open=viewPrefs.flag('apple.expanded')
   function items(){
     const zone=systemZone()
     return groupAppleTasks(state?.items||[],today(zone),s=>today(zone,new Date(s)),s=>wallTime(new Date(s),zone),Date.now())
@@ -84,7 +87,10 @@ const appleTasks=(()=>{
     el('Totals').textContent=data.status!=='ok'?'等待连接':(stats.count?stats.label.split(' · ').slice(1).join(' · ')+' · ':'')+'共 '+stats.total+' 项'
     list.replaceChildren(new Option('所有清单',''))
     for(const name of [...new Set((data.items||[]).map(r=>r.list))].sort())list.append(new Option(name,name))
-    list.value=old
+    if(restoreList&&data.status==='ok'){
+      viewPrefs.restore('apple.list',list)
+      restoreList=false
+    }else list.value=old
     if(!list.value)list.value=''
     el('Add').disabled=data.status!=='ok'
     if(panel.open)render()
@@ -165,9 +171,15 @@ const appleTasks=(()=>{
   el('Refresh').onclick=()=>refresh(true)
   el('Add').onclick=()=>edit(null)
   el('More').onclick=()=>{limit+=24;render()}
-  panel.ontoggle=()=>{if(panel.open)render()}
+  panel.ontoggle=()=>{
+    viewPrefs.save('apple.expanded',panel.open)
+    if(panel.open)render()
+  }
+  when.onchange=()=>viewPrefs.save('apple.when',when.value)
+  list.onchange=()=>viewPrefs.save('apple.list',list.value)
   for(const control of [list,when,query])control.oninput=()=>{limit=12;render()}
   function open(){
+    restoreList=false
     when.value='open';query.value='';list.value='';limit=12
     panel.open=true
     render()

@@ -4,14 +4,14 @@ const {readFileSync}=require('node:fs')
 const {resolve}=require('node:path')
 const {runInNewContext}=require('node:vm')
 
-const source=readFileSync(resolve(__dirname,'../src/features/reminders/reminders.js'),'utf8')
+const source=['lib/views.js','features/reminders/reminders.js'].map(file=>readFileSync(resolve(__dirname,'../src',file),'utf8')).join('\n')
 const annual=['年费','annual','test','','',false,'内地信用卡年费','art','Asia/Shanghai']
 const monthly=['月费','monthly','test','','',false,'美国账户月费','art','America/Los_Angeles']
 const repayment=['还款','payment','test','','',false,'内地信用卡','art','Asia/Shanghai']
 
 // Run the actual storage and event handlers against a fresh, in-memory browser.
-function fixture(tasks=[annual],date='2026-04-01'){
-  const data=new Map(),days={local:date,us:date},rows=[]
+function fixture(tasks=[annual],date='2026-04-01',data=new Map()){
+  const days={local:date,us:date},rows=[]
   function element(){
     const children=new Map(),classes=new Set()
     return {
@@ -44,7 +44,7 @@ function fixture(tasks=[annual],date='2026-04-01'){
     },
     watch(){}
   }
-  const api=runInNewContext(source+'\n;({taskState,reminderSummary,renderChecks,refreshDay})',{
+  const api=runInNewContext(source+'\n;({taskState,reminderSummary,renderChecks,refreshDay,activePanel,followRegions})',{
     document,tasks,bookStore,config:{hkStart:'2028-03',us:monthly[8],book:annual[8]},
     today:zone=>zone===monthly[8]?days.us:days.local,zoneDayKey:()=>days.local+'|'+days.us,
     zoneName:zone=>zone,finance:{refresh(){}},pointsView:{alerts:()=>0,refresh(){}},
@@ -52,6 +52,27 @@ function fixture(tasks=[annual],date='2026-04-01'){
   })
   return {...api,days,bookStore,data,rows,find,counts:()=>structuredClone(api.reminderSummary().counts)}
 }
+
+test('pending filter survives reload without touching task records, reviewed month expires next day',()=>{
+  const first=fixture()
+  const filter=first.find('#pending')
+  filter.checked=true
+  filter.onchange()
+  first.find('#period').value='2025-10'
+  first.find('#period').onchange()
+  assert.equal(first.counts().fees,1)
+  assert([...first.data.keys()].every(key=>key.startsWith('orbit-view-v1:')))
+  const same=fixture(undefined,'2026-04-01',first.data)
+  assert.equal(same.find('#pending').checked,true)
+  assert.equal(same.find('#period').value,'2025-10')
+  assert(!same.followRegions)
+  const later=fixture(undefined,'2026-04-02',first.data)
+  assert(later.followRegions)
+  assert.equal(later.find('#pending').checked,true)
+  later.find('#pending').checked=false
+  later.find('#pending').onchange()
+  assert.equal(fixture(undefined,'2026-04-02',first.data).find('#pending').checked,false)
+})
 
 test('clearing a review month restores each region on the right side of a year boundary',()=>{
   const f=fixture([monthly,repayment],'2027-01-01'),period=f.find('#period')
@@ -126,7 +147,8 @@ test('category choices begin at account-local midnight, with no effect on fee or
   assert.equal(f.rows[0]('input').checked,false)
   assert.equal(f.rows[0]('.memo').value,'')
   assert.equal(f.find('#badge').dataset.due,1)
-  assert.equal(f.data.size,1)
+  assert.equal([...f.data.keys()].filter(k=>k.startsWith('finance-v1:')).length,1)
+  assert.equal(JSON.parse(f.data.get('orbit-view-v1:checks.month')).value,'')
 })
 
 test('per-month selection supports unchecking, undo and a checked source without mutating it',()=>{

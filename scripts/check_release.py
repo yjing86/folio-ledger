@@ -30,6 +30,8 @@ src/features/portal/priorities.js
 src/features/portal/queue.css
 tests/write-gate.test.js
 src/lib/write-gate.js
+src/lib/views.js
+tests/views.test.js
 README.md
 package.json
 catalog/us-debit.json

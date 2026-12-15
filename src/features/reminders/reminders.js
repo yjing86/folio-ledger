@@ -6,13 +6,19 @@ const sections = [
   {id:'fees', title:'账户费用', cadence:'月费按月 · 年费按半年', groups:['美国账户月费','内地信用卡年费','香港年费']},
   {id:'payments', title:'还款', cadence:'每月核对 · 双币账单分别确认', groups:['内地信用卡','香港信用卡','美国信用卡','信用账户']}
 ]
-let activePanel = 'fees'
+const pendingFilter=document.querySelector('#pending')
+pendingFilter.checked=viewPrefs.flag('checks.pending')
+pendingFilter.onchange=()=>{
+  if(!viewPrefs.save('checks.pending',pendingFilter.checked))warning.hidden=false
+}
+let activePanel=viewPrefs.pick('checks.panel',sections.map(s=>s.id),'fees')
 for (const button of document.querySelectorAll('#jump button')) {
   button.onclick = () => {
     const jump = document.querySelector('#jump')
     const offset=parseFloat(getComputedStyle(jump).top)||0
     const pinned = jump.offsetHeight>0&&jump.getBoundingClientRect().top <= offset+1
     activePanel = button.dataset.panel
+    viewPrefs.save('checks.panel',activePanel)
     for (const panel of checklist.children) panel.classList.toggle('active',panel.id === activePanel)
     reveal(document.getElementById(activePanel).querySelectorAll('.checkGroup'),45,12)
     for (const tab of document.querySelectorAll('#jump button')) tab.setAttribute('aria-pressed', tab === button)
@@ -21,9 +27,11 @@ for (const button of document.querySelectorAll('#jump button')) {
 }
 const undoBox = document.querySelector('#undoBox')
 const noticeToggle = document.querySelector('#noticeToggle')
+noticeToggle.setAttribute('aria-expanded',String(viewPrefs.flag('checks.notices')))
 noticeToggle.onclick = () => {
   const open = noticeToggle.getAttribute('aria-expanded')!=='true'
   noticeToggle.setAttribute('aria-expanded', String(open))
+  viewPrefs.save('checks.notices',open)
   if (open) reveal(document.querySelectorAll('#checkNotices>div:not([hidden])'),24,6)
 }
 let undoTimer
@@ -391,6 +399,7 @@ function renderChecks() {
 function setReviewMonth(value) {
   followRegions=!/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(value)
   period.value=followRegions ? today().slice(0,7) : value
+  viewPrefs.save('checks.month',followRegions?'':value,today())
   renderChecks()
 }
 function changeMonth(offset) {
@@ -403,7 +412,9 @@ period.onchange = () => setReviewMonth(period.value)
 document.querySelector('#prev').onclick = () => changeMonth(-1)
 document.querySelector('#next').onclick = () => changeMonth(1)
 document.querySelector('#now').onclick = () => setReviewMonth('')
-period.value = today().slice(0,7)
+const priorReview=viewPrefs.read('checks.month',v=>typeof v==='string'&&/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(v),'',today())
+followRegions=!priorReview
+period.value=priorReview||today().slice(0,7)
 renderChecks()
 let lastDay = zoneDayKey()
 function refreshDay() {
