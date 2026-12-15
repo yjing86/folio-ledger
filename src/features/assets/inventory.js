@@ -26,7 +26,7 @@ function createInventory({rows,categoryGroup,fmt,cents,fx,today,iso,esc,view,rat
   const dayCost=v=>v==null?'—':fmt(Math.round(v),base)
   const categories=()=>[...new Set([...assetCategories,...store.all().map(a=>a.category)])]
   const currencies=()=>[...new Set(['CNY','USD','HKD','EUR','GBP','JPY','CAD','AUD','SGD',...codes(),...store.all().flatMap(assetCurrencies)])]
-  let expanded=false
+  let expanded=viewPrefs.flag('assets.breakdown')
   let base='CNY',mode='grid',scope='all',category='',sort='daily',term='',native='',selected='',seenList=[],cache=[],model
   const scopes={all:'全部',active:'在用',idle:'闲置',retired:'已退役',favorite:'收藏',review:'待核对'}
   const sorts={daily:'日均从高到低',recent:'最近购入',expensive:'成本从高到低',days:'使用最久',warranty:'保修到期顺序',name:'按名称'}
@@ -134,8 +134,7 @@ function createInventory({rows,categoryGroup,fmt,cents,fx,today,iso,esc,view,rat
       b.querySelector('small').textContent=cache.filter(i=>matches(i,s)).length
     }
     for(const b of $('layout').children)b.setAttribute('aria-pressed',mode===b.dataset.layout)
-    $('summary').innerHTML=summary(shown)
-    bindChart($('summary'))
+    drawSummary()
     $('reset').hidden=!(term||native||category||scope!=='all')
     $('count').textContent=shown.length+' 件'
     $('items').className='as-'+mode
@@ -241,7 +240,7 @@ function createInventory({rows,categoryGroup,fmt,cents,fx,today,iso,esc,view,rat
         <div id="as-layout">${['grid','list'].map((k,n)=>`<button data-layout="${k}" aria-label="${n?'列表':'画廊'}">${icon(k)}</button>`).join('')}</div>
       </div>
       <div id="as-items"></div>
-      <div class="as-end">${rateBar()}<small>净投入按购入价加价外费用、减转卖回款计算。日均按自然日分摊，退役后冻结。设备不重复记账，配图仅作型号参考。</small></div>`
+      <div class="as-end">${rateBar()}<small>日均为所选设备各自成本除以持有天数后相加，含闲置，退役当天起移出合计。详情保留最终日均。净投入已扣除转卖回款，不重复记账。</small></div>`
     $('query').oninput=e=>{term=e.target.value;render()}
     $('category').onchange=e=>{category=e.target.value;rememberScope();render(true)}
     $('native').onchange=e=>{native=e.target.value;rememberScope();render(true)}
@@ -270,6 +269,14 @@ function createInventory({rows,categoryGroup,fmt,cents,fx,today,iso,esc,view,rat
     const b=e.target.closest('button')
     if(!b)return
     const id=b.closest('[data-device]')?.dataset.device||selected
+    if(b.dataset.metric){
+      if(metric===b.dataset.metric)return
+      metric=b.dataset.metric
+      viewPrefs.save('assets.metric',metric)
+      drawSummary()
+      $('summary').querySelector('[data-metric][aria-pressed=true]')?.focus({preventScroll:true})
+      return
+    }
     if(b.dataset.scope){scope=b.dataset.scope;rememberScope();render(true);return}
     if(b.dataset.layout){mode=b.dataset.layout;remember();render(true);return}
     if(b.hasAttribute('data-segment')){
@@ -286,7 +293,7 @@ function createInventory({rows,categoryGroup,fmt,cents,fx,today,iso,esc,view,rat
       return
     }
     switch(b.dataset.as){
-      case 'breakdown':expanded=!expanded;render();break
+      case 'breakdown':expanded=!expanded;viewPrefs.save('assets.breakdown',expanded);drawSummary();break
       case 'new':editor.open({name:'',currency:native||'CNY',date:today(),category,links:[],extras:[],saleLinks:[]});break
       case 'detail':detail(id);break
       case 'edit':editor.open(store.get(id));break

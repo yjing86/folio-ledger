@@ -16,6 +16,46 @@
 .as-hero,.as-categories,.as-item{min-width:0;background:var(--panel);border-radius:var(--radius);border:1px solid var(--line);box-shadow:var(--shadow)}
 .as-hero,.as-categories{padding:20px var(--pad);display:flex;flex-direction:column;justify-content:space-between}
 .as-hero{background:var(--hero);color:var(--hero-title);border-color:transparent;--as-pin:var(--hero)}
+.as-metric-head,.as-cost-now,.as-leaders>div:first-child,.as-cost-reason{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.as-metric-head{flex-wrap:wrap;margin-bottom:14px}
+.as-metric-head>div{display:flex;background:var(--hero-line);border-radius:22px;padding:3px}
+#assets .as-metric-head button{padding:6px 13px;color:var(--hero-note);font-size:13px;line-height:1.4;border-radius:22px}
+#assets .as-metric-head button[aria-pressed=true]{background:var(--panel);color:var(--accent);font-weight:600;box-shadow:var(--shadow)}
+#assets #as-span{background:transparent;border-color:var(--hero-line);color:var(--hero-title);height:32px;border-radius:20px;padding-inline:10px;font-size:13px}
+.as-cost-now{flex-wrap:wrap;justify-content:flex-start;align-items:baseline}
+.as-cost-now b{font-size:clamp(28px,2.7vw,40px);letter-spacing:-.035em;line-height:1.1;font-weight:620;overflow-wrap:anywhere}
+.as-cost-now small,.as-cost-now span,.as-cost-reason{color:var(--hero-note);font-size:13px}
+.as-cost-now span{margin-left:6px}
+.as-cost-reason{min-height:29px;margin-top:6px;line-height:1.42}
+.as-cost-reason>*{text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.as-cost-reason span:last-child{flex-shrink:0}
+#assets .as-cost-reason button{color:var(--hero-plot);font-weight:550}
+#assets .as-cost-reason button:hover{text-decoration:underline}
+.as-leaders{gap:10px;justify-content:flex-start}
+.as-leaders small,.as-none{font-size:13px;color:var(--muted)}
+.as-rank{display:grid;grid-template-columns:minmax(0,1fr);align-content:space-evenly;flex:1;gap:4px}
+#assets .as-rank button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px 12px;align-items:center;padding:8px;min-width:0;border-radius:12px;text-align:left;font-size:14px;margin-inline:-8px}
+.as-rank button:hover{background:var(--soft)}
+.as-rank button span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.as-rank button b{font-weight:570;letter-spacing:-.012em}
+.as-rank button i{grid-column:1/-1;background:var(--soft);height:6px;border-radius:6px}
+.as-rank button em{display:block;height:100%;border-radius:inherit;background:var(--accent)}
+.as-rank button:nth-child(n+2) em{opacity:.68}
+@media(max-width:760px){
+  .as-cost-now span{font-size:12px;margin-left:auto}
+  .as-cost-reason{font-size:12px}
+  #assets .as-metric-head button{font-size:12px;padding:6px 9px}
+  #assets #as-span{font-size:12px;padding-inline:6px}
+  #assets .as-leaders h2{font-size:15px}
+  #assets .as-rank button{gap:5px 10px;font-size:13px;padding-block:5px}
+  .as-rank button i{height:4px}
+  .as-leaders{gap:5px}
+}
+@media(max-width:365px){
+  #assets .as-metric-head button{padding:6px}
+  .as-cost-now b{font-size:24px}
+  .as-cost-reason{font-size:11px}
+}
 .as-metrics{display:grid;grid-template-columns:1.2fr 1fr .95fr;gap:12px;align-items:center}
 .as-metrics>div{display:grid;gap:5px}
 .as-metrics>div+div{padding-left:clamp(12px,1.6vw,22px);border-left:1px solid var(--hero-line)}
@@ -24,12 +64,13 @@
 .as-metrics strong{font-size:clamp(24px,2.3vw,32px);font-weight:650}
 .as-chart{position:relative;margin-top:17px;color:var(--accent)}
 .as-chart svg{width:100%;height:94px;display:block;overflow:hidden;margin:5px 0}
-.as-chart input{position:absolute;left:0;bottom:21px;width:100%;height:98px;cursor:crosshair;opacity:0}
+.as-chart input{position:absolute;left:0;bottom:21px;width:100%;height:98px;cursor:crosshair;opacity:0;touch-action:pan-y}
 .as-chart:focus-within svg{outline:1px dashed currentColor;outline-offset:2px}
 .as-leg,.as-ticks{color:var(--muted);font-size:12px;line-height:1.4}
 .as-hero .as-chart{color:var(--hero-plot)}
 .as-hero :is(.as-leg,.as-ticks){color:var(--hero-note)}
-.as-leg output{font-weight:540;color:var(--ink)}
+.as-leg span{overflow-wrap:anywhere}
+.as-leg output{font-weight:540;color:var(--ink);flex-shrink:0}
 .as-hero output{color:var(--hero-title)}
 .as-breakdown{flex:1;gap:clamp(15px,2.6vw,34px);justify-content:center;margin-top:12px}
 .as-ring{display:grid;place-items:center;background:conic-gradient(var(--mix));aspect-ratio:1;width:40%;max-width:164px;border-radius:50%;flex:none}
