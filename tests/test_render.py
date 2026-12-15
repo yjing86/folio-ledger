@@ -1,5 +1,6 @@
 """Verify template boundaries and atomic output using only synthetic data."""
 import json
+import subprocess
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -11,6 +12,21 @@ from folio.render import render, script_data, write_private
 
 
 class RenderTests(unittest.TestCase):
+    def test_snapshot_matches_demo_page_without_rewriting_reports(self):
+        root = Path(__file__).resolve().parents[1]
+        page = root/'demo.html'
+        if not page.is_file():
+            self.skipTest('build the demo first')
+        before = page.stat().st_mtime_ns
+        run = subprocess.run([sys.executable, '-B', 'scripts/build.py', '--demo', '--snapshot'],
+                             cwd=root, check=True, capture_output=True, text=True)
+        data = json.loads(run.stdout)
+        self.assertTrue(data['config']['demo'])
+        self.assertEqual(data['schema'], 1)
+        self.assertTrue(data['tasks'])
+        self.assertIn(script_data(data['ledger']), page.read_text())
+        self.assertEqual(page.stat().st_mtime_ns, before)
+
     def test_literal_data_is_never_expanded_as_a_template(self):
         name = '设备 & 票据 <说明> /*history*/null "quoted"'
         page = render('/*label*/null|/*history*/null', {

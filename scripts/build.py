@@ -4,11 +4,15 @@ import argparse
 import json
 import os
 import re
+import sys
 
 args = argparse.ArgumentParser(description='Build a standalone Orbit dashboard.')
 args.add_argument('--demo', action='store_true', help='Use only the synthetic dataset.')
 args.add_argument('--page-only', action='store_true', help='Rebuild the page without replacing saved reports.')
+args.add_argument('--snapshot', action='store_true', help='Pipe the local model to a trusted local process. No page or reports.')
 options = args.parse_args()
+if options.snapshot and (options.page_only or sys.stdout.isatty()):
+    args.error('--snapshot is for a local pipe only and cannot be combined with --page-only')
 if options.demo:
     os.environ['FOLIO_DEMO'] = '1'
 
@@ -116,6 +120,15 @@ def recalculate(rows):
 from folio.ledger import embed
 original = json.loads((DATA / '投资/年度数据.json').read_text(), parse_float=Decimal)
 history = list(recalculate(original))
+if options.snapshot:
+    from contextlib import redirect_stdout
+    with redirect_stdout(sys.stderr):
+        ledger = json.loads(embed('/*source-rows*/', history, write_reports=False))
+    sys.stdout.write(script_data(dict(
+        schema=1, config=config, ledger=ledger, groups=groups, history=history,
+        assets=json.loads(asset_data(root, DATA, DEMO))['items'],
+        catalog=plan_catalog(), tasks=build_checks(groups, config['us']), points=accounts)))
+    raise SystemExit(0)
 page = render(template, {
     '/*app-config*/null': script_data(config),
     '/*catalog*/null': script_data(plan_catalog()),
