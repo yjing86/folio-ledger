@@ -105,13 +105,24 @@ test('the journal stays independent and only the permitted summary reaches Today
   assert.equal((await get('/health/theme.css')).body,'body{}')
   assert.equal((await get('/src/start.js')).body,'delegated')
   assert.equal((await get('/styles/base.css')).body,'delegated')
-  assert.equal((await get('/api/health')).json().records.length,18)
+  const original=(await get('/api/health')).json()
+  assert.equal(original.records.length,18)
   const summary=(await get('/portal/health-summary')).json()
   assert.deepEqual(summary,{
     records:18,medications:1,visits:Array.from({length:16},(_,i)=>'2020-02-'+String(i+3).padStart(2,'0')),
     latest:'2020-02-18',meals:1,unconfirmed:1,drive:true,conflicts:2,
     checked:'2026-01-12T09:00:00.000Z',apple:'2026-01-12T08:00:00.000Z'
   })
+  inputs.put('journal/health-data.json',{records:[
+    {date:'2020-01-02',measurement_only:true,vitals:{weight_kg:60}},
+    {date:'2020-01-03',measurement_only:true,serum:{lab:1}},
+    {date:'2020-01-04',measurement_only:true,vitals:{weight_kg:61}}
+  ]})
+  const visits=(await get('/portal/health-summary')).json()
+  assert.deepEqual(visits.visits,['2020-01-03'])
+  assert.equal(visits.records,1)
+  assert.doesNotMatch(JSON.stringify(visits),/weight_kg/)
+  inputs.put('journal/health-data.json',original)
   inputs.put('journal/meals.json','invalid')
   assert.deepEqual((await get('/portal/health-summary')).json(),{
     ...summary,meals:null,unconfirmed:null,drive:false,checked:null,conflicts:null

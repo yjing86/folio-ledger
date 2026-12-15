@@ -33,7 +33,8 @@ function healthSummary(dir, sheetStatus, zone, mealWindow) {
     catch { return null }
   }
   const data = read('health-data.json')
-  const checks = Array.isArray(data?.records) ? data.records : null
+  const checks = Array.isArray(data?.records) ? data.records.filter(r=>!r?.measurement_only ||
+    Object.keys(r.serum||{}).length || Object.keys(r.urine||{}).length || r.imaging?.length) : null
   const visits = [...new Set((checks || []).map(r=>r?.date).filter(dayOnly))].sort().slice(-16)
   const db = read('meals.json')
   const entries = Array.isArray(db?.entries) ? db.entries : null
