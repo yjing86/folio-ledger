@@ -50,6 +50,79 @@ class MailTests(unittest.TestCase):
         self.assertFalse(changed['done'])
         self.assertNotIn('cancelled',changed)
 
+    def test_only_missing_inboxes_are_checked_on_a_retry(self):
+        start = mail.handoff(mail.empty(),self.now)
+        self.assertEqual(start['due'],list(mail.PROVIDERS))
+        self.assertEqual(start['after']['gmail'],int(self.now.timestamp())-86400)
+        self.publish(sources={'gmail':'ok','outlook':'error'},base=start['base'])
+        first = mail.load(self.home)
+        self.now += timedelta(minutes=19)
+        fix = mail.handoff(first,self.now)
+        self.assertEqual(fix['reuse'],{'gmail':'reuse'})
+        self.assertEqual(fix['due'],['outlook'])
+        self.assertNotIn('gmail',fix['after'])
+        self.publish(items=[dict(self.item,source='outlook')],
+                     sources={**fix['reuse'],'outlook':'ok'},base=fix['base'])
+        done = mail.load(self.home)
+        self.assertEqual(done['checkpoints']['gmail'],start['startedAt'])
+        self.assertEqual(done['checkpoints']['outlook'],fix['startedAt'])
+        self.assertEqual(mail.view(done,self.now)['sourceTimes'],done['checkpoints'])
+        self.assertEqual(self.result()['status'],'ready')
+        self.assertEqual(len(self.result()['items']),2)
+        self.assertFalse(mail.handoff(done,self.now)['due'])
+        tomorrow = mail.handoff(done,self.now+timedelta(days=1))
+        self.assertEqual(tomorrow['reuse'],{})
+        self.assertEqual(tomorrow['after']['outlook'],int(self.now.timestamp())-120)
+        self.assertEqual(tomorrow['after']['outlook']-tomorrow['after']['gmail'],19*60)
+
+    def test_duplicate_stale_plans_and_changes_to_reused_inboxes_are_rejected(self):
+        start = mail.handoff(mail.empty(),self.now)
+        sources = dict(gmail='reuse',outlook='ok')
+        with self.assertRaises(ValueError):
+            self.publish(base=start['base'],sources=sources,items=[])
+        self.publish(sources=dict(gmail='ok',outlook='error'),base=start['base'])
+        before = mail.load(self.home)
+        key = next(iter(before['items']))
+        fix = mail.handoff(before,self.now)
+        for args in [dict(base=start['base']),dict(base=fix['base']),dict(sources=sources,items=[]),
+                     dict(base=fix['base'],sources=sources),
+                     dict(base=fix['base'],sources=sources,items=[],retire=[key])]:
+            with self.subTest(args=args),self.assertRaises(ValueError):
+                self.publish(**args)
+        self.assertEqual(mail.load(self.home),before)
+        self.publish(base=fix['base'],sources=sources,items=[])
+        with self.assertRaises(ValueError):
+            self.publish(base=fix['base'],sources=sources,items=[])
+        self.assertEqual(len(mail.load(self.home)['runs']),2)
+
+    def test_repeated_outage_keeps_the_first_success_and_its_actual_time(self):
+        self.publish(sources=dict(gmail='ok',outlook='error'))
+        first = self.now.isoformat()
+        for _ in range(2):
+            self.now += timedelta(minutes=9)
+            plan = mail.handoff(mail.load(self.home),self.now)
+            run = self.publish(base=plan['base'],sources=dict(gmail='reuse',outlook='error'),items=[])
+            self.assertEqual(run['status'],'partial')
+            self.assertEqual(run['sourceTimes']['gmail'],first)
+            self.assertEqual(len(self.result()['items']),1)
+            self.assertEqual(mail.load(self.home)['checkpoints'],{'gmail':first})
+
+    def test_preflight_and_dry_run_never_create_or_update_the_digest(self):
+        from io import StringIO
+        import json
+        with patch.object(mail,'HOME',self.home),patch.object(mail,'clock',return_value=self.now):
+            with patch.object(sys,'argv',['mail.py','prepare']):
+                plan=mail.main()
+            self.assertFalse(self.home.exists())
+            data=dict(day=self.day,startedAt=plan['startedAt'],base=plan['base'],sources=self.sources,
+                      items=[self.item])
+            with patch.object(sys,'argv',['mail.py','validate']),patch.object(sys,'stdin',StringIO(json.dumps(data))):
+                self.assertEqual(mail.main()['status'],'ready')
+            self.assertFalse(self.home.exists())
+            self.publish(base=plan['base'])
+            with patch.object(sys,'argv',['mail.py','prepare']):
+                self.assertEqual(mail.main()['due'],[])
+
     def test_atomic_wait_and_no_yesterday(self):
         self.assertEqual(self.result()['status'],'timeout')
         self.publish(initial=True)

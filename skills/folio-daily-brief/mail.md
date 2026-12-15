@@ -4,10 +4,10 @@ Only the authorized mailbox phase of the daily run handles Inbox operations. Lat
 
 ## Publish from the inbox phase
 
-1. Run `python3 scripts/mail.py status` in the app checkout. Keep day and startedAt. Check Gmail and Outlook Inboxes independently from each checkpoint with a small overlap. Fall back to the last successful check or prior 24 hours. Do not retrieve archived mail. Keep unconfirmed tests, interviews, material requests and unresolved actions in the Inbox.
+1. Run `python3 scripts/mail.py prepare` in the app checkout. Retain day, startedAt, base and reuse. Check only the providers in due, using the inclusive epoch thresholds in after. With none due, read back the existing result and stop. Use `python3 scripts/mail.py status` for the tracked set. Do not retrieve archived mail. Keep unconfirmed tests, interviews, material requests and unresolved actions in the Inbox.
 2. Verify tracked Inbox membership with a scoped query or complete paginated IDs. Never infer absence from a partial scan. For confirmed manual archives retire the local digest ID and leave the original alone. Preserve local completion. Use the original key for corrected schedules. Flag changed times, estimates and venues or `review` for confirmation.
 3. For any appointment, deadline, change or cancellation apply [calendar rules](references/calendar.md). No automatic import or slot selection.
-4. Publish one JSON object on stdin to `python3 scripts/mail.py publish` with day, startedAt, sources (gmail and outlook each ok or error), archived count, retire (local IDs) and items. Publish an empty list when appropriate, including if both providers fail. On incomplete checks mark that provider error, omit its items and retirements and preserve its checkpoint. Verify day, counts and status. Correct rejected summaries without replaying mailbox changes. Report a missing handoff.
+4. Pass JSON on stdin to `python3 scripts/mail.py validate` before any authorized archive. Supply day, startedAt, base, sources, archived count, retire (local IDs) and items. In sources, copy reuse verbatim and set each due provider to ok or error. Only newly successful providers may contribute items or retirements. Include an empty list if appropriate. Confirm actual moves, correct counts and links, then use `python3 scripts/mail.py publish` with the verified batch. Check the result with `python3 scripts/mail.py wait --seconds 0 --day YYYY-MM-DD`. A stale base must trigger a readback and reconciliation, never a second archive.
 
 ## Item fields
 

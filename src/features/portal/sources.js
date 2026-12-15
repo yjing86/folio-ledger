@@ -59,7 +59,7 @@
     for(const [id,label] of [['gmail','Gmail'],['outlook','Outlook']]){
       if(!mail){unavailable(label,'#mail');continue}
       const status=mail.sources?.[id]
-      const stamp=sourceDate(mail.checkedAt)
+      const stamp=sourceDate(mail.sourceTimes?.[id]||mail.checkedAt)
       if(mail.status==='stale')add(label,'#mail','wait','今日待检查',stamp?'上次整理 '+stamp:'可查看已保存的邮件')
       else if(mail.status==='waiting')add(label,'#mail','wait','等待晨检','初次导入不计入每日检查')
       else if(status==='ok')add(label,'#mail','ok','已检查',stamp)

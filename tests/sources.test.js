@@ -59,3 +59,11 @@ test('morning misconfiguration and phone freshness are independent of inbox stat
   assert.equal(rows.find(x=>x.label==='手机查询').summary,'已回读')
   assert.equal(rows.some(x=>x.label==='晨间任务'),false)
 })
+
+test('a retry displays the original check time for an already successful Inbox',()=>{
+  const old='2031-01-02T08:04:00+08:00',now='2031-01-02T08:38:00+08:00'
+  const {rows}=panel({time:d=>new Date(d).toISOString().slice(11,16),mail:{
+    status:'ready',checkedAt:now,sourceTimes:{gmail:old,outlook:now},sources:{gmail:'ok',outlook:'ok'}}})
+  assert.match(rows.find(r=>r.label==='Gmail').detail,/00:04/)
+  assert.match(rows.find(r=>r.label==='Outlook').detail,/00:38/)
+})

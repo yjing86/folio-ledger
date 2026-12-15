@@ -273,8 +273,9 @@ const mailView=(()=>{
       ${svg('m9 6 6 6-6 6')}</button>`).join('')||'<p>已整理邮件中暂无后续日程。</p>'
     el('sync').innerHTML=Object.entries(providers).map(([key,label])=>{
       const status=data.sources[key]
+      const checked=data.sourceTimes?.[key]
       const result=status==='error'?'检查失败':status==='ok'?(data.status==='stale'?'上次成功':'已检查'):'待检查'
-      return `<div class="fl-row"><b>${label}</b><span class="${status==='ok'?'ml-ok':status==='error'?'ml-late':''}">${result}</span></div>`
+      return `<div class="fl-row"><b>${label}</b><span class="${status==='ok'?'ml-ok':status==='error'?'ml-late':''}">${result}${checked?" · "+esc(stamp(checked)):""}</span></div>`
     }).join('')
     el('history').querySelector('div').innerHTML=data.runs.map(run=>`<p>${esc(run.checkedAt?stamp(run.checkedAt):run.day)} · ${esc(states[run.status]||'待核对')}<br>${run.initial?'首次整理':'整理'} ${esc(run.count)} 条 · 静默归档 ${esc(run.archived)} 封</p>`).join('')||'<p>暂无整理记录。</p>'
   }

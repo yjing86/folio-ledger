@@ -316,12 +316,40 @@ def schedule_details(item):
     return clocks
 
 
+def handoff(db, now):
+    """Plan this Beijing day from a consistent snapshot, without touching an Inbox."""
+    day = now.date().isoformat()
+    last = next((r for r in db['runs'] if not r['initial']), None)
+    prior = last if last and last['day']==day else None
+    reuse = {k:'reuse' for k in PROVIDERS if prior and prior['sources'][k]=='ok'
+             and db['checkpoints'].get(k, '')[:10]==day}
+    due = [k for k in PROVIDERS if k not in reuse]
+    after = {}
+    for k in due:
+        checkpoint = db['checkpoints'].get(k)
+        at = datetime.fromisoformat(checkpoint) if checkpoint else now - timedelta(days=1)
+        require(at.tzinfo and at <= now)
+        # Both connectors use an inclusive safety window. Deduplicate on the
+        # provider message ID, never on subject, sender or read/unread state.
+        after[k] = int(at.timestamp()) - (120 if checkpoint else 0)
+    key = json.dumps([day,last,db['checkpoints']],sort_keys=True,separators=(',',':'))
+    return dict(day=day, startedAt=now.isoformat(), due=due, reuse=reuse, after=after,
+                base=hashlib.sha256(key.encode()).hexdigest())
+
+
 def publish(db, payload, now):
     day = now.date().isoformat()
-    require(payload.keys() <= {'day','sources','items','archived','retire','startedAt','initial'})
+    require(payload.keys() <= {'day','sources','items','archived','retire','startedAt','initial','base'})
     require(payload['day'] == day)
-    sources = payload['sources']
-    require(set(sources)==set(PROVIDERS) and set(sources.values()) <= {'ok','error'})
+    requested = payload['sources']
+    require(isinstance(requested,dict) and set(requested)==set(PROVIDERS)
+            and set(requested.values()) <= {'ok','error','reuse'})
+    reuse = {k:v for k,v in requested.items() if v=='reuse'}
+    if 'base' in payload or reuse:
+        plan = handoff(db, now)
+        require(not payload.get('initial') and plan['due'] and payload.get('base')==plan['base']
+                and reuse==plan['reuse'])
+    sources = {k:'ok' if v=='reuse' else v for k,v in requested.items()}
     archived = payload.get('archived', 0)
     require(type(archived) is int and 0 <= archived <= 100000)
     initial = payload.get('initial', False)
@@ -335,12 +363,12 @@ def publish(db, payload, now):
     require(isinstance(payload['items'],list) and len(payload['items'])<=500)
     items = [normalize(row,day) for row in payload['items']]
     require(len({i['id'] for i in items}) == len(items))
-    require(all(sources[i['source']]=='ok' for i in items))
+    require(all(requested[i['source']]=='ok' for i in items))
     retire = payload.get('retire', [])
     require(isinstance(retire,list) and not set(retire).intersection(i['id'] for i in items))
     for key in retire:
         prior = db['items'][key]
-        require(sources[prior['source']]=='ok')
+        require(requested[prior['source']]=='ok')
         del db['items'][key]
     for item in items:
         old = db['items'].get(item['id'])
@@ -369,8 +397,13 @@ def publish(db, payload, now):
     status = 'ready' if 'error' not in sources.values() else 'partial' if 'ok' in sources.values() else 'failed'
     run = dict(day=day, startedAt=started, checkedAt=now.isoformat(), sources=sources, status=status,
                archived=archived, count=len(items), initial=initial)
+    if reuse:
+        first = db['runs'][0]
+        run['reused'] = sorted(reuse)
+        run['sourceTimes'] = {k:first.get('sourceTimes',{}).get(k,first['checkedAt'])
+                              if k in reuse else run['checkedAt'] for k in PROVIDERS}
     if not initial:
-        for source, state in sources.items():
+        for source, state in requested.items():
             if state=='ok':
                 require(started >= db['checkpoints'].get(source,''))
                 db['checkpoints'][source] = started
@@ -421,7 +454,8 @@ def latest_check(db, now):
     last = next((run for run in db['runs'] if not run['initial']), None)
     status = 'waiting' if not last else last['status'] if last['day']==today else 'stale'
     return dict(date=today, checkedAt=last and last['checkedAt'], status=status,
-                sources=last['sources'] if last else PENDING)
+                sources=last['sources'] if last else PENDING,
+                sourceTimes=last.get('sourceTimes',{}) if last else {})
 
 
 def view(db, now):
@@ -478,7 +512,7 @@ def sample(now):
 
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument('command',choices=('publish','view','status','wait','toggle'))
+    parser.add_argument('command',choices=('prepare','validate','publish','view','status','wait','toggle'))
     parser.add_argument('--seconds',type=int,default=600)
     parser.add_argument('--day')
     args=parser.parse_args()
@@ -495,9 +529,16 @@ def main():
             result=publish(db,payload,now) if args.command=='publish' else toggle(db,payload)
         if args.command=='publish':
             from activity import note
-            note('mail','publish')
+            state = {'ready':'ok','failed':'error','partial':'review'}[result['status']]
+            note('mail','publish',state,count=result['count']+result['archived'])
         return result
     db=load(HOME)
+    if args.command=='prepare':
+        return handoff(db,now)
+    if args.command=='validate':
+        # Dry run against a detached copy. No file lock, new directory,
+        # activity entry, mailbox operation or checkpoint on this path.
+        return publish(db,json.load(sys.stdin),now)
     if args.command=='view':
         return view(db,now)
     return dict(day=now.date().isoformat(),startedAt=now.isoformat(),checkpoints=db['checkpoints'],
