@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
+import {selected} from '../scripts/notes.mjs'
 import {createPortal,reuseProblem} from '../scripts/portal.mjs'
 import {mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync,
   existsSync, statSync, readFileSync, readdirSync, linkSync} from 'node:fs'
@@ -595,4 +596,52 @@ test('an inferred zone marks only its own timed milestone and bypasses the date-
   assert.match(opened[0],/DTSTART:20270104T010000Z[\s\S]*?SUMMARY:预计日程 · 技术面试/)
   assert.match(opened[0],/DTSTART:20310705T000000Z\r\nSUMMARY:截止 · 技术面试/)
   assert.doesNotMatch(opened[0],/VALUE=DATE|预计截止/)
+})
+
+test('only a stable selection in private Notes can produce a text preview',()=>{
+  let reads=0
+  const item={id:()=>1,shared:()=>false,passwordProtected:()=>false,container:()=>({shared:()=>false}),
+    plaintext:()=>{reads++;return '<draft>'}}
+  const pick=(...rows)=>selected({running:()=>true,selection:()=>rows})
+  assert.equal(selected({running:()=>false}).state,'select')
+  assert.equal(pick().state,'select')
+  assert.equal(pick(item,item).state,'select')
+  assert.equal(pick({...item,shared:()=>true}).state,'protected')
+  assert.equal(pick({...item,passwordProtected:()=>true}).state,'protected')
+  assert.equal(pick({...item,container:()=>({shared:()=>true})}).state,'protected')
+  assert.equal(reads,0)
+  assert.deepEqual(pick(item),{state:'preview',text:'<draft>'})
+  let id=0
+  assert.equal(pick({...item,id:()=>++id}).state,'changed')
+  assert.equal(pick({...item,plaintext:()=>''}).state,'empty')
+  assert.equal(pick({...item,plaintext:()=>'a'.repeat(12001)}).state,'long')
+})
+
+test('Notes preview is explicit, never stored, and disabled outside a local workspace',async t=>{
+  const inputs=fixture(t),path='/portal/selected-note'
+  const body=JSON.stringify({action:'preview'})
+  let calls=0
+  inputs.noteReader=async()=>{calls++;return {state:'preview',text:'temporary note'}}
+  const offline=await host(t,inputs)
+  assert.equal((await offline(path,jsonHeaders,'PUT',body)).statusCode,404)
+  inputs.put('../data/workspace/marker','ok')
+  const demo=await host(t,{...inputs,demo:true})
+  assert.equal((await demo(path,jsonHeaders,'PUT',body)).statusCode,404)
+  const local=await host(t,inputs)
+  assert.equal((await local(path)).statusCode,405)
+  assert.equal((await local(path,{...jsonHeaders,origin:'https://invalid.example'},'PUT',body)).statusCode,403)
+  assert.equal((await local(path,jsonHeaders,'PUT',JSON.stringify({action:'preview',query:'all'}))).statusCode,400)
+  assert.equal(calls,0)
+  const preview=await local(path,jsonHeaders,'PUT',body)
+  assert.equal(preview.statusCode,200)
+  assert.match(preview.headers['Cache-Control'],/no-store/)
+  assert.equal(preview.json().text,'temporary note')
+  assert.equal(calls,1)
+  assert.deepEqual((await local(focusURL)).json(),{text:'',previewNotes:true})
+  const unavailable=await host(t,{...inputs,noteReader:null})
+  for(const get of [demo,offline,unavailable]){
+    assert.equal((await get(focusURL)).json().previewNotes,undefined)
+    assert.equal((await get(path,jsonHeaders,'PUT',body)).statusCode,404)
+  }
+  assert.doesNotMatch((await local('/')).body,/temporary note/)
 })

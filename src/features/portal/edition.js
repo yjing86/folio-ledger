@@ -1,11 +1,12 @@
   // Generated editions contain data, never markup or executable actions.
   const focus=find('focus'),topic=focus.querySelector('textarea'),saveFocus=find('save')
   const feedback=find('feedback')
-  let previous='',editSession=0
+  let previous='',editSession=0,saving=false
   find('edit').hidden=!local
   find('edit').onclick=async()=>{
     const id=++editSession
     topic.value=''
+    notePanel.hidden=true
     topic.disabled=saveFocus.disabled=true
     feedback.textContent='读取中…'
     focus.showModal()
@@ -14,16 +15,87 @@
     if(typeof pref?.text!=='string'){feedback.textContent='暂时无法读取关注事项，请检查本机服务。';return}
     feedback.textContent=''
     previous=topic.value=pref.text
+    notePanel.hidden=pref.previewNotes!==true
     topic.disabled=saveFocus.disabled=false
     topic.focus()
   }
-  focus.querySelector('[aria-label="关闭"]').onclick=()=>focus.close()
-  focus.oncancel=e=>{if(topic.value!==previous&&!topic.disabled&&!confirm('放弃本次更改？'))e.preventDefault()}
+  const notePanel=find('note'),noteRead=find('note-read'),notePreview=find('note-preview'),noteAdd=find('note-add')
+  const noteStatus=find('note-status')
+  let noteSession=0
+  function resetNote(){
+    ++noteSession
+    notePreview.value=noteStatus.textContent=''
+    notePreview.hidden=noteAdd.hidden=true
+    noteRead.disabled=false
+  }
+  function chooseExcerpt(){
+    const {selectionStart:a,selectionEnd:b,value}=notePreview
+    return (a===b?value:value.slice(a,b)).trim()
+  }
+  function describeExcerpt(){
+    if(notePreview.hidden)return
+    const length=[...chooseExcerpt()].length
+    const room=500-[...topic.value.trim()].length-(topic.value.trim()?1:0)
+    noteAdd.disabled=topic.disabled||!length||length>room
+    noteStatus.textContent=length>room?'剩余 '+Math.max(0,room)+' 字，请在预览中选取较短的段落。':
+      notePreview.selectionStart===notePreview.selectionEnd?'确认后可加入草稿，也可以只选取一段。':'已选 '+length+' 字'
+  }
+  notePreview.onselect=notePreview.onclick=notePreview.onkeyup=topic.oninput=describeExcerpt
+  notePanel.ontoggle=()=>{if(!notePanel.open)resetNote()}
+  noteRead.onclick=async()=>{
+    if(topic.disabled||noteRead.disabled)return
+    resetNote()
+    const request=noteSession
+    noteRead.disabled=true
+    noteStatus.textContent='等候备忘录响应…'
+    try{
+      const response=await fetch('/portal/selected-note',{method:'PUT',cache:'no-store',
+        headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'preview'}),signal:AbortSignal.timeout(48000)})
+      const data=response.ok?await response.json():null
+      if(request!==noteSession||!focus.open||!notePanel.open)return
+      if(data?.state==='preview'&&typeof data.text==='string'){
+        notePreview.value=data.text
+        notePreview.hidden=noteAdd.hidden=false
+        notePreview.setSelectionRange(0,0)
+        describeExcerpt()
+        return
+      }
+      const messages={select:'请打开备忘录并只选中一条记录。',protected:'请选择未共享、未锁定的个人备忘录。',
+        empty:'没有可用文字。',long:'文字较长，请复制需要的段落粘贴到上方。',changed:'选择发生变化，请重新预览。'}
+      noteStatus.textContent=messages[data?.state]||'请检查 Mac 的自动化权限，或直接把文字粘贴到草稿。'
+    }catch{if(request===noteSession)noteStatus.textContent='读取未完成，请重试或粘贴文字。'}
+    finally{if(request===noteSession)noteRead.disabled=false}
+  }
+  noteAdd.onclick=()=>{
+    describeExcerpt()
+    if(noteAdd.disabled||notePreview.hidden)return
+    const text=[topic.value.trim(),chooseExcerpt()].filter(Boolean).join('\n')
+    if([...text].length>500)return
+    topic.value=text
+    resetNote()
+    notePanel.open=false
+    feedback.textContent='已加入草稿，保存后生效。'
+    topic.focus()
+  }
+  function canLeave(){
+    if(saving)return false
+    return topic.value===previous||topic.disabled||confirm('放弃本次更改？')
+  }
+  focus.querySelector('[aria-label="关闭"]').onclick=()=>{if(canLeave())focus.close()}
+  focus.oncancel=e=>{if(!canLeave())e.preventDefault()}
+  focus.addEventListener('close',()=>{
+    ++editSession
+    resetNote()
+    notePanel.open=false
+    previous=topic.value=''
+  })
   saveFocus.onclick=async()=>{
     const id=editSession
     const text=topic.value.trim()
     if([...text].length>500){feedback.textContent='最多 500 字。';return}
-    saveFocus.disabled=topic.disabled=true
+    saving=saveFocus.disabled=topic.disabled=true
+    feedback.textContent='保存中…'
+    describeExcerpt()
     try{
       const res=await fetch('/portal/focus',{method:'PUT',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({text,previous}),signal:AbortSignal.timeout(8000)})
@@ -34,7 +106,13 @@
       previous=topic.value=text
       feedback.textContent=config.demo?'仅保留在本次演示中。':text?'已保存在本机，下次简报会参考。':'已清空关注事项。'
     }catch{if(id===editSession)feedback.textContent='保存失败，请保留草稿后重试。'}
-    finally{if(id===editSession)topic.disabled=saveFocus.disabled=false}
+    finally{
+      saving=false
+      if(id===editSession){
+        topic.disabled=saveFocus.disabled=false
+        describeExcerpt()
+      }
+    }
   }
   function blocks(edition,archive=false,only){
     return (edition?.blocks||[]).map((block,index)=>{

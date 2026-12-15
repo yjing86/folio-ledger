@@ -1,3 +1,4 @@
+import {selectedNote} from './notes.mjs'
 import {readiness} from './readiness.mjs'
 // One loopback origin. The finance build, daily briefs and health store remain independent.
 import { calendarFile, withCalendarTime } from './ical.mjs'
@@ -135,8 +136,8 @@ function focusStore(root,demo) {
   return {get,update}
 }
 
-async function focusRequest(req,store,send,fail) {
-  if (req.method === 'GET') return send(JSON.stringify({text:store.get()}))
+async function focusRequest(req,store,send,fail,previewNotes) {
+  if (req.method === 'GET') return send(JSON.stringify({text:store.get(),previewNotes:previewNotes||undefined}))
   return readChange(req,fail,data=>{
     if (!focusText(data?.text) || !focusText(data?.previous) || Object.keys(data).length !== 2) return fail(400)
     if (!store.update(data.text,data.previous)) return fail(409)
@@ -177,7 +178,7 @@ function runtimeStamp(root,health,dataDir,demo,unified) {
     return [String(dev),String(ino)]
   }
   const identity=[directory(root),unified]
-  const files=['portal.mjs','ical.mjs','apple.mjs','continuity.mjs','readiness.mjs'].map(name=>join(project,'scripts',name))
+  const files=['portal.mjs','ical.mjs','apple.mjs','continuity.mjs','readiness.mjs','notes.mjs'].map(name=>join(project,'scripts',name))
   if (health) {
     const code=resolve(health.page,'../..')
     identity.push(directory(code))
@@ -338,7 +339,7 @@ async function openInCalendar(contents) {
 
 export async function createPortal({
   root = project, demo = false, appDir = process.env.FOLIO_HEALTH_APP,
-  dataDir = process.env.FOLIO_HEALTH_DATA, calendarOpener = openInCalendar
+  dataDir = process.env.FOLIO_HEALTH_DATA, calendarOpener = openInCalendar, noteReader = process.platform==='darwin'?selectedNote:null
 } = {}) {
   root = realpathSync(root)
   const unified = hasWorkspace(root)
@@ -349,6 +350,8 @@ export async function createPortal({
   const stamp = runtimeStamp(root,health,dataDir,demo,unified)
   const page = dashboard(root,demo,stamp)
   const focus = focusStore(root,demo)
+  const previewNotes=unified&&!demo&&typeof noteReader==='function'
+  let readingNote=false
   const apple = reminderService(resolve(root,'../data/workspace'),demo||!unified)
   const mirror=continuity(resolve(root,'../data/workspace/mobile'),demo||!unified)
   const filename = demo ? '/demo.html' : '/index.html'
@@ -505,7 +508,17 @@ export async function createPortal({
       }
       if (path === '/portal/mail/calendar') return await calendarRequest(req,res,send,fail)
       if (path === '/portal/mail') return await mailRequest(req,send,fail)
-      if (path === '/portal/focus') return await focusRequest(req,focus,send,fail)
+      if (path === '/portal/selected-note') {
+        if(!previewNotes)return fail(404)
+        return await readChange(req,fail,async data=>{
+          if(data?.action!=='preview'||Object.keys(data).length!==1)return fail(400)
+          if(readingNote)return fail(409)
+          readingNote=true
+          try{return send(JSON.stringify(await noteReader()))}
+          finally{readingNote=false}
+        },128)
+      }
+      if (path === '/portal/focus') return await focusRequest(req,focus,send,fail,previewNotes)
       if (path === '/portal/continuity') {
         if(req.method==='GET')return send(JSON.stringify(mirror.inspect()))
         return await readChange(req,fail,input=>{

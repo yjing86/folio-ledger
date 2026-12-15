@@ -75,7 +75,15 @@ const portal=(()=>{
       <div class="fl-row"><h2 id="fl-topics">我想关注</h2><button aria-label="关闭">${svg('m6 6 12 12M18 6 6 18')}</button></div>
       <p>写下想关注的问题或希望首页怎样安排。下次生成时会根据当天的记录调整。</p>
       <textarea rows="5" aria-label="我的关注事项" placeholder="例如，把运动和晚餐放在前面。周末对比最近四周的餐饮开销。"></textarea>
-      <small>限 500 字，仅存本机。清空后保存即可取消关注。</small>
+      <small>限 500 字。保存至工作台，清空后保存即可取消关注。</small>
+      <details id="fl-note" hidden>
+        <summary>从 Apple 备忘录选取文字</summary>
+        <small>在 Mac 的备忘录里选中一条未共享、未加锁的笔记。仅点预览时读取文字，不读取附件。</small>
+        <button type="button" id="fl-note-read">预览所选笔记</button>
+        <textarea readonly hidden rows="4" id="fl-note-preview" aria-label="备忘录文字预览" spellcheck="false"></textarea>
+        <small id="fl-note-status" role="status"></small>
+        <button type="button" id="fl-note-add" hidden>加入草稿</button>
+      </details>
       <div class="fl-row"><span id="fl-feedback" role="status"></span><button id="fl-save">保存</button></div>
     </dialog>
     <dialog id="fl-inspect" aria-labelledby="fl-inspect-title">

@@ -21,6 +21,38 @@ async page=>{
     await $('.fl-grid .fl-trend').waitFor()
     await $('#fl-journal .fl-context').waitFor()
     assert(await $('.fl-grid .fl-decision').count()===3,'Daily decisions are hidden')
+    await $('#fl-edit').click()
+    await tab.waitForFunction(()=>!document.querySelector('#fl-save').disabled)
+    assert(!await $('#fl-note').isVisible(),'Notes must not appear in a demo workspace')
+    await tab.keyboard.press('Escape')
+    // Exercise an opt-in note preview with a synthetic capability and local data.
+    let previews=0,draft='Before'
+    await tab.route('**/portal/focus',route=>{
+      if(route.request().method()==='PUT')draft=route.request().postDataJSON().text
+      return route.fulfill({json:{text:draft,previewNotes:true}})
+    })
+    await tab.route('**/portal/selected-note',route=>{
+      previews++
+      return route.fulfill({json:{state:'preview',text:'After <em>text</em>'+'x'.repeat(500)}})
+    })
+    await $('#fl-edit').click()
+    await $('#fl-note summary').click()
+    assert(previews===0,'A preview was requested on opening the editor')
+    await $('#fl-note-read').click()
+    await $('#fl-note-preview').waitFor()
+    assert(previews===1&&await $('#fl-note-add').isDisabled(),'Long note could replace a draft')
+    await $('#fl-note-preview').evaluate(el=>{
+      el.setSelectionRange(0,5)
+      el.dispatchEvent(new Event('select'))
+    })
+    await $('#fl-note-add').click()
+    assert(draft==='Before'&&await $('#fl-note-preview').inputValue()==='','Incorrect preview cleanup or early save')
+    await $('#fl-save').click()
+    await tab.waitForFunction(()=>!document.querySelector('#fl-save').disabled)
+    assert(draft==='Before\nAfter','Only the selected excerpt should be appended')
+    await tab.keyboard.press('Escape')
+    await tab.unroute('**/portal/focus')
+    await tab.unroute('**/portal/selected-note')
     const firstRead='.fl-grid [data-read="0"]'
     await $(firstRead).click()
     await $(firstRead+'[aria-pressed=true]').waitFor()

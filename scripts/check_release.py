@@ -50,6 +50,7 @@ scripts/reminders.swift
 scripts/reminders.plist
 scripts/apple.mjs
 scripts/continuity.mjs
+scripts/notes.mjs
 scripts/readiness.mjs
 tests/continuity.test.mjs
 tests/readiness.test.mjs

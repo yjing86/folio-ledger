@@ -442,3 +442,13 @@
 #fl-handoff summary{font-weight:600;color:var(--accent);cursor:pointer}
 #fl-handoff p{margin-top:9px;overflow-wrap:anywhere}
 #fl-handoff button{font-size:14px;color:var(--accent);min-height:36px;font-weight:600}
+
+#fl-focus{max-height:88vh;max-height:88dvh;overflow:auto;overscroll-behavior:contain}
+#fl-note{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+#fl-note summary{color:var(--accent);font-size:14px;cursor:pointer;font-weight:560}
+#fl-note small{display:block;font-size:13px;line-height:1.6;color:var(--muted);margin-top:8px}
+#fl-note small:empty{display:none}
+#fl-note button{color:var(--accent);font-size:14px;min-height:36px;font-weight:600}
+#fl-note [hidden],#fl-focus [hidden]{display:none}
+#fl-note button:disabled{opacity:.52}
+#fl-note-preview{overflow-wrap:anywhere}
