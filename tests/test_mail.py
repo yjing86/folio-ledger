@@ -188,6 +188,46 @@ class MailTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 mail.normalize({**src,**change},self.day)
 
+    def test_explicit_offsets_win_and_estimated_zones_never_replace_the_stored_date(self):
+        raw = dict(self.item,deadline=None,eventAt='2031-05-02',eventTime='08:25',eventEndTime='09:15',
+                   language='zh')
+        self.publish(items=[raw])
+        view = self.result()['items'][0]
+        self.assertEqual(view['eventAt'],'2031-05-02T08:25:00+08:00')
+        self.assertEqual(view['eventEndAt'],'2031-05-02T09:15:00+08:00')
+        self.assertEqual(view['eventZone'],'Asia/Shanghai')
+        self.assertNotIn('eventTime',view)
+        self.assertEqual(next(iter(mail.load(self.home)['items'].values()))['eventAt'],'2031-05-02')
+        west = mail.calendar_view(mail.normalize(dict(raw,location='Los Angeles'),self.day))
+        self.assertEqual(west['eventAt'],'2031-05-02T08:25:00-07:00')
+        self.assertEqual(west['eventZone'],'America/Los_Angeles')
+        fixed = mail.calendar_view(mail.normalize(dict(self.item,language='zh',deadline='2031-05-02T08:25:00-04:00'),self.day))
+        self.assertEqual(fixed['deadline'],'2031-05-02T20:25:00+08:00')
+        self.assertNotIn('deadlineZone',fixed)
+        self.assertEqual(mail.calendar_view({**raw,'language':'en'})['eventAt'],'2031-05-02')
+        self.assertEqual(mail.calendar_view({**raw,'location':'美国'})['eventAt'],'2031-05-02')
+        self.assertEqual(mail.calendar_view({**raw,'language':'en','sender':'UCLA Events'})['eventZone'],'America/Los_Angeles')
+        self.assertEqual(mail.calendar_view({**raw,'language':'other','sender':'中文机构'})['eventAt'],'2031-05-02')
+        old = dict(raw,sender='示例招聘组',summary='提前进入线上飞书会议')
+        del old['language']
+        self.assertEqual(mail.calendar_view(old)['eventZone'],'Asia/Shanghai')
+
+    def test_per_milestone_zone_and_transition_ambiguity(self):
+        raw = dict(self.item,deadline='2032-01-06',deadlineTime='20:30',deadlineZone='America/New_York',
+                   eventAt='2032-01-09',eventTime='09:30',eventZone='Europe/London')
+        item = mail.normalize(raw,self.day)
+        view = mail.calendar_view(item)
+        self.assertEqual(view['eventAt'],'2032-01-09T09:30:00+00:00')
+        self.assertEqual(view['deadline'],'2032-01-06T20:30:00-05:00')
+        for day,clock in [('2032-03-14','02:40'),('2032-11-07','01:30')]:
+            gap = mail.calendar_view({**item,'deadline':day,'deadlineTime':clock})
+            self.assertEqual((gap['deadline'],gap['deadlineTime']),(day,clock))
+        self.assertNotEqual(mail.revision(item),mail.revision(dict(item,eventZone='Asia/Tokyo')))
+        for bad in [dict(eventZone='US/Invented'),dict(language='unsupported'),dict(eventZone='../private'),
+                    dict(eventTime=None),dict(eventAt='2032-01-09T09:00Z',eventTime=None)]:
+            with self.assertRaises(ValueError):
+                mail.normalize({**raw,**bad},self.day)
+
     def test_time_and_link_normalization(self):
         self.publish(items=[dict(self.item,deadline='2031-01-06',link='https://mail.google.com/mail/u/0/#all/abc'),
             dict(self.item,source='outlook',link='https://outlook.live.com/owa/?ItemID=demo&exvsurl=1&viewmodel=ReadMessageItem')])

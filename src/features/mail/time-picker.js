@@ -13,20 +13,21 @@ function chooseTimes(keys,action){
       const id=item.calendar?.[kind]
       const at=kind==='event'?item.eventAt:item.deadline
       if(!id||at?.length!==10||(kind==='event'&&item.eventEndAt))continue
-      slots.set(id,{id,at,kind,item,hint:item[kind+'Time'],until:kind==='event'&&item.eventEndTime})
+      slots.set(id,{id,at,kind,item,hint:item[kind+'Time'],until:kind==='event'&&item.eventEndTime,
+        assumed:item[kind+'Zone']})
     }
   }
   const missing=keys.map(key=>slots.get(key)).filter(Boolean)
   if(!missing.length)return {}
   const device=Intl.DateTimeFormat().resolvedOptions().timeZone
-  const common=[...new Set([zone,device,config.us,'Asia/Hong_Kong','America/Los_Angeles',
+  const common=[...new Set([zone,device,'Asia/Shanghai',config.us,'Asia/Hong_Kong','America/Los_Angeles',
     'America/New_York','Asia/Tokyo','Europe/London','UTC'].filter(Boolean))]
   const zones=Intl.supportedValuesOf?.('timeZone')||[]
   const label=z=>zoneName(z)+(z===device?' · 本机':'')+(z.includes('/')?'  ('+z+')':'')
   const more=zones.filter(z=>!common.includes(z))
   const heading=missing.length===keys.length?'确认日历时间':'补全 '+missing.length+' 项时间'
   const intro=missing.some(s=>s.hint)?
-    '已带入邮件提到的时刻。请核对时间，选择活动所在地的时区。':
+    '邮件中的时刻已保留。无法确定时区的项目，请按活动所在地选择。':
     '按活动所在地的时间填写。没有具体时刻的事项可以留空，按全天导入。'
   const total=keys.length>1?' · '+keys.length+' 项':''
   picker.innerHTML=`<header><small>Apple 日历</small><h2 id="ml-picker-title">${heading}</h2>
@@ -57,15 +58,17 @@ function chooseTimes(keys,action){
       <output aria-live="polite"></output>`
     body.append(row)
     const select=row.querySelector('[data-zone]')
-    for(const z of new Set([...common,saved?.zone].filter(Boolean)))select.add(new Option(label(z),z))
-    select.value=saved?.zone||zone
+    const preferred=saved?.zone||s.assumed||(hint?'':zone)
+    if(hint)select.add(new Option('请选择活动时区',''))
+    for(const z of new Set([...common,preferred].filter(Boolean)))select.add(new Option(label(z),z))
+    select.value=preferred
     // Lazy population keeps a large batch light while retaining global zones.
     function expandZones(){
       if(select.dataset.full)return
       select.dataset.full='1'
       const group=document.createElement('optgroup')
       group.label='其他时区'
-      for(const z of more)if(z!==saved?.zone)group.append(new Option(z,z))
+      for(const z of more)if(z!==preferred)group.append(new Option(z,z))
       select.append(group)
     }
     select.onpointerdown=select.onfocus=expandZones
@@ -80,6 +83,7 @@ function chooseTimes(keys,action){
         if(field.required||field.validity.badInput)throw Error('请补全'+(which==='end'?'结束':isEvent?'开始':'截止')+'时间。')
         return null
       }
+      if(!select.value)throw Error('无法推断活动时区，请选择后继续。')
       const options=calendarChoices(at,time,select.value)
       if(!options.length)throw Error('该时区没有这个时刻，请核对夏令时切换。')
       if(options.length>1){
@@ -109,7 +113,7 @@ function chooseTimes(keys,action){
           if(end&&end.stamp<=start.stamp)throw Error('结束时间应晚于开始时间。')
           values.set(id,{zone:select.value,start:start.clock,...(end?{end:end.clock}:{})})
           const display=o=>stamp(new Date(o.stamp).toISOString())
-          output.textContent='北京时间 · '+display(start)+(end?' – '+display(end):'')
+          output.textContent='本机'+localLabel+' · '+display(start)+(end?' – '+display(end):'')
         }
       }catch(err){
         output.classList.add('ml-late')

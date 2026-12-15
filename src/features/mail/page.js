@@ -19,8 +19,23 @@ const mailView=(()=>{
   const states={ready:'已整理',partial:'部分完成',failed:'检查失败',waiting:'等待整理',stale:'待更新'}
   const targets={'#career':'求职进展','#checks':'账户提醒','#points':'积分里程','#rewards':'银行奖励','#assets':'设备资产','#health':'健康总览','#health/records':'检查记录','#ledger':'明细','#cards':'银行卡','#home':'财务总览','#plan':'开卡计划'}
   const categories=['求职','财务','学校','生活','健康','设备','积分','其他']
-  const zone='Asia/Shanghai'
-  const clock=new Intl.DateTimeFormat('zh-CN',{timeZone:zone,hourCycle:'h23',hour:'2-digit',minute:'2-digit'})
+  // Display instants in the current system zone. The morning digest still
+  // belongs to its Beijing processing day, even while the owner travels.
+  let zone,clock,localLabel
+  function updateZone(){
+    const next=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'
+    if(next===zone)return false
+    zone=next
+    localLabel=zoneName(zone)+'时间'
+    clock=new Intl.DateTimeFormat('zh-CN',{timeZone:zone,hourCycle:'h23',hour:'2-digit',minute:'2-digit'})
+    return true
+  }
+  updateZone()
+  const zoneNote=(item,kind)=>{
+    const assumed=item[kind+'Zone']
+    if(!assumed||item[kind+'Time'])return ''
+    return ' · 推测为'+zoneName(assumed)+'时间'
+  }
   const day=t=>t.length===10?t:today(zone,new Date(t))
   const stamp=t=>`${day(t).replaceAll('-','/')}${t.length===10?'':' '+clock.format(new Date(t))}`
   const short=t=>{
@@ -64,7 +79,7 @@ const mailView=(()=>{
       </section>
       <div id="ml-side">
         <section class="fl-panel"><div class="fl-row"><h2>近期日程</h2><button data-view="calendar">查看全部</button></div><div id="ml-agenda"></div></section>
-        <section class="fl-panel"><div class="fl-row"><h2>邮箱检查</h2><small>北京时间</small></div><div id="ml-sync"></div>
+        <section class="fl-panel"><div class="fl-row"><h2>邮箱检查</h2><small id="ml-localzone"></small></div><div id="ml-sync"></div>
         <details id="ml-history"><summary>处理记录</summary><div></div></details></section>
       </div>
     </div>
@@ -109,7 +124,7 @@ const mailView=(()=>{
         value=last===at?value:short(at)+' 至 '+short(last)+' · 全天'
       }else value+=' – '+(day(end)===day(at)?clock.format(new Date(end)):due(end))
     }
-    return (item.estimated?'预计':'')+label+' · '+value
+    return (item.estimated?'预计':'')+label+' · '+value+zoneNote(item,label==='日程'?'event':'deadline')
   }
   function calendarButton(item,kind){
     const id=item.calendar?.[kind]
@@ -140,7 +155,7 @@ const mailView=(()=>{
     el('download').hidden=!batch
     el('batch').textContent='加入日历 · '+(batch?.size||0)
     el('batch').disabled=el('download').disabled=exporting||!batch?.size
-    el('explain').textContent=batch?'默认只选尚未导出的未来日程，预计时间需手动勾选。':
+    el('explain').textContent=batch?'默认只选尚未导出的未来日程，预计时间和推测时区需手动勾选。':
       '已有时间的日程按原时刻导入。缺少时间或时区时，可在导入前补全。'
   }
   function feedback(text){
@@ -222,7 +237,7 @@ const mailView=(()=>{
         ${item.location&&item.kind!=='截止'?`<p><b>地点</b>${esc(item.location)}</p>`:''}
         ${item.action?`<p><b>下一步</b>${esc(item.action)}</p>`:''}
         ${item.english?`<p lang="en">${esc(item.english)}</p>`:''}
-        <small>收到于 ${esc(stamp(item.receivedAt))} · 北京时间${item.estimated?' · 时间为推算，请核对原件':''}</small>
+        <small>收到于 ${esc(stamp(item.receivedAt))} · ${esc(localLabel)}${item.estimated?' · 时间为推算，请核对原件':''}</small>
         <div>${!item.kind?calendarButton(item,'event')+calendarButton(item,'deadline'):''}${linkFor(item)}${target==='#career'&&item.careerId?`<button class="ml-btn" data-career="${esc(item.careerId)}">查看对应投递 →</button>`:target?`<a class="ml-btn" href="${target}">${targets[target]} →</a>`:''}
           ${canEdit?`<button class="ml-btn" data-toggle="${index}">${item.done?'恢复待办':svg(icons.done)+(item.review?'确认已核对变更':'标记完成')}</button>`:''}
         </div>
@@ -250,7 +265,7 @@ const mailView=(()=>{
     const upcoming=calendar.filter(i=>state(i)!=='past').slice(0,4)
     const agendaTime=i=>{
       const hint=i.kind==='日程'?i.eventTime:i.deadlineTime
-      return due(i.at,i.estimated)+(hint?' '+hint+' · 时区待确认':'')
+      return due(i.at,i.estimated)+(hint?' '+hint+' · 时区待确认':zoneNote(i,i.kind==='日程'?'event':'deadline'))
     }
     el('agenda').innerHTML=upcoming.map(i=>`<button data-id="${esc(i.id)}">
       <span class="ml-badge"><small>${+day(i.at).slice(5,7)} 月</small><b>${day(i.at).slice(-2)}</b></span>
@@ -289,14 +304,14 @@ const mailView=(()=>{
     if(wanted>=0)page=Math.floor(wanted/size)
     page=Math.max(0,Math.min(page,total-1))
     const start=page*size
-    el('count').textContent=`${rows.length} ${mode==='calendar'?'项 · 北京时间':'封'}`
+    el('count').textContent=`${rows.length} ${mode==='calendar'?'项 · '+localLabel:'封'}`
     const expanded=new Set([...el('rows').querySelectorAll('details[open]')].map(d=>d.dataset.row))
     let date=''
     el('rows').innerHTML=rows.slice(start,start+size).map((item,n)=>{
       let title=''
       if(mode==='calendar'&&date!==day(item.at)){
         date=day(item.at)
-        title=`<h3>${esc(date.replaceAll('-',' / '))}${date===data.date?' · 今天':''}</h3>`
+        title=`<h3>${esc(date.replaceAll('-',' / '))}${date===today(zone)?' · 今天':''}</h3>`
       }
       const body=message(item,start+n,wanted>=0?item.id===jump:expanded.has(item.kind?slotKey(item):item.id))
       if(!item.kind)return body
@@ -324,7 +339,8 @@ const mailView=(()=>{
   function display(){
     const notices={waiting:'等待今日邮件整理。可先查看已保存的记录。',stale:'尚未收到今天的整理结果。以下是上次保存的记录。',partial:'部分邮箱未完成检查，今日摘要可能不完整。',failed:'本次邮箱检查失败，历史待办仍保留。'}
     notice(notices[data.status])
-    el('date').textContent=(config.demo?'演示数据 · ':'')+(data.checkedAt?stamp(data.checkedAt)+' 更新 · ':'')+'北京时间'
+    el('date').textContent=(config.demo?'演示数据 · ':'')+(data.checkedAt?stamp(data.checkedAt)+' 更新 · ':'')+localLabel+(zone==='Asia/Shanghai'?'':' · 摘要按北京日期整理')
+    el('localzone').textContent=localLabel
     el('body').hidden=false
     render()
   }
@@ -340,7 +356,7 @@ const mailView=(()=>{
       if(id!==serial)return
       if(!res.ok||!Array.isArray(next.items))throw Error()
       const sig=JSON.stringify(next)
-      if(sig!==signature||force||jump){
+      if(updateZone()||sig!==signature||force||jump){
         data=next
         display()
         signature=sig
@@ -398,7 +414,7 @@ const mailView=(()=>{
   for(const id of ['search','source','category'])el(id).oninput=()=>{page=0;render()}
   el('choose').onclick=()=>{
     readExports()
-    batch=batch?null:new Set(rows.filter(i=>key(i.at)>=Date.now()&&!i.estimated&&!exported.has(slotKey(i)))
+    batch=batch?null:new Set(rows.filter(i=>key(i.at)>=Date.now()&&!i.estimated&&!(i.kind==='日程'?i.eventZone:i.deadlineZone)&&!exported.has(slotKey(i)))
       .map(slotKey).filter(Boolean).slice(0,200))
     render()
   }

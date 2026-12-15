@@ -225,10 +225,15 @@ const portal=(()=>{
   function eventRow(row){
     const [first]=row.emails,job=row.job
     const rawDay=row.at&&row.at.length===10
-    const day=row.at&&(rawDay?row.at:today(config.book,new Date(row.at)))
-    const date=day===today()?'今天':day?(day.slice(0,4)===today().slice(0,4)?'':day.slice(2,4)+'/')+(+day.slice(5,7))+'/'+(+day.slice(-2)):''
-    const hint=rawDay&&first&&(row.kind==='截止'?first.deadlineTime:first.eventTime)
-    const stamp=day?date+(rawDay?(hint?' '+hint:row.end?' 全天':''):' '+time(row.at)):''
+    const device=first?Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC':config.book
+    const day=row.at&&(rawDay?row.at:today(device,new Date(row.at)))
+    const localDay=today(device)
+    const date=day===localDay?'今天':day?(day.slice(0,4)===localDay.slice(0,4)?'':day.slice(2,4)+'/')+(+day.slice(5,7))+'/'+(+day.slice(-2)):''
+    const kind=first&&row.at===first.deadline?'deadline':'event'
+    const hint=rawDay&&first?.[kind+'Time']
+    const assumed=first?.[kind+'Zone']
+    const displayTime=at=>new Intl.DateTimeFormat('zh-CN',{timeZone:device,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(at))
+    const stamp=day?date+(rawDay?(hint?' '+hint:row.end?' 全天':''):' '+displayTime(row.at)):''
     const sources=[]
     if(job)sources.push(['投递表',()=>careerView.open('record:'+job.id)])
     for(const item of row.emails)sources.push([item.source==='gmail'?'Gmail':'Outlook',()=>mailView.open('all',item.id)])
@@ -236,7 +241,8 @@ const portal=(()=>{
     const flag=row.review?'变更待复核':row.estimated?'预计时间':row.phase==='稍后'?'':row.phase
     const lead=stamp||flag||'待处理'
     const type=job?'求职':first.category+(row.kind==='待处理'?'':' · '+row.kind)
-    const meta=[stamp&&flag,hint?'时区待确认':rawDay&&!row.end?'未注明时刻':'',type,sources.length===1?sources[0][0]:''].filter(Boolean)
+    const meta=[stamp&&flag,hint?'时区待确认':rawDay&&!row.end?'未注明时刻':'',
+      !rawDay&&device!==config.book?zoneName(device)+'时间':'',assumed&&!hint?'推测为'+zoneName(assumed)+'时间':'',type,sources.length===1?sources[0][0]:''].filter(Boolean)
     const line=document.createElement('div')
     line.className='ob-event'
     line.dataset.urgency=row.order<2?'bad':row.order<5?'warn':'normal'

@@ -274,6 +274,10 @@ function calendarSnapshot(digest) {
     function add(kind,at,endAt=null,location='') {
       const {id,category,title,estimated} = item
       const row = {id,kind,at,endAt,location,category,title,estimated}
+      if (item[kind+'Zone']) {
+        row.assumedZone = item[kind+'Zone']
+        row.estimated = true
+      }
       // Keep existing keys for unchanged all-day and fully resolved entries.
       if (item[kind+'Time']) row.time = item[kind+'Time']
       if (kind==='event' && item.eventEndTime) row.endTime = item.eventEndTime

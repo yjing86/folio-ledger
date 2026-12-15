@@ -14,7 +14,7 @@ import unicodedata
 from tempfile import NamedTemporaryFile
 from time import monotonic, sleep
 from urllib.parse import urlsplit
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 CN = ZoneInfo('Asia/Shanghai')
 HOME = Path(__file__).resolve().parents[2] / 'data' / 'mail'
@@ -133,10 +133,81 @@ def clock_hints(item):
     return hints
 
 
+# Read the original language from the mail assistant, never from translated
+# summaries. An English message alone does not locate a US time zone.
+ZONE_FIELDS = ('eventZone','deadlineZone')
+REGIONS = {
+    'Asia/Shanghai':r'中国大陆|北京|上海|深圳|广州|杭州|成都|\b(?:beijing|shanghai|shenzhen|guangzhou)\b',
+    'Asia/Hong_Kong':r'香港|\bhong kong\b',
+    'Asia/Taipei':r'台湾|台北|\btai(?:wan|pei)\b',
+    'Asia/Singapore':r'新加坡|\bsingapore\b',
+    'Asia/Tokyo':r'东京|日本|\b(?:japan|tokyo)\b',
+    'Europe/London':r'伦敦|\blondon\b',
+    'America/Los_Angeles':r'洛杉矶|旧金山|加州|西雅图|\b(?:los angeles|california|seattle|san francisco|ucla)\b',
+    'America/New_York':r'纽约|波士顿|\b(?:new york|boston)\b',
+    'America/Chicago':r'芝加哥|\bchicago\b',
+    'America/Denver':r'丹佛|\bdenver\b',
+}
+
+
+def guess_zone(item,kind):
+    # The agent can supply a stronger, per-milestone location-based inference.
+    if item.get(kind+'Zone'):
+        return item[kind+'Zone']
+    sender = item.get('sender','')
+    venue = item.get('location','') if kind=='event' else ''
+    for source in (venue,sender):
+        matches = [k for k,pattern in REGIONS.items() if re.search(pattern,source,re.I)]
+        if matches:
+            return matches[0] if len(matches)==1 else None
+    context = ' '.join([sender,venue,item.get('title',''),item.get('summary','')])
+    if re.search(r'海外|国外|美国|加拿大|欧洲|澳大利亚|澳洲|英国|日本|韩国|香港|澳门|台湾|新加坡|美东|美西|太平洋|东部时间|\b(?:USA?|Canada|Australia|UK|[ECMP][DS]?T|GMT|UTC)\b',context,re.I):
+        return None
+    if item.get('language')=='zh' or (not item.get('language') and
+        re.search('[一-龥]',sender) and re.search('飞书|腾讯会议|钉钉',context)):
+        return 'Asia/Shanghai'
+    return None
+
+
+def local_instant(day,clock,zone):
+    wall = datetime.fromisoformat(day+'T'+clock)
+    tz = ZoneInfo(zone)
+    # Gaps and repeated minutes both need a decision, not an arbitrary fold.
+    a, b = (wall.replace(tzinfo=tz,fold=n) for n in (0,1))
+    if a.utcoffset() == b.utcoffset():
+        return a.isoformat(timespec='seconds')
+    return None
+
+
+def calendar_view(item):
+    # Derive display times without changing stored facts, receipts or completion.
+    result = dict(item,**clock_hints(item))
+    for kind,key in [('event','eventAt'),('deadline','deadline')]:
+        clock = result.get(kind+'Time')
+        if not clock:
+            continue
+        zone = guess_zone(item,kind)
+        if not zone:
+            continue
+        day = result[key]
+        start = local_instant(day,clock,zone)
+        end_clock = result.get('eventEndTime') if kind=='event' else None
+        end = local_instant(day,end_clock,zone) if end_clock else None
+        result[kind+'Zone'] = zone
+        if not start or (end_clock and not end):
+            continue
+        result[key] = start
+        result.pop(kind+'Time')
+        if end:
+            result['eventEndAt'] = end
+            result.pop('eventEndTime')
+    return result
+
+
 def normalize(raw, day):
     fields = {'source','key','sender','title','summary','category','priority','state','receivedAt',
               'action','english','deadline','eventAt','eventEndAt','location','estimated','careerId','link','target'}
-    require(isinstance(raw, dict) and raw.keys() <= fields.union(CLOCK_FIELDS))
+    require(isinstance(raw, dict) and raw.keys() <= fields.union(CLOCK_FIELDS,ZONE_FIELDS,{'language'}))
     source, key = raw['source'], raw['key']
     require(source in PROVIDERS and isinstance(key, str) and 1 <= len(key) <= 1024)
     item = dict(id=hashlib.sha256((source + ':' + key).encode()).hexdigest()[:32], source=source,
@@ -167,6 +238,20 @@ def normalize(raw, day):
         item[field] = raw[field]
     if item.get('eventEndTime'):
         require(item.get('eventTime') and item['eventTime'] < item['eventEndTime'])
+    if raw.get('language') is not None:
+        require(raw['language'] in ('zh','en','other'))
+        item['language'] = raw['language']
+    for field in ZONE_FIELDS:
+        zone = raw.get(field)
+        if zone is None:
+            continue
+        require(item.get(field[:-4]+'Time') and isinstance(zone,str) and len(zone)<=80 and
+                re.fullmatch(r'UTC|[A-Za-z_]+(?:/[A-Za-z0-9_+-]+)+',zone))
+        try:
+            ZoneInfo(zone)
+        except ZoneInfoNotFoundError:
+            raise ValueError('无效的活动时区') from None
+        item[field]=zone
     place = text(raw.get('location') or '', 80) if item['category'] != '健康' else ''
     require(not place or start)
     item['location'] = place
@@ -215,6 +300,14 @@ def edit(home):
         os.close(fd)
 
 
+def schedule_details(item):
+    clocks = clock_hints(item)
+    for kind in ('event','deadline'):
+        if kind+'Time' in clocks:
+            clocks[kind+'Zone'] = guess_zone(item,kind)
+    return clocks
+
+
 def publish(db, payload, now):
     day = now.date().isoformat()
     require(payload.keys() <= {'day','sources','items','archived','retire','startedAt','initial'})
@@ -246,7 +339,7 @@ def publish(db, payload, now):
         if old:
             schedule = ('deadline', 'eventAt', 'eventEndAt', 'location', 'estimated')
             changed = (any((old.get(k) or None) != (item[k] or None) for k in schedule)
-                       or clock_hints(old) != clock_hints(item))
+                       or schedule_details(old) != schedule_details(item))
             if not changed and old['state'] == item['state']:
                 item['day'] = old['day']
             # Completion belongs to the version the user saw. Preserve that
@@ -256,7 +349,7 @@ def publish(db, payload, now):
                 if old.get('completedSchedule'):
                     item['completedSchedule'] = old['completedSchedule']
                 if old['done'] and changed:
-                    item['completedSchedule'] = {**{k:old.get(k) for k in schedule}, **clock_hints(old)}
+                    item['completedSchedule'] = {**{k:old.get(k) for k in schedule}, **schedule_details(old)}
                     item['done'] = False
                 if not item['done'] and (old.get('review') or old['done'] and changed):
                     item['review'] = True
@@ -280,7 +373,7 @@ def revision(item):
     # Never let a stale tab acknowledge a different schedule.
     fields = ('id','deadline','eventAt','eventEndAt','location','estimated','review')
     values = [item.get(key) for key in fields]
-    hints = clock_hints(item)
+    hints = schedule_details(item)
     if hints:
         values.append(hints)
     payload = json.dumps(values, separators=(',', ':'))
@@ -305,7 +398,7 @@ def view(db, now):
     status = 'waiting' if not last else last['status'] if last['day']==today else 'stale'
     return dict(date=today, checkedAt=last and last['checkedAt'], status=status,
                 sources=last['sources'] if last else PENDING,
-                items=sorted((dict(i,revision=revision(i),**clock_hints(i)) for i in db['items'].values()),
+                items=sorted((dict(calendar_view(i),revision=revision(i)) for i in db['items'].values()),
                              key=lambda i:i['receivedAt'],reverse=True), runs=db['runs'])
 
 
@@ -321,7 +414,8 @@ def wait(home, seconds, day, current=clock):
         if ready or monotonic() >= until:
             # The brief never receives mailbox links or provider IDs.
             fields = ('category','action','title','summary','deadline','eventAt','estimated','priority','target','state')
-            rows = [dict({k:i[k] for k in fields}, **clock_hints(i), **({'review':True} if i.get('review') else {}))
+            fields += CLOCK_FIELDS + ZONE_FIELDS + ('review','eventEndAt')
+            rows = [{k:i[k] for k in fields if k in i}
                     for i in data['items']
                     if ready and not i['done'] and data['sources'][i['source']]=='ok'
                     and (i['day']==day or i['state']=='待处理') and i['state']!='已完成']
@@ -344,6 +438,7 @@ def sample(now):
                   deadline=due,eventAt=event,receivedAt=at(0,max(now.hour-n,0)),priority='重要' if n else '紧急',
                   state='待处理' if a else '已归档') for n,(s,t,c,b,a,h,due,event) in enumerate(examples)]
     items[2].update(eventEndAt=at(2,12), location='示例服务中心')
+    items[4].update(language='en',eventTime='14:15')
     publish(db,dict(day=now.date().isoformat(),sources=dict.fromkeys(PROVIDERS,'ok'),
                     items=items,startedAt=now.isoformat(),initial=True),now)
     db['runs'][0]['initial'] = False  # The demo depicts a completed daily check.

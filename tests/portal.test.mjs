@@ -514,3 +514,13 @@ test('a time selection cannot replace a known instant, wrong zone, date, locatio
   assert.equal((await send({[span]:good},[span])).statusCode,400)
   assert.deepEqual(opened,[])
 })
+
+test('an inferred zone marks only its own timed milestone and bypasses the date-only picker',async t=>{
+  const {list,publish,put,opened}=await calendarHost(t)
+  publish({...appointment,eventZone:'Asia/Shanghai',deadline:'2031-07-04T17:00:00-07:00'})
+  const [{calendar}]=await list()
+  assert.equal((await put([calendar.event,calendar.deadline])).statusCode,200)
+  assert.match(opened[0],/DTSTART:20270104T010000Z[\s\S]*?SUMMARY:预计日程 · 技术面试/)
+  assert.match(opened[0],/DTSTART:20310705T000000Z\r\nSUMMARY:截止 · 技术面试/)
+  assert.doesNotMatch(opened[0],/VALUE=DATE|预计截止/)
+})
