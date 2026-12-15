@@ -370,7 +370,7 @@ const finance = (() => {
     if(page!=='#ledger'){ledger.close();document.querySelector('.fn-backup')?.close()}
     if(page==='#ledger'){
       if(refreshing)ledger.refresh()
-      else ledger.show(inbound||{})
+      else ledger.show(inbound)
       paintRate()
       if(startNew)el('ld-new').click()
       inbound=null; startNew=false

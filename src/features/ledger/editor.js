@@ -159,14 +159,39 @@ function createLedgerUI(api) {
   const dialog=get('editor'), form=get('form'),audit=get('audit')
   const compact=matchMedia('(max-width:760px)')
   const totalsToggle=get('totals-toggle')
-  let totalsOpen=false,canFold=false
+  let totalsOpen=viewPrefs.flag('ledger.totals'),canFold=false
+  get('scopes').hidden=!viewPrefs.flag('ledger.panel')
+  get('filter').setAttribute('aria-expanded',String(!get('scopes').hidden))
+  viewPrefs.restore('ledger.size',get('size'))
+  // Save deliberate view choices only. Searches, selection IDs and temporary
+  // report drill-downs never become the defaults of a new visit.
+  const sticky=[...Object.keys(scopes),'flow','status','category','changed']
+  function remember(...keys){
+    for(const key of keys)if(sticky.includes(key))
+      viewPrefs.save('ledger.'+key,key==='changed'?!!filters.changed:filters[key]||'')
+  }
+  function restoreSelection(){
+    filters={}
+    rows=api.rows()
+    setOptions(filters)
+    for(const name of Object.keys(scopes)){
+      const value=viewPrefs.restore('ledger.'+name,get(name))
+      if(value)filters[name]=value
+    }
+    if(!filters.type)filters.flow=viewPrefs.pick('ledger.flow',Object.keys(flows),'')
+    filters.status=viewPrefs.pick('ledger.status',states,'')
+    filters.changed=viewPrefs.flag('ledger.changed')
+    if(filters.categoryGroup)filters.category=viewPrefs.pick('ledger.category',[...(categoriesByGroup.get(filters.categoryGroup)||[])],'')
+    syncCategories()
+    get('type').value=filters.type||filters.flow||''
+  }
   function showTotals(){
     totalsToggle.hidden=!compact.matches||!canFold
     totalsToggle.setAttribute('aria-expanded',String(totalsOpen))
     get('summary').hidden=!totalsToggle.hidden&&!totalsOpen
   }
   compact.addEventListener('change',showTotals)
-  totalsToggle.onclick=()=>{totalsOpen=!totalsOpen;showTotals()}
+  totalsToggle.onclick=()=>{totalsOpen=!totalsOpen;viewPrefs.save('ledger.totals',totalsOpen);showTotals()}
   const field=k=>form.elements.namedItem(k)
   const zones={
     'Asia/Shanghai':'中国内地','Asia/Hong_Kong':'中国香港','Asia/Tokyo':'日本','Asia/Seoul':'韩国',
@@ -238,7 +263,7 @@ function createLedgerUI(api) {
     const button=node('button','tab',s||'全部')
     button.dataset.status=s
     button.append(node('span'))
-    button.onclick=()=>{filters.status=s;apply()}
+    button.onclick=()=>{filters.status=s;remember('status');apply()}
     root.querySelector('.ld-tabs').append(button)
   }
   const base=()=>filters.base||'CNY'
@@ -329,6 +354,7 @@ function createLedgerUI(api) {
       button.onclick=()=>{
         filters.source=filters.source==='历史补充'?'':'历史补充'
         get('source').value=filters.source
+        remember('source')
         apply()
         get(get('scopes').hidden?'filter':'source').focus({preventScroll:true})
       }
@@ -350,7 +376,9 @@ function createLedgerUI(api) {
       button.insertAdjacentHTML('beforeend',icon('x'))
       button.onclick=()=>{
         const index=Array.from(box.children).indexOf(button)
+        const before={...filters}
         clear()
+        remember(...sticky.filter(key=>before[key]!==filters[key]))
         setOptions(filters)
         apply()
         const target=box.children[index]||get('filter')
@@ -383,7 +411,7 @@ function createLedgerUI(api) {
     })
     if(folded&&count>1){
       const reset=node('button','remove-all','清空筛选')
-      reset.onclick=()=>{show();get('filter').focus({preventScroll:true})}
+      reset.onclick=()=>{clearSelection();get('filter').focus({preventScroll:true})}
       box.append(reset)
     }
     get('filter-count').hidden=!count
@@ -395,6 +423,7 @@ function createLedgerUI(api) {
   get('filter').onclick=()=>{
     const panel=get('scopes')
     panel.hidden=!panel.hidden
+    viewPrefs.save('ledger.panel',!panel.hidden)
     get('filter').setAttribute('aria-expanded',String(!panel.hidden))
     showContext()
   }
@@ -673,18 +702,24 @@ function createLedgerUI(api) {
     apply(false)
   }
   function show(f={}) {
-    filters={...f}
+    if(f===null)restoreSelection()
+    else filters={...f}
     get('q').value=filters.q||''
     page=1
-    refresh()
+    if(f===null)apply(false)
+    else refresh()
+  }
+  function clearSelection(){
+    show()
+    remember(...sticky)
   }
   get('audit-close').onclick=close
   get('close').onclick=get('cancel').onclick=close
   get('new').onclick=()=>edit(null)
   get('backup').onclick=()=>api.openBackup()
   get('export').onclick=exportCSV
-  get('reset').onclick=()=>show()
-  get('changed').onclick=()=>{filters.changed=!filters.changed;apply()}
+  get('reset').onclick=clearSelection
+  get('changed').onclick=()=>{filters.changed=!filters.changed;remember('changed');apply()}
   get('restore').onclick=()=>{
     field('分类').value=editing.原分类
     field('分类').setCustomValidity('')
@@ -693,6 +728,7 @@ function createLedgerUI(api) {
   }
   get('category').onchange=e=>{
     filters.category=e.target.value
+    remember('categoryGroup','category')
     e.target.classList.toggle('ld-on',Boolean(filters.category))
     apply()
   }
@@ -705,7 +741,10 @@ function createLedgerUI(api) {
     if(k==='categoryGroup'){
       delete filters.category
       syncCategories()
+      remember('category')
     }
+    if(k==='type')remember('flow')
+    remember(k)
     apply()
   }
   get('q').oninput=e=>{
@@ -713,7 +752,7 @@ function createLedgerUI(api) {
     clearTimeout(timer)
     timer=setTimeout(apply,110)
   }
-  get('size').onchange=()=>{page=1;drawRows()}
+  get('size').onchange=e=>{viewPrefs.save('ledger.size',e.target.value);page=1;drawRows()}
   window.addEventListener('hashchange',()=>{if(location.hash!=='#ledger')close()})
   function reprice(){
     refresh()

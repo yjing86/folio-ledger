@@ -65,7 +65,18 @@ async page=>{
     await $('#ld-q').fill('no-match-demo-fixture')
     await $('#ledger .ld-empty:visible').first().waitFor()
     assert(await $('#ld-export').isDisabled(),'Export enabled without results')
-    await $('#ld-q').fill('')
+    await $('#ld-filter').click()
+    await $('#ld-type').selectOption('expense')
+    await $('#ld-year').selectOption({index:1})
+    const pickedYear=await $('#ld-year').inputValue()
+    await tab.reload()
+    await $('#ld-type').waitFor()
+    assert(await $('#ld-type').inputValue()==='expense'&&await $('#ld-year').inputValue()===pickedYear,'Ledger filters reset after reload')
+    assert(!await $('#ld-q').inputValue(),'A search became a permanent filter')
+    await $('#ld-reset').click()
+    await tab.reload()
+    assert(!await $('#ld-type').inputValue()&&!await $('#ld-year').inputValue(),'Cleared filters reappeared')
+    await $('#ld-filter').click()
 
     const routes=['today','home','ledger','investments','cards','plan','points','rewards',
       'mail','mail/calendar','career','health','health/meals','assets','checks']
