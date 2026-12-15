@@ -229,8 +229,25 @@ html{scroll-padding-block:calc(var(--fl-bar,68px) + 14px) calc(var(--ob-bottom) 
 #folio-commands>div:focus-within{border-color:var(--accent)}
 #folio-commands>div button{min-width:38px;min-height:28px;padding:1px 6px;border:1px solid var(--line);border-radius:6px;font-size:12px;color:var(--muted)}
 #folio-commands section{max-height:min(55dvh,410px);padding:10px;overflow:auto;overscroll-behavior:contain}
-#folio-commands section button{display:flex;align-items:center;justify-content:space-between;gap:13px;text-align:left;padding:11px 14px;border-radius:12px;width:100%;font-size:15px;font-weight:560}
-#folio-commands section:empty{text-align:center;color:var(--muted);font-size:14px;padding:24px}
-#folio-commands section button>span{flex:none}
-#folio-commands section small{color:var(--muted);font-size:12px;font-weight:400;text-align:right}
-#folio-commands section button:is(:hover,:focus-visible),#folio-commands:has(input:focus) section:not(:hover) button:first-child{background:var(--selection);color:var(--accent)}
+#ob-results [role=option]{
+  display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:13px;
+  font-size:15px;font-weight:560;cursor:pointer;min-height:48px
+}
+#ob-results svg{
+  width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;
+  stroke-linecap:round;stroke-linejoin:round;color:var(--muted)
+}
+#ob-results [role=option]>span{flex:none}
+#ob-results small{
+  color:var(--muted);font-size:13px;font-weight:400;margin-left:auto;text-align:right;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap
+}
+#ob-results [aria-selected=true]{background:var(--ob-highlight);color:var(--accent)}
+#ob-results [aria-selected=true] svg{color:inherit}
+@media(max-width:520px){
+  #folio-commands{width:calc(100% - 20px);margin-top:max(12px,env(safe-area-inset-top));border-radius:22px}
+  #folio-commands>div{padding:12px 14px}
+  #folio-commands section{max-height:min(44dvh,370px);padding:7px}
+  #ob-results [role=option]{gap:9px;padding:12px 11px;font-size:14px}
+  #ob-results small{font-size:12px}
+}

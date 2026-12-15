@@ -24,6 +24,7 @@ src/features/reports/net-panel.js
 src/features/portal/outcomes.css
 src/features/portal/outcomes.js
 tests/priorities.test.js
+tests/shell.test.js
 src/features/portal/priorities.js
 src/features/portal/queue.css
 tests/write-gate.test.js

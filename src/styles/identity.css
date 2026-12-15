@@ -191,9 +191,9 @@ dialog :is(textarea,input)::placeholder{color:var(--muted);opacity:1}
   outline:2px solid var(--accent);outline-offset:2px
 }
 main :is(h1,h2)[tabindex="-1"]:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
-#folio-commands section button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+#ob-results [aria-selected=true]{outline:2px solid transparent;outline-offset:-2px}
 @media(forced-colors:active){
-  #ob-skip:focus,main :is(h1,h2)[tabindex="-1"]:focus-visible,#folio-commands section button:focus-visible{outline-color:Highlight}
+  #ob-skip:focus,main :is(h1,h2)[tabindex="-1"]:focus-visible,#ob-results [aria-selected=true]{outline-color:Highlight}
 }
 
 #checks .top{container:orbit-check / inline-size}
