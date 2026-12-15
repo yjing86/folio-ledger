@@ -71,6 +71,26 @@ class CareerTests(unittest.TestCase):
             write(source, [row('1'),row('1')])
             self.assertRaises(ValueError, read_local, p)
 
+    def test_confirmation_requires_the_same_position_and_omits_private_fields(self):
+        with tempfile.TemporaryDirectory() as folder:
+            p = Path(folder)
+            source = p/'jobs.csv'
+            with source.open('w', newline='') as stream:
+                writer = csv.DictWriter(stream, fieldnames=row('1').keys())
+                writer.writeheader()
+                writer.writerows([row('1'), row('2'), row('3')])
+            (p/'config.json').write_text(json.dumps(dict(source=str(source))))
+            proof = dict(match='示例', status='已提交', role='研发', assessment='done',
+                         confirmedOn='2032-01-04', summary='private-evidence')
+            (p/'evidence.json').write_text(json.dumps({
+                '1':proof, '2':dict(proof, role='其他岗位'), '3':dict(proof, assessment='invited')}))
+            data = read_local(p, confirmed_only=True)
+            self.assertEqual(data['stale'], 1)
+            self.assertEqual(data['confirmed'], [dict(id='1', company='示例', role='研发',
+                                                     confirmedOn='2032-01-04', completed=['assessment'])])
+            self.assertNotIn('private-', json.dumps(data))
+            self.assertNotIn('assessment', read_local(p)['records'][1])
+
     def tracker(self, attempts):
         with tempfile.TemporaryDirectory() as folder:
             p = Path(folder)

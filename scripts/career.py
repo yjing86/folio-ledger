@@ -186,8 +186,17 @@ def merge_attempts(first, repeats):
     return merged
 
 
-def read_local(folder):
-    cfg = json.loads((folder/'config.json').read_text())
+def read_local(folder, *, confirmed_only=False):
+    def fingerprint(file):
+        try:
+            stat = file.stat()
+            return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns
+        except FileNotFoundError:
+            return None
+    config = folder/'config.json'
+    evidence = folder/'evidence.json'
+    versions = {file:fingerprint(file) for file in (config,evidence)}
+    cfg = json.loads(config.read_text())
     path = Path(cfg['source'])
     if not path.is_absolute() or path.suffix.lower() != '.csv':
         raise ValueError('Expected an absolute CSV path')
@@ -198,20 +207,30 @@ def read_local(folder):
         raise ValueError('Expected a regular CSV file')
     if 'expectedSource' in cfg and path != Path(cfg['expectedSource']).resolve(strict=True):
         raise ValueError('Tracker link no longer points to the shared file')
-    evidence = folder/'evidence.json'
     notes = json.loads(evidence.read_text()) if evidence.exists() else {}
     files = [path]
     archive = path.parent/'归档'/'历史岗位筛查.csv'
+    versions.update({file:fingerprint(file) for file in (path,archive)})
     if archive.is_file():
         files.append(archive)
     items, repeats, matched = {}, {}, set()
+    confirmations = []
     for file in files:
         for key, row in get_table(file, file == archive):
             ev = notes.get(key, {})
-            if ev and ev.get('match') == row['公司'] and ev.get('status') == row['状态']:
+            if (ev and ev.get('match') == row['公司'] and ev.get('status') == row['状态']
+                    and ('role' not in ev or ev['role'] == row['岗位'])):
                 matched.add(key)
             else:
                 ev = {}
+            if confirmed_only:
+                # Never send unreviewed notes, links, deadlines or application materials back.
+                day = ev.get('confirmedOn')
+                done = [field for field, _ in PHASES if ev.get(field) == 'done']
+                if done and ev.get('role') and day and first_day(day) == day:
+                    confirmations.append(dict(id=key, company=row['公司'], role=row['岗位'],
+                                              confirmedOn=day, completed=done))
+                continue
             if file == archive and not ev.get('applied'):
                 continue
             items[key] = project(key, row, ev)
@@ -219,6 +238,11 @@ def read_local(folder):
             items[key]['employer'] = cfg.get('employers', {}).get(name, name).casefold()
             if ev.get('sameAs'):
                 repeats[key] = ev['sameAs']
+    if any(fingerprint(file) != previous for file, previous in versions.items()):
+        raise ValueError('The application tracker changed during this read')
+    updated = datetime.fromtimestamp(max(v[3] for v in versions.values() if v) / 1e9, CN).isoformat()
+    if confirmed_only:
+        return dict(available=True, confirmed=confirmations, stale=len(notes.keys()-matched), updated=updated)
     groups = {}
     for duplicate in repeats:
         # Resolve chains before removing any row. Ignore cycles, missing links
@@ -237,7 +261,7 @@ def read_local(folder):
         items[key] = merge_attempts(items[key], [items.pop(k) for k in duplicates])
     threads = [x for x in cfg.get('threads', []) if re.fullmatch(r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}', x)]
     return dict(records=list(items.values()), threads=threads, stale=len(notes.keys()-matched),
-                updated=datetime.fromtimestamp(max(f.stat().st_mtime for f in files), CN).isoformat())
+                updated=updated)
 
 
 def demo(now):
@@ -297,8 +321,12 @@ def snapshot(data, now, summary=False):
 if __name__ == '__main__':
     clock = datetime.now(CN)
     try:
-        data = demo(clock) if os.getenv('FOLIO_DEMO') == '1' else read_local(LOCAL)
-        output = snapshot(data, clock, '--summary' in sys.argv)
+        example = os.getenv('FOLIO_DEMO') == '1'
+        if '--confirmed' in sys.argv:
+            output = dict(available=True, confirmed=[], stale=0) if example else read_local(LOCAL, confirmed_only=True)
+        else:
+            data = demo(clock) if example else read_local(LOCAL)
+            output = snapshot(data, clock, '--summary' in sys.argv)
     except (OSError, csv.Error, ValueError, KeyError, AttributeError, TypeError):
         output = {'available': False}
     print(json.dumps(output, ensure_ascii=False))
