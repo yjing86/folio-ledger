@@ -310,6 +310,8 @@ def main():
     now = clock()
     if command == 'save':
         report = save(decode(sys.stdin.buffer.read(MAX_BYTES + 1)))
+        from activity import note
+        note('today','publish',count=len(report['items']))
     else:
         report = read_day(now.date(), now)
     return dict(date=report['date'] if report else now.date().isoformat(), timeZone=now.tzinfo.key,

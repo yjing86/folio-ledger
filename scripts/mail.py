@@ -468,7 +468,11 @@ def main():
     if args.command in ('publish','toggle'):
         payload=json.load(sys.stdin)
         with edit(HOME) as db:
-            return publish(db,payload,now) if args.command=='publish' else toggle(db,payload)
+            result=publish(db,payload,now) if args.command=='publish' else toggle(db,payload)
+        if args.command=='publish':
+            from activity import note
+            note('mail','publish')
+        return result
     db=load(HOME)
     if args.command=='view':
         return view(db,now)

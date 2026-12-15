@@ -149,6 +149,8 @@ def main(argv):
         ident, changed = apply(items, args, row)
         if changed:
             save(items, previous)
+            from activity import note
+            note('devices', 'add' if args.role == 'purchase' else 'adjust')
     return dict(asset=ident, action=args.role, changed=changed)
 
 

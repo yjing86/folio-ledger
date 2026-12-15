@@ -81,10 +81,27 @@ const portal=(()=>{
     </dialog>
     <dialog id="fl-inspect" aria-labelledby="fl-inspect-title">
       <div class="fl-row"><h2 id="fl-inspect-title">数据状态</h2><button id="fl-dismiss" aria-label="关闭">${svg('m6 6 12 12M18 6 6 18')}</button></div>
+      <div id="fl-inspect-tabs" hidden>
+        <button id="fl-state" type="button" aria-pressed="true" aria-controls="fl-data-pane">来源</button>
+        <button id="fl-log" type="button" aria-pressed="false" aria-controls="fl-log-pane">操作日志</button>
+      </div>
+      <section id="fl-data-pane">
       <p id="fl-observed" role="status"></p>
       <div id="fl-sources-list"></div>
       <div class="fl-row fl-inspect-actions"><button id="fl-backup">浏览器备份与迁移</button><button id="fl-copy" hidden>从本机补入记录</button><button id="fl-recheck">重新读取</button></div>
       <small>重新读取只检查本机已有记录。不会收取邮件、导入健康数据或生成简报。</small>
+      </section>
+      <section id="fl-log-pane" hidden>
+        <div class="fl-log-tools">
+          <select id="fl-log-area" aria-label="筛选日志模块"><option value="">全部模块</option></select>
+          <label><input type="checkbox" id="fl-log-issues">只看异常</label>
+          <button id="fl-log-refresh" type="button">刷新</button>
+          <input type="search" id="fl-log-key" aria-label="按请求编号或批次筛选" placeholder="请求编号或批次" maxlength="64" autocomplete="off" spellcheck="false">
+        </div>
+        <p role="status" id="fl-log-status"></p>
+        <ol id="fl-events"></ol>
+        <button id="fl-earlier" type="button" hidden>更早的操作</button>
+      </section>
     </dialog>
     <div class="fl-meta"><span id="fl-status"></span><button id="fl-transfer">浏览器备份与迁移 ${next}</button></div>
     <dialog id="fl-history" aria-label="近七日简报"><div class="fl-row"><h2>近七日简报</h2><button aria-label="关闭">${svg('m6 6 12 12M18 6 6 18')}</button></div><div id="fl-issues"></div></dialog>`
@@ -431,6 +448,7 @@ const portal=(()=>{
     return null
   }
   /* @include features/portal/sources.js */
+  /* @include features/portal/activity.js */
   let controller
   async function sync(){
     const id=++request

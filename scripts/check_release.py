@@ -36,6 +36,8 @@ README.md
 package.json
 catalog/us-debit.json
 scripts/assets.py
+scripts/activity.py
+tests/test_activity.py
 scripts/briefing.py
 scripts/career.py
 tests/test_career.py
@@ -96,6 +98,7 @@ src/features/mail/page.js
 src/features/portal/shell.css
 src/features/portal/today.js
 src/features/portal/sources.js
+src/features/portal/activity.js
 src/features/portal/edition.js
 src/features/portal/today.css
 src/features/portal/landscape.html

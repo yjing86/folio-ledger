@@ -358,6 +358,33 @@ export async function createPortal({
     if (demo) demoMail = data
     return data
   }
+  let journalQueue=Promise.resolve(), journalFailed=false
+  async function activity(mode,fields){
+    if(demo||!unified)return {ok:true,items:[],total:0,more:false}
+    const job=run('python3',['-B',regular(join(root,'scripts/activity.py')),mode],
+      {cwd:root,timeout:12000,maxBuffer:150000,env:{...process.env,FOLIO_DEMO:'0'}})
+    job.child.stdin.on('error',()=>{})
+    job.child.stdin.end(JSON.stringify(fields))
+    return JSON.parse((await job).stdout)
+  }
+  function record(area,action,state='ok',extra={}){
+    if(demo||!unified)return
+    journalQueue=journalQueue.then(()=>activity('note',{source:'web',area,action,state,...extra}))
+      .catch(()=>{journalFailed=true})
+  }
+  function recordBrowser(keys,revision){
+    const groups=new Map()
+    for(const k of keys){
+      const op=k==='finance-ledger-v2'?'ledger save':k==='folio-devices-v1'?'devices save':
+        k==='finance-us-plan-v1'?'wallet plan':k==='finance-quotes-v1'?'ledger rates':
+        k.startsWith('waiver:')?'wallet waiver':k.startsWith('finance-points-v1:')?'wallet points':'wallet checks'
+      groups.set(op,1+(groups.get(op)||0))
+    }
+    for(const [pair,count]of groups){
+      const [area,action]=pair.split(' ')
+      record(area,action,'ok',{count,trace:revision})
+    }
+  }
   let openingCalendar = false
   async function calendarRequest(req,res,send,fail) {
     return readChange(req,fail,async data=>{
@@ -429,6 +456,26 @@ export async function createPortal({
     try {
       if (!authorized(req,server.address().port)) return fail(403)
       const [path] = req.url.split('?')
+      if(path==='/portal/activity'){
+        if(req.method!=='GET')return fail(405)
+        const params=new URL(req.url,'http://'+req.headers.host).searchParams
+        const before=Number(params.get('before')||0),area=params.get('area')||'',trace=params.get('trace')||''
+        if(!Number.isSafeInteger(before)||before<0||!/^[a-z]{0,15}$/.test(area)||!/^(?:ORB-)?[a-f0-9]{0,64}$/.test(trace))return fail(400)
+        await journalQueue
+        const result=await activity('list',{before,area,trace,issues:params.get('issues')==='1'})
+        return send(JSON.stringify({...result,warning:journalFailed}))
+      }
+      if(!demo&&unified&&['POST','PUT','DELETE'].includes(req.method)){
+        const entry=path==='/portal/focus'?['today','preferences']:path==='/portal/mail'?['mail','check']:
+          path==='/portal/mail/calendar'?['mail','calendar']:path==='/api/meal-sync'?['health','queue']:
+          path==='/api/sheet/resolve'?['health','resolve']:path==='/api/meals'?['health','add']:
+          /^\/api\/meals\/[0-9a-f-]+$/.test(path)?['health',req.method==='DELETE'?'remove':'edit']:null
+        if(entry)res.once('finish',()=>{
+          const status=res.statusCode
+          const action=entry[1]==='calendar'&&res.hasHeader('Content-Disposition')?'export':entry[1]
+          record(entry[0],action,status===409?'conflict':status>=400?'error':'ok')
+        })
+      }
       if (!/^\/(?!\/)/.test(path) || path.includes('\\') || path.includes('..')) return fail(404)
       if (/^\/(?:api|styles|src)\//.test(path)) {
         if (!health) return fail(503)
@@ -441,7 +488,10 @@ export async function createPortal({
         if(req.method==='GET')return send(JSON.stringify(mirror.inspect()))
         return await readChange(req,fail,input=>{
           if(input?.workspace!==stamp.workspace||input.runtime!==stamp.runtime||stamp.changed())return fail(409)
-          const data=mirror.exchange(input)
+          const data=mirror.exchange(input,recordBrowser)
+          if(['invalid','conflict'].includes(data.state))record('browser','exchange',data.state==='conflict'?'conflict':'blocked')
+          else if(data.state==='ok'&&Object.keys(data.pull).length)record('browser','restore','ok',
+            {trace:data.revision,count:Object.keys(data.pull).length})
           if(data.state==='invalid')return fail(400)
           return send(JSON.stringify(data))
         },maxSnapshot)
@@ -450,6 +500,8 @@ export async function createPortal({
         if(req.method==='GET')return send(JSON.stringify(await apple.list(req.url.endsWith('?refresh=1'))))
         return await readChange(req,fail,async input=>{
           const data=await apple.change(input)
+          if(['create','complete'].includes(input?.action))record('reminders',input.action==='create'?'add':'complete',
+            data.status==='ok'?'ok':['verify','conflict'].includes(data.status)?'review':'blocked')
           if(data.status==='invalid')return fail(400)
           return send(JSON.stringify(data))
         },8192)

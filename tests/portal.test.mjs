@@ -6,6 +6,7 @@ import {mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync
   existsSync, statSync, readFileSync, readdirSync, linkSync} from 'node:fs'
 import {dirname,join} from 'node:path'
 import {tmpdir} from 'node:os'
+import {EventEmitter} from 'node:events'
 
 const versionURL='/portal/status?version=1'
 const binding='\n  const loaded=/*orbit-contract:1*/null\n'
@@ -58,12 +59,13 @@ async function host(t,opts) {
   server.address=()=>({port:4829})
   const [handler]=server.listeners('request')
   return async (url,headers={},method='GET',body='')=>{
-    const response={
+    const response=Object.assign(new EventEmitter(),{
       statusCode:200, headers:{},
       setHeader(k,v){this.headers[k]=v},
-      end(value){this.body=value.toString()},
+      hasHeader(k){return Object.hasOwn(this.headers,k)},
+      end(value){this.body=value.toString();this.emit('finish')},
       json(){return JSON.parse(this.body)}
-    }
+    })
     await handler({url,method,headers:{host:'127.0.0.1:4829',...headers},
       async *[Symbol.asyncIterator](){yield Buffer.from(body)}
     },response)
@@ -264,6 +266,21 @@ test('workspace keeps state outside the checkout and serves only referenced ledg
   assert.equal((await edit(request,'local')).statusCode,200)
   assert.equal(existsSync(join(root,'../data/workspace/preferences/focus.json')),true)
   assert.equal(existsSync(join(root,'../Folio')),false)
+})
+
+test('journal records the result of a local change without leaking its contents or permitting arbitrary log writes',async t=>{
+  const inputs=fixture(t)
+  mkdirSync(join(inputs.root,'../data/workspace'),{recursive:true})
+  inputs.put('scripts/activity.py',readFileSync(new URL('../scripts/activity.py',import.meta.url),'utf8'))
+  const request=await host(t,inputs)
+  assert.equal((await edit(request,'sensitive example')).statusCode,200)
+  const result=await request('/portal/activity')
+  assert.equal(result.json().items[0].action,'preferences')
+  assert.equal(result.json().items[0].state,'ok')
+  assert.equal(result.body.includes('sensitive example'),false)
+  assert.equal((await request('/portal/activity',{},'POST')).statusCode,405)
+  assert.equal((await request('/portal/activity?trace=path%20test')).statusCode,400)
+  assert.equal((await request('/portal/activity',{origin:'null'})).statusCode,403)
 })
 
 test('mail only accepts local task changes, never mailbox instructions or cross-origin puts',async t=>{

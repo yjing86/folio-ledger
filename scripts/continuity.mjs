@@ -112,7 +112,7 @@ export function continuity(dir,disabled=false){
       published:status?.completed||null,asOf:status?.asOf||null,
       incomplete:!!status?.sources?.length}
   }
-  function exchange(change){
+  function exchange(change,onWrite=()=>{}){
     if(!active())return {state:'disabled'}
     const prior=current()
     const {next,...result}=reconcile(prior.entries,change)
@@ -126,6 +126,10 @@ export function continuity(dir,disabled=false){
     }
     const saved=current()
     if(saved.revision!==stamp)throw Error('Local read-back failed')
+    if(stamp!==prior.revision){
+      const keys=Object.keys(next).filter(key=>next[key]!==prior.entries[key])
+      onWrite(keys,stamp)
+    }
     return {...result,revision:saved.revision,updated:saved.updated}
   }
   return {inspect,exchange}

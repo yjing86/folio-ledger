@@ -417,7 +417,14 @@ def main(args):
 
 
 if __name__ == '__main__':
+    from activity import note as journal
+    action = {'add':'add','note':'archive','note-image':'archive','attach':'adjust','rates':'rates'}.get(
+        sys.argv[1] if len(sys.argv) > 1 else '')
     try:
         main(sys.argv[1:])
+        if action:
+            journal('ledger', action)
     except (ValueError, OSError, ZoneInfoNotFoundError) as exc:
+        if action:
+            journal('ledger', action, 'error')
         sys.exit(str(exc))
