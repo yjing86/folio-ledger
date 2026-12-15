@@ -49,6 +49,17 @@ class MailTests(unittest.TestCase):
         self.assertEqual((self.home/'digest.json').stat().st_mode & 0o777,0o600)
         self.assertNotIn(self.item['key'],(self.home/'digest.json').read_text())
 
+    def test_wait_skips_calendar_work_until_provider_is_ready(self):
+        self.publish(initial=True)
+        with patch.object(mail,'calendar_view',wraps=mail.calendar_view) as project:
+            self.assertEqual(self.result()['status'],'timeout')
+            self.publish(sources=dict(gmail='error',outlook='ok'),items=[])
+            self.assertEqual(self.result()['items'],[])
+            project.assert_not_called()
+            self.publish()
+            self.assertEqual(len(self.result()['items']),1)
+            project.assert_called_once()
+
     def test_partial_and_failure_do_not_advance_failed_source(self):
         self.publish(sources=dict(gmail='ok',outlook='error'))
         self.assertEqual(self.result()['status'],'partial')

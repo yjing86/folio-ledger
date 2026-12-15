@@ -40,6 +40,20 @@ class BriefingTests(unittest.TestCase):
         settings.start()
         self.addCleanup(settings.stop)
 
+    def test_context_is_small_and_reports_unreadable_days_without_overwriting(self):
+        briefing.save(dict(self.payload, blocks=[self.trend]))
+        context = briefing.review_context()
+        self.assertEqual(context['recent'], [dict(date=self.payload['date'],
+                                                titles=[self.item['title'],self.trend['title']])])
+        self.assertNotIn(self.trend['body'], str(context))
+        path = next(self.directory.glob('*.json'))
+        path.write_text('{')
+        self.assertEqual(briefing.review_context()['unreadable'], [self.payload['date']])
+        self.assertEqual(path.read_text(), '{')
+        with patch.object(briefing,'demo_mode',return_value=True), patch.object(briefing,'history') as read:
+            self.assertTrue(briefing.review_context()['demo'])
+            read.assert_not_called()
+
     def test_scoped_evidence_roundtrips_without_changing_legacy_editions(self):
         data = dict(start='2028-02-01', end='2028-02-29', comparison='比上期少 2 笔',
                     next='确认上期支出', view='expense')

@@ -392,12 +392,16 @@ def toggle(db, data):
     return {'ok':True}
 
 
-def view(db, now):
+def latest_check(db, now):
     today = now.date().isoformat()
     last = next((run for run in db['runs'] if not run['initial']), None)
     status = 'waiting' if not last else last['status'] if last['day']==today else 'stale'
     return dict(date=today, checkedAt=last and last['checkedAt'], status=status,
-                sources=last['sources'] if last else PENDING,
+                sources=last['sources'] if last else PENDING)
+
+
+def view(db, now):
+    return dict(**latest_check(db,now),
                 items=sorted((dict(calendar_view(i),revision=revision(i)) for i in db['items'].values()),
                              key=lambda i:i['receivedAt'],reverse=True), runs=db['runs'])
 
@@ -409,16 +413,19 @@ def wait(home, seconds, day, current=clock):
         db = load(home)
         now = current()
         require(day == now.date().isoformat())
-        data = view(db,now)
+        # Waiting checks the run header only. Skip calendar inference, revisions and
+        # sorting a year of messages on each three-second poll.
+        data = latest_check(db,now)
         ready = data['status'] in ('ready','partial','failed')
         if ready or monotonic() >= until:
             # The brief never receives mailbox links or provider IDs.
             fields = ('category','action','title','summary','deadline','eventAt','estimated','priority','target','state')
             fields += CLOCK_FIELDS + ZONE_FIELDS + ('review','eventEndAt')
-            rows = [{k:i[k] for k in fields if k in i}
-                    for i in data['items']
-                    if ready and not i['done'] and data['sources'][i['source']]=='ok'
-                    and (i['day']==day or i['state']=='待处理') and i['state']!='已完成']
+            selected = [item for item in db['items'].values()
+                        if ready and not item['done'] and data['sources'][item['source']]=='ok'
+                        and (item['day']==day or item['state']=='待处理') and item['state']!='已完成']
+            selected.sort(key=lambda item:item['receivedAt'], reverse=True)
+            rows = [{k:i[k] for k in fields if k in i} for i in map(calendar_view,selected)]
             return dict(day=day,status=data['status'] if ready else 'timeout',
                         sources=data['sources'] if ready else PENDING,items=rows)
         sleep(min(3,max(0,until-monotonic())))

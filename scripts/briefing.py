@@ -264,8 +264,8 @@ def load_today():
     return read_day(now.date(), now)
 
 
-def history(include_failures=False):
-    now = clock()
+def history(include_failures=False, *, now=None):
+    now = now or clock()
     results = []
     for offset in range(7):
         day = now.date() - timedelta(days=offset)
@@ -281,10 +281,28 @@ def history(include_failures=False):
     return results
 
 
+def review_context():
+    """A single clock snapshot with just enough history to spot repeated coverage."""
+    now = clock()
+    result = dict(date=now.date().isoformat(), timeZone=now.tzinfo.key,
+                  demo=demo_mode(), recent=[], unreadable=[])
+    if result['demo']:
+        return result
+    for report in history(include_failures=True, now=now):
+        if report.get('unreadable'):
+            result['unreadable'].append(report['date'])
+            continue
+        titles = [entry['title'] for key in ('items','blocks') for entry in report.get(key,())]
+        result['recent'].append(dict(date=report['date'], titles=titles))
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', nargs='?', default='status', choices=('status', 'save', 'today', 'history'))
+    parser.add_argument('command', nargs='?', default='status', choices=('status', 'save', 'today', 'history', 'context'))
     command = parser.parse_args().command
+    if command == 'context':
+        return review_context()
     if command == 'history':
         return history(include_failures=True)
     if command == 'today':
