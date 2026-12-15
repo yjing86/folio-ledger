@@ -105,7 +105,9 @@ function assetModel({today,fx,rows,base}){
       if(p.outside||!p.date&&!p.follow)p.review=true
     }
     const sale=ended&&(a.sale||a.saleLinks.length)?part('sale','转卖',a.sale||0,a.end,a.saleCurrency||a.currency,a.saleRate,a.saleLinks,a.saleSync,false,a.saleCandidates):null
-    const counted=parts.filter(p=>!p.included)
+    // A planned charge is visible in the detail, but does not cost anything yet.
+    for(const p of extras)p.future=!!p.date&&p.date>day
+    const counted=parts.filter(p=>!p.included&&!p.future)
     const missing=counted.some(p=>p.value===null)
     const invested=missing?null:counted.reduce((n,p)=>p.kind==='sale'?n:n+p.value,0)
     const recovered=sale?sale.value:0
@@ -118,10 +120,10 @@ function assetModel({today,fx,rows,base}){
     const required=target&&goalCost!==null?Math.max(1,Math.ceil(goalCost*10/target)):0
     const eta=required&&required<3000000?assetDate(a.date,required-1):null
     const warranty=a.warranty&&!ended?assetSpan(day,a.warranty):null
-    const additional=extras.filter(p=>!p.included)
+    const additional=extras.filter(p=>!p.included&&!p.future)
     const additions=additional.some(p=>p.value===null)?null:additional.reduce((n,p)=>n+p.value,0)
     const included=extras.filter(p=>p.included)
-    const paidParts=included.filter(p=>p.role==='installment')
+    const paidParts=included.filter(p=>p.role==='installment'&&!p.future)
     const paid=paidParts.some(p=>p.value===null)?null:paidParts.reduce((n,p)=>n+p.value,0)
     const excess=buy.value!==null&&included.reduce((n,p)=>n+(p.value||0),0)>buy.value
     const review=parts.some(p=>p.review)||missing||excess
@@ -139,7 +141,8 @@ function assetTotals(items){
     if(item.missing){totals.missing++;continue}
     totals.priced++
     if(item.estimated)totals.estimated++
-    for(const key of ['invested','cost','recovered','daily'])totals[key]+=item[key]
+    for(const key of ['invested','cost','recovered'])totals[key]+=item[key]
+    if(!item.ended)totals.daily+=item.daily
   }
   return totals
 }
@@ -147,16 +150,79 @@ function assetTotals(items){
 // to its actual day when the date is known, without adding it to the total again.
 function costAt(item,date){
   if(date<item.a.date)return 0
-  if(item.missing)return null
-  let n=item.invested
-  // A principal payment is a receipt against the total, not another purchase.
-  for(const p of item.extras)if(p.date&&p.date>date&&p.value!==null&&p.role!=='installment'&&!(p.included&&item.excess))n-=p.value
+  let n=0
   for(const p of item.parts){
-    if(p.included||p.kind==='sale'||date<p.date)continue
-    for(const refund of p.returns)if(date<refund.row.日期)n+=refund.quote.value
+    if(p.included){
+      if(!p.future&&p.date>date&&p.value!==null&&p.role!=='installment'&&!item.excess)n-=p.value
+      continue
+    }
+    if(p.date>date)continue
+    if(p.follow&&p.kind!=='sale'&&p.date){
+      // A multi-payment purchase is a single cost. Only its refunds take
+      // effect later, so a missing quote next month cannot erase this month.
+      for(const {row,quote} of p.receipts){
+        if(row.类型==='退款'&&row.日期>date)continue
+        if(!quote)return null
+        n+=row.类型==='退款'?-quote.value:quote.value
+      }
+    }else{
+      if(p.value===null)return null
+      n+=p.kind==='sale'?-p.value:p.value
+    }
   }
-  if(item.ended&&date>=item.a.end)n-=item.recovered
   return n
+}
+// Stock at the end of a calendar day. Retired devices keep their lifetime
+// average in the detail view, but leave the portfolio on the retirement date.
+function assetHolding(item,date){
+  const {a}=item
+  if(date<a.date||a.end&&date>=a.end)return undefined
+  const cost=costAt(item,date)
+  return cost===null?null:cost/(assetSpan(a.date,date)+1)
+}
+function assetDailyAt(items,date){
+  let owned=0,missing=0,subtotal=0
+  for(const item of items){
+    const value=assetHolding(item,date)
+    if(value===undefined)continue
+    owned++
+    if(value===null)missing++
+    else subtotal+=value
+  }
+  return {date,owned,missing,subtotal,value:missing?null:subtotal}
+}
+function assetEvents(items,end){
+  const events=new Map()
+  function add(item,date,label){
+    if(!date||date<item.a.date||date>end||item.a.end&&date>item.a.end)return
+    if(!events.has(date))events.set(date,[])
+    events.get(date).push({id:item.a.id,name:item.a.name,label})
+  }
+  for(const item of items){
+    add(item,item.a.date,'购入')
+    add(item,item.a.end,item.sale?'转卖':'退役')
+    for(const p of item.parts){
+      if(p.kind==='extra'&&p.role!=='installment'&&!(p.included&&item.excess))add(item,p.date,expenseRoles[p.role])
+      for(const {row} of p.returns)add(item,row.日期,'退款')
+    }
+  }
+  return events
+}
+function assetDailyTimeline(items,end,span=90){
+  const first=items.map(i=>i.a.date).sort()[0]
+  if(!first||first>end)return []
+  const days=span?Math.min(span,assetSpan(first,end)):assetSpan(first,end)
+  const start=assetDate(end,-days),events=assetEvents(items,end)
+  const dates=new Set([start,end])
+  // Bound SVG size for long histories. Keep every change and both sides of
+  // a jump even if the surrounding quiet days are sampled less frequently.
+  const step=Math.max(1,Math.ceil(days/730))
+  for(let n=step;n<days;n+=step)dates.add(assetDate(start,n))
+  for(const date of events.keys())if(date>=start){
+    dates.add(date)
+    if(date>start)dates.add(assetDate(date,-1))
+  }
+  return [...dates].sort().map(date=>({...assetDailyAt(items,date),events:events.get(date)||[]}))
 }
 function assetTimeline(items,end){
   const start=items.filter(i=>i.days&&!i.missing).map(i=>i.a.date).sort()[0]||end

@@ -4,13 +4,73 @@ const {readFileSync}=require('node:fs')
 const {resolve}=require('node:path')
 const {runInNewContext}=require('node:vm')
 const code=readFileSync(resolve(__dirname,'../src/features/assets/model.js'),'utf8')
-const {assetModel,assetTotals,assetTimeline,costAt,validateAsset}=runInNewContext(code+'\n;({assetModel,assetTotals,assetTimeline,costAt,validateAsset})')
+const {assetModel,assetTotals,assetTimeline,costAt,validateAsset,assetDailyAt,assetDailyTimeline}=
+  runInNewContext(code+'\n;({assetModel,assetTotals,assetTimeline,costAt,validateAsset,assetDailyAt,assetDailyTimeline})')
 const base={id:'test',name:'Device',category:'Other',date:'2026-03-07',price:100,currency:'CNY',links:[],saleLinks:[],extras:[]}
 const fx={status:()=>({q:true}),quote:(r,to)=>r.币种===to?{value:Math.round(+r.金额*100)}:
   r.币种==='USD'&&to==='CNY'&&r.日期>='2026'?{value:Math.round(+r.金额*(+r.汇率||7)*100)}:
   r.折算日期&&to==='USD'&&r.币种==='CNY'?{value:Math.round(+r.金额*100/7)}:null}
 const bill={id:'bill',日期:'2026-03-08',类型:'支出',金额:'30.00',币种:'USD',汇率:'7.2',状态:'已入账'}
 const make=(rows=[],currency='CNY')=>assetModel({today:()=>'2026-03-10',rows,base:currency,fx}).evaluate
+
+test('on-hand cost includes idle devices, drops retirements and never counts future purchases',()=>{
+  const old=make()({...base,end:'2026-03-09',sale:10})
+  const idle=make()({...base,price:36,id:'second',idle:true})
+  const future=make()({...base,id:'future',date:'2026-05-01'})
+  const items=[old,idle,future]
+  const history=assetDailyTimeline(items,'2026-03-10')
+  assert.deepEqual(Array.from(history,p=>p.value),[13600,6800,1200,900])
+  assert.equal(history[2].events[0].label,'转卖')
+  assert.equal(history[2].owned,1)
+  assert.equal(assetTotals(items).daily,900)
+  assert.equal(old.daily,3000)
+  assert.equal(assetTotals(items).cost,12600)
+  assert.equal(assetDailyAt([old],'2026-03-09').value,0)
+  assert.equal(assetDailyTimeline([future],'2026-03-10').length,0)
+})
+
+test('foreign-currency repairs and refunds take effect on the right day, and principal is never an expense again',()=>{
+  const rows=[bill,{...bill,id:'credit',日期:'2026-03-10',类型:'退款',金额:'10',汇率:'7.1'}]
+  const item=make(rows)({...base,extras:[
+    {name:'instalment',role:'installment',amount:40,links:[],included:true,date:'2026-03-09'},
+    {name:'repair',role:'repair',amount:30,links:['bill','credit'],currency:'USD',sync:true,date:'2026-03-08'}]})
+  const history=assetDailyTimeline([item],'2026-03-10')
+  assert.deepEqual(Array.from(history,p=>p.value),[10000,31600/2,31600/3,24500/4])
+  assert.deepEqual(Array.from(history,p=>p.events[0]?.label),['购入','维修',undefined,'退款'])
+  assert.equal(item.daily,history.at(-1).value)
+})
+
+test('a later missing rate does not rewrite earlier days or make a subtotal a total',()=>{
+  const other=make()({...base,id:'b'})
+  const expense={name:'case',amount:8,currency:'XYZ',links:[],date:'2026-03-09'}
+  const missing=make()({...base,extras:[expense]})
+  const h=assetDailyTimeline([missing,other],'2026-03-10')
+  assert.equal(h[1].value,10000)
+  assert.equal(h[2].value,null)
+  assert.equal(h[3].subtotal,2500)
+  assert.equal(h[3].missing,1)
+  const later=make()({...base,extras:[{...expense,date:'2026-03-20'}]})
+  assert.equal(later.additions,0)
+  assert.equal(later.daily,2500)
+  assert.equal(assetDailyAt([later],'2026-03-10').value,later.daily)
+})
+
+test('day windows include their baseline across leap days and preserve jump dates in long histories',()=>{
+  const item=make()({...base,date:'2000-01-01',extras:[{name:'service',amount:4,links:[],date:'2024-02-29'}]})
+  const h=assetDailyTimeline([item],'2024-03-10',30)
+  assert.equal(h.length,31)
+  assert.equal(h[0].date,'2024-02-09')
+  const long=assetDailyTimeline([item],'2026-03-10',0)
+  assert.ok(long.length<740)
+  for(const date of ['2000-01-01','2024-02-28','2024-02-29','2026-03-10'])assert.ok(long.some(p=>p.date===date))
+})
+
+test('a missing sale quote only affects the lifetime result, never historical on-hand cost',()=>{
+  const sold=make()({...base,end:'2026-03-10',sale:20,saleCurrency:'XYZ'})
+  assert.equal(sold.cost,null)
+  assert.equal(assetDailyAt([sold],'2026-03-09').value,10000/3)
+  assert.equal(assetDailyAt([sold],'2026-03-10').value,0)
+})
 
 test('calendar dates include purchase and retirement days, with a fixed net cost after sale',()=>{
   const i=make()({...base,end:'2026-03-08',sale:5,saleCurrency:'USD',target:10})
