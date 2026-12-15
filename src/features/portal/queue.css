@@ -26,3 +26,85 @@
   #today .ob-event .ob-event-main{gap:9px}
   .ob-event-links{margin-left:calc(var(--time-rail) + 9px)}
 }
+.fl-task-name{min-width:0;line-height:1.4;overflow-wrap:anywhere}
+.fl-task-name small{display:block;text-wrap:balance;font-size:12px;color:var(--muted);margin-top:2px;font-weight:450}
+#fl-list>button:has(.fl-task-name small){max-height:none;flex:none;padding-block:7px}
+#fl-list>button>b{font-variant-numeric:tabular-nums}
+#fl-list>button>.fl-i{flex:none;width:15px}
+.fl-brief[hidden]+.fl-tasks{container:queue / inline-size;padding-block:14px 12px}
+.fl-brief[hidden]+.fl-tasks #fl-list{margin-top:6px}
+.fl-brief[hidden]+.fl-tasks .fl-clear{padding-block:8px}
+.fl-brief[hidden]+.fl-tasks #fl-list>button{flex:none;min-height:46px;padding-block:6px}
+#today .fl-brief[hidden]+.fl-tasks .ob-event-main{min-height:54px;padding-block:7px}
+
+/* With no current brief, use the available width instead of stretching
+   a list designed for a narrow column across the entire page. */
+@container queue (min-width:560px){
+  #today #fl-list:not(:has(>:only-child)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px;align-items:stretch}
+  #today #fl-list>:is(button,.ob-event){min-width:0;border-top:0}
+  #today #fl-list>button{min-height:54px;max-height:none;gap:10px}
+  #today #fl-list:not(.fl-lead)>:is(button,.ob-event):nth-child(n+3){border-top:1px solid var(--line)}
+  #today #fl-list>.fl-review,#today #fl-list>.fl-clear{grid-column:1/-1}
+  #today #fl-list>.fl-review{margin:0;padding-bottom:4px}
+  #today #fl-list.fl-lead>.ob-event{
+    grid-column:1;grid-row:1/span 2;align-content:center;border-inline-end:1px solid var(--line);
+    padding-inline-end:24px;margin-block:5px
+  }
+  #today #fl-list.fl-lead>.ob-event .ob-event-main{
+    grid-template-columns:minmax(0,1fr) 16px;row-gap:5px;min-height:88px
+  }
+  #fl-list.fl-lead .ob-event-time{
+    grid-column:1;align-items:center;justify-content:flex-start;flex-direction:row;
+    gap:6px;border:0;font-weight:600
+  }
+  #fl-list.fl-lead .ob-event-time:before{content:"";width:6px;height:6px;background:currentColor;border-radius:50%}
+  #fl-list.fl-lead .ob-event-title{grid-column:1}
+  #fl-list.fl-lead .ob-event-title strong{
+    font-size:17px;line-height:1.4;white-space:normal;overflow-wrap:anywhere;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical
+  }
+  #fl-list.fl-lead .ob-event-main>.fl-i{grid-area:1/2/3}
+  #fl-list.fl-lead .ob-event-links{margin:0}
+  #today #fl-list.fl-lead>button:nth-child(n+3){border-top:1px solid var(--line)}
+  #today #fl-list.fl-lead>button:nth-child(4):last-child{grid-column:1/-1}
+}
+@container queue (min-width:850px){
+  #today #fl-list.fl-lead:has(>:nth-child(4)){grid-template-columns:minmax(0,1.15fr) repeat(2,minmax(0,1fr));column-gap:30px}
+  #today #fl-list.fl-lead:has(>:nth-child(4))>button:nth-child(3){border-top:0}
+  #today #fl-list.fl-lead>button:nth-child(4):last-child{grid-column:2/-1}
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  #fl-list :is(.ob-event-main,button)>.fl-i{transition:transform .16s var(--ease),color .16s}
+  #fl-list :is(.ob-event-main,button):hover>.fl-i{transform:translateX(2px);color:var(--accent)}
+}
+
+/* Keep the next decision and its queues together beside the daily brief. */
+.fl-brief:not([hidden])+.fl-tasks{
+  container:sidebar / inline-size;padding:15px clamp(14px,1.5vw,22px) 12px
+}
+@container sidebar (min-width:300px){
+  #today #fl-list:is(.fl-lead,.fl-queues){
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px;
+    margin-top:4px;align-items:stretch
+  }
+  #today #fl-list.fl-queues>.fl-review{grid-column:1/-1}
+  #today #fl-list.fl-queues>button:nth-of-type(-n+2){border-top:0}
+  #fl-list.fl-lead>.ob-event{grid-column:1/-1;--time-rail:69px}
+  #today #fl-list:is(.fl-lead,.fl-queues)>.ob-event .ob-event-main{padding-block:8px;min-height:58px}
+  #today #fl-list:is(.fl-lead,.fl-queues)>button{
+    gap:7px;font-size:14px;min-height:57px;max-height:none;padding-block:7px;
+    border-top:1px solid var(--line)
+  }
+  #fl-list.fl-lead>button:nth-child(4):last-child,
+  #fl-list.fl-queues>button:last-of-type:nth-of-type(odd){grid-column:1/-1}
+  #fl-list:is(.fl-lead,.fl-queues)>button>.fl-chip{width:28px;height:28px}
+  #fl-list:is(.fl-lead,.fl-queues)>button>.fl-chip svg{width:16px;height:16px}
+  #fl-list:is(.fl-lead,.fl-queues) .fl-task-name small{font-size:12px}
+}
+@container sidebar (min-width:300px) and (max-width:389px){
+  #today #fl-list:is(.fl-lead,.fl-queues){column-gap:15px}
+  #today #fl-list:is(.fl-lead,.fl-queues)>button{gap:6px}
+  #fl-list:is(.fl-lead,.fl-queues)>button>.fl-i{display:none}
+  #fl-list:is(.fl-lead,.fl-queues)>button>.fl-chip{width:24px;height:24px;border-radius:7px}
+  #fl-list:is(.fl-lead,.fl-queues)>button>b{font-size:15px}
+}

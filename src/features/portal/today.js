@@ -49,7 +49,7 @@ const portal=(()=>{
       </div>
       <div class="fl-panel fl-tasks">
         <div class="fl-row"><h2>优先处理</h2><div class="fl-links"><button id="fl-past" hidden>近七日简报</button><a href="#checks">账户提醒 ${next}</a></div></div>
-        <div id="fl-list"></div><button id="fl-expand" hidden></button>
+        <div id="fl-list"></div><button id="fl-expand" aria-controls="fl-list" hidden></button>
       </div>
     </div>
     <div class="fl-row fl-label"><h2 id="fl-group-title">我的近况</h2><div class="fl-utils"><button id="fl-sources" aria-haspopup="dialog" aria-controls="fl-inspect"><i></i><span>数据状态</span></button><button id="fl-edit">${svg('M4 6h4m5 0h7M4 18h7m5 0h4M8 4h5v4H8zM11 16h5v4h-5z')}我想关注</button><button id="fl-refresh" aria-label="刷新" title="重新读取本机数据">${svg('M20 11a8 8 0 1 0-1 5M20 4v7h-7')}刷新</button></div></div>
@@ -141,6 +141,7 @@ const portal=(()=>{
   find('refresh').onclick=()=>{finance.refresh();show()}
   function welcome(){
     const now=new Date(),day=today(displayZone,now),hour=+time(now).slice(0,2)
+    root.classList.toggle('fl-night',hour<6||hour>=20)
     find('hello').textContent=hour<5?'夜深了':hour<11?'早上好':hour<14?'中午好':hour<18?'下午好':'晚上好'
     find('date').innerHTML=`${dateLabel(day)}，星期${'日一二三四五六'[new Date(day).getUTCDay()]}<span> · ${esc(zoneName(displayZone))}时间</span>`
   }
@@ -280,8 +281,8 @@ const portal=(()=>{
     const {actions}=actionDay()
     const apple=appleTasks.summary()
     const work=[
-      ['apple',apple.label,apple.count,'apple'],
-      ['career','已过截止的投递待核对',jobs?.overdue,'expired'],
+      ['apple','提醒事项',apple.count,'apple',apple.detail],
+      ['career','投递待核对',jobs?.overdue,'expired','截止时间已过'],
       ['meals','饮食同步冲突',health?.conflicts,'health/meals'],
       ['choices',choices[0]&&choices.length===1?choices[0]:'选择返现类别',choices.length,'checks'],
       ['payments','信用账户还款',counts.payments,'checks'],
@@ -296,9 +297,17 @@ const portal=(()=>{
     box.replaceChildren()
     const expand=find('expand')
     const count=actions.length+work.length
-    expand.hidden=count<=4
-    expand.textContent=expanded?'收起':`另有 ${Math.max(0,count-4)} 项待办`
-    expand.setAttribute('aria-expanded',String(expanded))
+    // Keep a single urgent event and its four related queues in one view.
+    // The order is identical for a full-width panel, sidebar and keyboard.
+    const limit=actions.length===1?5:4
+    const shown=expanded?count:Math.min(limit,count)
+    const primary=actions.slice(0,shown)
+    const queues=work.slice(0,shown-primary.length)
+    box.classList.toggle('fl-lead',primary.length===1&&queues.length>=2&&queues.length<=4)
+    box.classList.toggle('fl-queues',!primary.length&&queues.length>=2)
+    expand.hidden=count<=limit
+    expand.textContent=expanded?'收起':'再看 '+Math.max(0,count-limit)+' 项'
+    expand.setAttribute('aria-expanded',String(expanded&&count>limit))
     if(review.total&&count<=2){
       const info=document.createElement('div')
       info.className='fl-review'
@@ -307,12 +316,13 @@ const portal=(()=>{
         <small>按账户所在地计算，已豁免的费用除外</small>`
       box.append(info)
     }
-    for(const row of actions.slice(0,expanded?undefined:4))box.append(eventRow(row))
-    for(const [kind,title,n,target] of work.slice(0,expanded?work.length:Math.max(0,4-actions.length))){
+    for(const row of primary)box.append(eventRow(row))
+    for(const [kind,title,n,target,detail] of queues){
       const btn=document.createElement('button')
-      const text=esc(title)
       btn.dataset.keep=kind+':'+target
-      btn.innerHTML=`<span class="fl-chip fl-${kind}">${svg(actionIcons[kind])}</span>${text}<b>${n}</b>${next}`
+      btn.innerHTML=`<span class="fl-chip fl-${kind}">${svg(actionIcons[kind])}</span>
+        <span class="fl-task-name">${esc(title)}${detail?'<small>'+esc(detail)+'</small>':''}</span>
+        <b>${n}</b>${next}`
       btn.onclick=()=>{
         if(target==='apple')return appleTasks.open()
         if(target==='expired')return careerView.open('expired')

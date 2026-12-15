@@ -32,8 +32,8 @@ const appleTasks=(()=>{
   function summary(){
     const rows=items()
     const a=rows.filter(r=>r.group==='today').length,b=rows.filter(r=>r.group==='late').length
-    const label=[a&&('今天 '+a+' 项'),b&&('此前到期 '+b+' 项')].filter(Boolean).join(' · ')
-    return {count:a+b,label:label?'提醒事项 · '+label:'苹果提醒事项',total:rows.length}
+    const detail=[a&&('今天 '+a),b&&('逾期 '+b)].filter(Boolean).join(' · ')
+    return {count:a+b,detail,total:rows.length}
   }
   function render(){
     const box=el('Rows'),more=el('More')
@@ -84,7 +84,7 @@ const appleTasks=(()=>{
     el('Feedback').textContent=data.status==='denied'?'在系统设置的「隐私与安全性」中允许访问提醒事项。':
       data.status==='ok'?'':'暂时无法读取苹果提醒事项，请稍后刷新。'
     const stats=summary(),old=list.value
-    el('Totals').textContent=data.status!=='ok'?'等待连接':(stats.count?stats.label.split(' · ').slice(1).join(' · ')+' · ':'')+'共 '+stats.total+' 项'
+    el('Totals').textContent=data.status!=='ok'?'等待连接':(stats.count?stats.detail+' · ':'')+'共 '+stats.total+' 项'
     list.replaceChildren(new Option('所有清单',''))
     for(const name of [...new Set((data.items||[]).map(r=>r.list))].sort())list.append(new Option(name,name))
     if(restoreList&&data.status==='ok'){

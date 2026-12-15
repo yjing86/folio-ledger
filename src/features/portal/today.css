@@ -89,6 +89,37 @@
 #fl-moments li{display:grid;gap:2px;padding-right:13px}
 #fl-moments li+li{padding-left:15px;border-left:1px solid var(--brief-line)}
 #fl-moments time{font-size:18px;letter-spacing:-.02em;font-weight:600;color:var(--brief-title)}
+/* A summary has no read toggle. Keep its history link on the title line. */
+.fl-brief:has(#fl-marks:empty){
+  padding-top:17px;padding-bottom:13px;min-height:240px
+}
+.fl-brief:has(#fl-marks:empty) .fl-brow{padding-inline-end:84px;min-height:26px;flex-wrap:wrap;gap:4px 8px}
+.fl-brief:has(#fl-marks:empty) .fl-tools{
+  position:absolute;inset:13px 18px auto auto;width:auto;margin:0;padding:0;
+  border:0;color:var(--brief-text)
+}
+.fl-brief:has(#fl-marks:empty) #fl-story{padding-block:14px 7px}
+#today .fl-brief:has(#fl-marks:empty) .fl-scene{width:max(106%,490px);right:-3%;bottom:0}
+.fl-brief:has(#fl-marks:empty) #fl-story p{max-width:70%}
+.fl-brief:has(#fl-marks:empty) #fl-story>div{max-width:72%}
+@container brief (max-width:440px){
+  #today .fl-brief:has(#fl-marks:empty) #fl-story :is(h2,p,div){max-width:100%}
+  #today .fl-brief:has(#fl-marks:empty) .fl-scene{opacity:.24}
+}
+[data-mode=dark] .fl-night .fl-brief{--brief-sky:#192e52;--brief-floor:#14274b}
+[data-mode=dark] .fl-night .fl-sun{display:none}
+[data-mode=dark] .fl-night .fl-moon{display:inline}
+[data-mode=dark] .fl-night #fl-glow stop{stop-color:#d8e7ff}
+[data-mode=dark] .fl-night #fl-glow stop:nth-child(2){stop-opacity:.28}
+[data-mode=dark] .fl-night #fl-glow stop:nth-child(3){stop-opacity:.13}
+[data-mode=dark] .fl-night #fl-sky stop:first-child{stop-color:#becefc}
+[data-mode=dark] .fl-night #fl-sky stop:nth-child(2){stop-color:#8ea1d7}
+[data-mode=dark] .fl-night #fl-sky stop:nth-child(3){stop-color:#5669aa}
+[data-mode=dark] .fl-night #fl-sky stop:nth-child(4){stop-color:#243e78}
+[data-mode=dark] .fl-night #fl-sky stop:last-child{stop-color:#172c52}
+[data-mode=dark] .fl-night #fl-far stop:nth-child(2){stop-color:#979ed5}
+[data-mode=dark] .fl-night #fl-range stop:nth-child(2){stop-color:#6d7eba}
+[data-mode=dark] .fl-night #fl-lake stop:first-child{stop-color:#a2b7ee}
 .fl-brief:has(#fl-moments:not([hidden])) #fl-story{padding-bottom:12px}
 .fl-brief:has(#fl-moments:not([hidden])) .fl-tools{border:0;padding:0}
 .fl-brief:has(#fl-moments:not([hidden])) .fl-tools button{min-height:30px}
