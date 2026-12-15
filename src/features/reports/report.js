@@ -46,7 +46,7 @@
         往来净额:transfer,往来笔数:period.filter(r=>bucket(r)==='transfer').length,奖励小计:sum(rewards,signed),奖励编号:rewards.map(r=>r.id)})
     }
     el('annual-switch').innerHTML=unit()+'<button>查看明细 ↗</button><button class="fn-main" id="annual-settle">年度投资结算</button>'
-    el('annual-switch').querySelector('select').onchange=e=>{switchUnit(e.target.value);yearReport()}
+    el('annual-switch').querySelector('select').onchange=e=>{selectUnit(e.target.value);yearReport()}
     el('annual-switch').querySelector('button').onclick=()=>yearView(listed.at(-1)?.年份||'')
     el('annual-settle').onclick=()=>settle()
     el('annual-note').textContent=listed.length?'结余 = 普通收入 − 净支出 + 投资净收益。公积金提取、家庭支持等资金往来单列。投资按年结算。':'暂无该币种的已入账明细。'

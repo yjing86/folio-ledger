@@ -7,16 +7,20 @@
     const monthly=reportMode==='month'
     for(const b of document.querySelectorAll('[data-report]')){
       b.setAttribute('aria-pressed',String(b.dataset.report===reportMode))
-      b.onclick=()=>{reportMode=b.dataset.report;reportPage()}
+      b.onclick=()=>{reportMode=b.dataset.report;viewPrefs.save('report.mode',reportMode);reportPage()}
     }
     el('monthly-view').hidden=!monthly
     el('annual-view').hidden=monthly
     if(monthly)monthReport()
     else yearReport()
   }
-  function openMonth(period){
+  function openMonth(period,remember=true){
     selectedMonth=period===firstMonth()?'':period
     reportMode='month'
+    if(remember){
+      viewPrefs.save('report.mode',reportMode)
+      viewPrefs.save('report.period',selectedMonth,firstMonth())
+    }
     if(page==='#investments')reportPage()
     else location.hash='investments'
   }
@@ -43,7 +47,7 @@
     }
     yearSelect.onchange=()=>change(yearSelect.value+'-'+m,0)
     monthSelect.onchange=()=>change(y+'-'+monthSelect.value,1)
-    units.onchange=()=>{switchUnit(units.value);change(period,2)}
+    units.onchange=()=>{selectUnit(units.value);change(period,2)}
     controls.querySelector('.mr-today').onclick=()=>change(last,1)
     for(const button of controls.querySelectorAll('[data-step]'))button.onclick=()=>{
       const step=button.dataset.step
@@ -226,6 +230,7 @@
       '<div class="mr-pair mr-history">'+yearTrend(history)+spendCalendar(data)+'</div>'+monthTable(data)
     el('mr-baseline').onchange=e=>{
       comparisonCount=Number(e.target.value)
+      viewPrefs.save('report.baseline',e.target.value)
       monthReport()
       el('mr-baseline').focus({preventScroll:true})
     }
@@ -242,6 +247,7 @@
         window.scrollTo({top:0,behavior:reduced.matches?'instant':'smooth'})
       }else if(d.side){
         changeSide=d.side
+        viewPrefs.save('report.side',changeSide)
         root.querySelector('.mr-changes').outerHTML=monthChanges(data)
         root.querySelector('[data-side="'+changeSide+'"]').focus({preventScroll:true})
       }else if(b.classList.contains('mr-more')){

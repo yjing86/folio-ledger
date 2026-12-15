@@ -5,6 +5,7 @@
   const link=(to,label)=>'<button class="fn-link" data-go="'+to+'">'+label+' ↗</button>'
   const empty=title=>'<div class="fn-empty">'+title+'</div>'
   const firstMonth=()=>today().slice(0,7)
+  restoreReportViews()
   function periodData(list){
     const periods=[]
     const prefix=month?year+'-'+month:year
@@ -182,7 +183,13 @@
       '<details class="fn-analysis fn-try"><summary>收支试算 · 近三个月</summary>'+budgeting()+'</details>'
     bindRates(root)
     const choose=(selector,cb)=>{root.querySelector(selector).onchange=e=>{cb(e.target.value);overview()}}
-    choose('#fn-year',y=>year=y);choose('#fn-month',m=>month=m);choose('.fn-unit',switchUnit)
+    const period=()=>{
+      viewPrefs.save('overview.year',year,firstMonth())
+      viewPrefs.save('overview.month',month,firstMonth())
+    }
+    choose('#fn-year',y=>{year=y;period()})
+    choose('#fn-month',m=>{month=m;period()})
+    choose('.fn-unit',selectUnit)
     if(el('fn-impact')){
       const key='finance-scenario-v1:'+(combined?'ALL-':'')+currency
       try{

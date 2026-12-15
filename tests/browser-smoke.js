@@ -90,6 +90,33 @@ async page=>{
     assert(!await $('#ld-type').inputValue()&&!await $('#ld-year').inputValue(),'Cleared filters reappeared')
     await $('#ld-filter').click()
 
+    // Display filters persist on this origin. No typed keyword or record is stored.
+    await tab.goto(base.origin+'/#home')
+    await $('#fn-month').selectOption('01')
+    await $('#home .fn-unit').selectOption('ALL-USD')
+    await tab.reload()
+    assert(await $('#fn-month').inputValue()==='01'&&await $('#home .fn-unit').inputValue()==='ALL-USD','Overview filters reset')
+    await $('#fn-month').selectOption('')
+    await $('#home .fn-unit').selectOption('ALL-CNY')
+    await tab.goto(base.origin+'/#investments')
+    await $('#mr-baseline').selectOption('6')
+    await $('[aria-label="月报月份"]').selectOption('01')
+    await tab.reload()
+    assert(await $('#mr-baseline').inputValue()==='6'&&await $('[aria-label="月报月份"]').inputValue()==='01','Report period reset')
+    await $('[data-report="year"]').click()
+    await tab.reload()
+    await $('#annual-view').waitFor()
+    await $('[data-report="month"]').click()
+    if(await $('.mr-today').isEnabled())await $('.mr-today').click()
+    await $('#mr-baseline').selectOption('12')
+    await tab.goto(base.origin+'/#rewards')
+    const rewardPeriod=$('[aria-label="奖励年份"]')
+    await rewardPeriod.selectOption({index:1})
+    const chosen=await rewardPeriod.inputValue()
+    await tab.reload()
+    assert(chosen&&await rewardPeriod.inputValue()===chosen,'Reward year reset')
+    await rewardPeriod.selectOption('')
+
     const routes=['today','home','ledger','investments','cards','plan','points','rewards',
       'mail','mail/calendar','career','health','health/meals','assets','checks']
     const widths=[320,390,760,761,960,1280,1440]

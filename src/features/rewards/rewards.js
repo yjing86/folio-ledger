@@ -58,6 +58,10 @@
   }
 
   let rewardYear='',rewardBank=''
+  function saveRewardView(){
+    viewPrefs.save('rewards.year',rewardYear,firstMonth())
+    viewPrefs.save('rewards.bank',rewardBank,firstMonth())
+  }
   function rewardView(){
     const root=el('reward-body'),tools=el('reward-tools')
     const eligible=active.filter(isBankReward).sort((a,b)=>b.日期.localeCompare(a.日期))
@@ -80,8 +84,8 @@
     const wasOpen=root.querySelector('.fx-info')?.open
     tools.innerHTML='<select aria-label="奖励年份">'+opt('','全部年份',rewardYear)+years.map(y=>opt(y,y+' 年',rewardYear)).join('')+
       '</select>'+unit()+'<button class="fn-main">查看明细 ↗</button>'
-    tools.querySelector('select').onchange=e=>{rewardYear=e.target.value;rewardBank='';rewardView()}
-    tools.querySelector('.fn-unit').onchange=e=>{switchUnit(e.target.value);rewardView()}
+    tools.querySelector('select').onchange=e=>{rewardYear=e.target.value;rewardBank='';saveRewardView();rewardView()}
+    tools.querySelector('.fn-unit').onchange=e=>{selectUnit(e.target.value);rewardView();saveRewardView()}
     tools.querySelector('button').disabled=!paid.length
     if(previousFocus)tools.querySelector('[aria-label="'+previousFocus+'"]')?.focus({preventScroll:true})
     if(!paid.length){
@@ -89,7 +93,7 @@
       if(eligible.length){
         const reset=document.createElement('button')
         reset.className='fn-link';reset.textContent='查看全部年份和币种'
-        reset.onclick=()=>{rewardYear='';switchUnit('ALL-CNY');rewardView()}
+        reset.onclick=()=>{rewardYear='';rewardBank='';saveRewardView();selectUnit('ALL-CNY');rewardView()}
         root.querySelector('.fn-empty').append(reset)
       }
       return
@@ -184,6 +188,7 @@
     }
     function pick(i){
       rewardBank=groups[i]?.bank===rewardBank?'':groups[i]?.bank||''
+      saveRewardView()
       selectBank()
       motion(sections,[{opacity:.45,translate:'0 4px'},{opacity:1,translate:'0 0'}],180)
     }

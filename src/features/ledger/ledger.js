@@ -319,7 +319,7 @@ const finance = (() => {
     else location.hash='ledger'
   }
   function showEvidence({start,end,view:kind}){
-    if(kind==='month')return openMonth(start.slice(0,7))
+    if(kind==='month')return openMonth(start.slice(0,7),false)
     const draft=kind==='pending'
     const matches=rows.filter(r=>r.日期>=start&&r.日期<=end&&r.状态===(draft?'待确认':'已入账')&&
       (draft||kind==='all'||(kind==='unpriced'?!fx.quote(r,'CNY'):bucket(r)===kind)))
@@ -348,6 +348,10 @@ const finance = (() => {
     return [...primaryCodes,...[...extra].filter(code=>quotes.some(q=>Object.hasOwn(q.rates,code))).sort()]
   }
   const opt=(v,l,w)=>'<option value="'+esc(v)+'" '+(v===w?'selected':'')+'>'+esc(l)+'</option>'
+  function selectUnit(value){
+    switchUnit(value)
+    viewPrefs.save('finance.unit',value)
+  }
   function unit(periodYear=page==='#home'?year:''){
     const selected=combined?'ALL-'+currency:currency
     const options=periodYear&&periodYear<'2026'?['CNY']:convertedCodes()
@@ -362,6 +366,23 @@ const finance = (() => {
   /* @include features/reports/monthly.js */
   /* @include features/reports/report.js */
   /* @include features/dashboard/dashboard.js */
+  // Restore only explicit display choices. An evidence link can temporarily
+  // open a different month without changing the next visit's starting page.
+  function restoreReportViews(){
+    const period=firstMonth()
+    const valid=yearsList()
+    year=viewPrefs.pick('overview.year',valid,period.slice(0,4),period)
+    month=viewPrefs.read('overview.month',v=>typeof v==='string'&&/^(0[1-9]|1[0-2])$/.test(v),'',period)
+    selectedMonth=viewPrefs.read('report.period',v=>typeof v==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(v)&&
+      v<period&&v>=valid.at(-1)+'-01','',period)
+    reportMode=viewPrefs.pick('report.mode',['month','year'],'month')
+    comparisonCount=Number(viewPrefs.pick('report.baseline',['1','3','6','12'],'12'))
+    changeSide=viewPrefs.pick('report.side',['expense','income'],'expense')
+    rewardYear=viewPrefs.pick('rewards.year',valid,'',period)
+    rewardBank=viewPrefs.read('rewards.bank',v=>typeof v==='string'&&v.length<=200,'',period)
+    const unit=viewPrefs.pick('finance.unit',[...codes(),...convertedCodes().map(c=>'ALL-'+c)],'ALL-CNY')
+    if(unit!=='ALL-CNY')switchUnit(unit)
+  }
   const devices=createInventory({rows:()=>rows.map(deviceRow),categoryGroup,fmt,cents,fx,today,iso,esc,view,rateBar,paintRate,codes})
   function show(hash,refreshing=false){
     page=hash
