@@ -33,6 +33,7 @@ src/lib/write-gate.js
 src/lib/views.js
 tests/views.test.js
 README.md
+docs/guide.md
 package.json
 catalog/us-debit.json
 scripts/assets.py

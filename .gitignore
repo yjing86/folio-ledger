@@ -3,6 +3,8 @@
 *
 !/.gitignore
 !/README.md
+!/docs/
+!/docs/guide.md
 !/package.json
 !/catalog/
 !/catalog/us-debit.json
