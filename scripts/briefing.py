@@ -118,16 +118,73 @@ def check_evidence(entry):
     check_text(evidence['next'], 48)
 
 
+def check_sections(data, day):
+    """An author can arrange verified panels, never add markup or executable actions."""
+    sources = {f'item:{i}' for i in range(len(data['items']))}
+    sources.update(f'block:{i}' for i in range(len(data.get('blocks', []))))
+    cards = sources | {'finance', 'meals', 'career'}
+    sections = data.get('sections', [])
+    if not isinstance(sections, list) or len(sections) > 6:
+        raise ValueError('首页最多六组。')
+    used = set()
+    for part in sections:
+        if not isinstance(part, dict) or not {'title', 'cards'} <= part.keys() <= {'title', 'cards', 'wide'}:
+            raise ValueError('请指定分组标题和内容。')
+        check_text(part['title'], 22)
+        keys = part['cards']
+        if (not isinstance(keys, list) or not 1 <= len(keys) <= 3 or
+                any(not isinstance(k, str) or k not in cards or k in used for k in keys)
+                or len(set(keys)) != len(keys)):
+            raise ValueError('首页分组只能选用一至三个已有内容，每项只能出现一次。')
+        if 'wide' in part and (len(keys) != 2 or part['wide'] not in keys):
+            raise ValueError('仅能加宽双栏中的一个内容。')
+        used.update(keys)
+    if sections and not {k for k in sources if k.startswith('item:')} <= used:
+        raise ValueError('请为每条决定保留位置。')
+
+    def timestamp(value):
+        try:
+            at = datetime.fromisoformat(value)
+            if (at.tzinfo is not None and at.isoformat(timespec='minutes') == value
+                    and abs((at.date() - day).days) <= 1):
+                return at
+        except (TypeError, ValueError):
+            pass
+        raise ValueError('关键时刻请用带时区偏移的 ISO 日期和时间，精确到分钟。')
+
+    expires = data.get('expires', {})
+    if not isinstance(expires, dict):
+        raise ValueError('请按内容分别设置失效时间。')
+    for key, value in expires.items():
+        if key not in sources and not (key == 'summary' and 'summary' in data):
+            raise ValueError('失效时间未对应到内容。')
+        timestamp(value)
+    moments = data.get('moments', [])
+    if not isinstance(moments, list) or len(moments) > 3:
+        raise ValueError('首屏最多保留三个关键时刻。')
+    last = None
+    for m in moments:
+        if not isinstance(m, dict) or set(m) != {'at', 'label'}:
+            raise ValueError('请核对关键时刻。')
+        check_text(m['label'], 14)
+        at = timestamp(m['at'])
+        if last and at <= last:
+            raise ValueError('关键时刻须按实际发生顺序排列。')
+        last = at
+
+
 def validate(data, day):
-    if (not isinstance(data, dict) or not {'date', 'items'} <= data.keys() <= {'date', 'items', 'blocks', 'order', 'summary'}
+    allowed = {'date', 'items', 'blocks', 'order', 'summary', 'sections', 'moments', 'expires'}
+    if (not isinstance(data, dict) or not {'date', 'items'} <= data.keys() <= allowed
             or data['date'] != day.isoformat()):
-        raise ValueError('请提交当天的 date 和 items，可附 summary、blocks 和 order。')
+        raise ValueError('请提交当天的 date、items 和支持的首页内容。')
     items = data['items']
     if not isinstance(items, list) or len(items) > 3:
         raise ValueError('只保留最多三件要事。')
     blocks = data.get('blocks', [])
     if not isinstance(blocks, list) or len(blocks) > 6:
         raise ValueError('最多允许六个简报区块。')
+    check_sections(data, day)
     if 'order' in data:
         order = data['order']
         if (not isinstance(order, list) or len(order) != len(SNAPSHOTS)
@@ -200,10 +257,14 @@ def save(data):
     path = folder / (report['date'] + '.json')
     if path.is_symlink():
         raise ValueError('不覆盖简报链接。')
-    if path.exists() and 'summary' in data:
+    if path.exists() and ('summary' in data or 'sections' in data):
         previous = read_day(now.date(), now)
-        # The item identity is used for saved decisions, not for the live lead.
-        if previous and all(data.get(k) == previous.get(k) for k in ('items', 'blocks', 'order')):
+        # Changes to visual material must not reset a user's decisions or ticks.
+        def lists(edition):
+            return [(i, block) for i, block in enumerate(edition.get('blocks', []))
+                    if block['type'] == 'checklist']
+
+        if previous and previous['items'] == data['items'] and lists(previous) == lists(data):
             report['updatedAt'] = report['generatedAt']
             report['generatedAt'] = previous['generatedAt']
     with NamedTemporaryFile('w', encoding='utf-8', dir=folder, delete=False) as stream:
@@ -273,7 +334,7 @@ def read_day(day: date, now: datetime):
         raw = report['updatedAt']
         updated = datetime.fromisoformat(raw) if isinstance(raw, str) else None
         if (not updated or not updated.tzinfo or updated < stamp or updated > now or
-                updated.astimezone(now.tzinfo).date() != day or 'summary' not in report
+                updated.astimezone(now.tzinfo).date() != day or not ('summary' in report or 'sections' in report)
                 or updated.isoformat(timespec='seconds') != raw):
             raise ValueError('简报更新时间异常。')
     validate({k: v for k, v in report.items() if k not in ('generatedAt','updatedAt')}, day)

@@ -40,6 +40,44 @@ class BriefingTests(unittest.TestCase):
         settings.start()
         self.addCleanup(settings.stop)
 
+    def test_sections_roundtrip_and_keep_existing_action_keys(self):
+        saved = briefing.save(self.payload)
+        self.now += timedelta(minutes=10)
+        data = dict(self.payload, blocks=[self.trend], sections=[
+            dict(title='午饭前', cards=['item:0', 'meals'], wide='meals'),
+            dict(title='最近几周', cards=['block:0', 'finance'])],
+            moments=[dict(at='2028-02-29T20:00-08:00', label='核对记录'),
+                     dict(at='2028-03-01T14:30+08:00', label='准备出门')],
+            expires={'item:0': '2028-03-01T18:00+08:00'})
+        revised = briefing.save(data)
+        self.assertEqual(revised['generatedAt'], saved['generatedAt'])
+        self.assertNotEqual(revised['updatedAt'], saved['generatedAt'])
+        self.assertEqual(briefing.load_today(), revised)
+        self.now += timedelta(minutes=4)
+        replaced = briefing.save(dict(data, items=[dict(self.item, title='核对其他记录')]))
+        self.assertNotEqual(replaced['generatedAt'], revised['generatedAt'])
+
+    def test_invalid_layout_cannot_inject_markup_hide_decisions_or_repeat_a_live_panel(self):
+        saved = briefing.save(self.payload)
+        for section in [{'title': '<button>', 'cards': ['item:0']}, {'title': '安排', 'cards': []},
+                        {'title': '安排', 'cards': ['item:0', 'item:0']},
+                        {'title': '安排', 'cards': ['item:0', 'block:0']},
+                        {'title': '安排', 'cards': ['item:0'], 'wide': 'item:0'},
+                        {'title': '安排', 'cards': ['finance', 'meals']},
+                        {'title': '安排', 'cards': ['item:0'], 'onload': 'go()'},
+                        {'title': '安排', 'cards': ['item:0', {}]}]:
+            with self.assertRaises(ValueError):
+                briefing.save(dict(self.payload, sections=[section]))
+        for timing in [dict(expires={'summary': '2028-03-01T17:55+08:00'}),
+                       dict(expires={'item:0': '2028-03-01T17:55'}),
+                       dict(moments=[dict(at='2028-02-01T07:00+08:00', label='准备')]),
+                       dict(moments=[dict(at='2028-03-01T08:00+08:00', label='原始体重')]),
+                       dict(moments=[dict(at='2028-03-01T08:00-08:00', label='核对'),
+                                     dict(at='2028-03-01T16:00+08:00', label='更早')])]:
+            with self.assertRaises(ValueError):
+                briefing.save(dict(self.payload, **timing))
+        self.assertEqual(briefing.load_today(), saved)
+
     def test_life_summary_has_no_outcome_and_preserves_the_day(self):
         saved = briefing.save(self.payload)
         summary = dict(area='life',title='趁午休出去走走',body='今天傍晚有雨，把散步放到午饭后。',
