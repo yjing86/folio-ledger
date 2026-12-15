@@ -4,7 +4,10 @@ const config = /*app-config*/null
 const bookStore={
   ...createWriteGate({locks:navigator.locks,space:config.demo?'demo':'personal',notify:message=>alert(message)}),
   getItem(k){return window['localStorage'].getItem((config.demo?'folio-demo:':'')+k)},
-  setItem(k,v){window['localStorage'].setItem((config.demo?'folio-demo:':'')+k,v)},
+  setItem(k,v){
+    window['localStorage'].setItem((config.demo?'folio-demo:':'')+k,v)
+    if(!config.demo)window.dispatchEvent(new CustomEvent('orbit:stored',{detail:k}))
+  },
   watch(handler){
     window.addEventListener('storage',event=>{
       if(!event.key)return handler({key:null})

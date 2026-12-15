@@ -9,6 +9,17 @@
   function sources(){
     const rows=[]
     function add(label,href,state,summary,detail){ rows.push({label,href,state,summary,detail}) }
+    const mirror=typeof continuityView!=='undefined'&&continuityView.status()
+    if(mirror&&mirror.state!=='disabled'){
+      const issue={available:'本机有未补入的记录',conflict:'有两份不同的记录，已暂停覆盖',failed:'未能核实本机副本，请重新读取'}[mirror.state]
+      if(issue||mirror.updated)add('浏览器记录','#checks',issue?'attention':'ok',issue?'待核对':'本机已保存',
+        issue||'最近变更 '+sourceDate(mirror.updated))
+      if(mirror.published){
+        const pending=Date.parse(mirror.updated)>Date.parse(mirror.asOf)
+        add('手机查询','#today',mirror.incomplete?'attention':pending?'wait':'ok',
+          mirror.incomplete?'有缺项':pending?'有新改动待同步':'已回读','数据截至 '+sourceDate(mirror.asOf))
+      }
+    }
     add('本月账本','#ledger',ledger.warning||ledger.unpriced?'attention':'ok',
       ledger.warning?'暂停写入':ledger.unpriced?'缺少汇率':'已读取',
       ledger.warning||(ledger.unpriced?`${ledger.unpriced} 笔暂未计入人民币合计`:'已合并本机账本和浏览器修改'))
@@ -61,6 +72,7 @@
     if(!inspect.open)return
     find('observed').textContent=busy?'正在重新读取…':local?stamp+' · '+zoneName(displayZone)+'时间':'离线文件仅显示本机账本'
     find('recheck').disabled=busy
+    find('copy').hidden=continuityView.status().state!=='available'
     const list=find('sources-list'),active=list.contains(document.activeElement)?document.activeElement.dataset.source:null
     const html=rows.map(({label,href,state,summary,detail})=>`<a href="${href}" data-level="${state}" data-source="${label}">
       <span><b>${label}</b><small>${esc(detail)}</small></span><strong>${summary}</strong>${next}</a>`).join('')
@@ -74,4 +86,6 @@
   find('dismiss').onclick=()=>inspect.close()
   inspect.onclick=e=>{if(e.target===inspect||e.target.closest('a'))inspect.close()}
   find('backup').onclick=()=>{inspect.close();portalTransfer.open()}
-  find('recheck').onclick=()=>find('refresh').click()
+  find('copy').onclick=()=>continuityView.restore()
+  find('recheck').onclick=()=>{continuityView.recheck();find('refresh').click()}
+  window.addEventListener('orbit:copy',()=>{if(visible)sourceStatus(find('refresh').hasAttribute('aria-busy'))})

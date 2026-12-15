@@ -2,6 +2,7 @@
 ;(()=>{
   if(location.protocol!=='http:' || location.hostname!=='127.0.0.1')return
   const loaded=/*orbit-contract:1*/null
+  if(typeof continuityView!=='undefined')continuityView.start(loaded)
   const restart='请先保留未保存的内容，再关闭旧的 Orbit 服务，双击「启动 Orbit.command」并刷新本页。'
   const refresh='请先保留未保存的内容，再刷新本页。'
   function message(current){

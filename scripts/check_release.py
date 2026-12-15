@@ -46,6 +46,9 @@ scripts/ical.mjs
 scripts/reminders.swift
 scripts/reminders.plist
 scripts/apple.mjs
+scripts/continuity.mjs
+tests/continuity.test.mjs
+src/features/portal/continuity.js
 src/features/reminders/apple.js
 tests/apple.test.mjs
 tests/ical.test.mjs

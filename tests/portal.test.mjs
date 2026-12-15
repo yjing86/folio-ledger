@@ -151,6 +151,24 @@ const focusURL='/portal/focus'
 const jsonHeaders={origin:'http://127.0.0.1:4829','content-type':'application/json; charset=UTF-8'}
 const edit=(request,text,previous='')=>request(focusURL,jsonHeaders,'PUT',JSON.stringify({text,previous}))
 
+test('browser continuity requires an enabled workspace, same origin and current runtime',async t=>{
+  const inputs=fixture(t),url='/portal/continuity'
+  inputs.put('../data/workspace/mobile/binding.json',{browserSync:1})
+  const request=await host(t,inputs)
+  const {workspace,runtime}=(await request(versionURL)).json()
+  const change={workspace,runtime,known:null,entries:{'finance-v1:2030-01:年费:0001':'{"done":true}'}}
+  const put=(data,headers=jsonHeaders)=>request(url,headers,'PUT',JSON.stringify(data))
+  assert.equal((await put(change,{})).statusCode,403)
+  assert.equal((await put({...change,workspace:'stale'})).statusCode,409)
+  assert.equal((await put({...change,runtime:'stale'})).statusCode,409)
+  assert.equal((await put({...change,entries:{unrelated:'{}'}})).statusCode,400)
+  const saved=(await put(change)).json()
+  assert.equal(saved.state,'ok')
+  const summary=await request(url)
+  assert.equal(summary.json().revision,saved.revision)
+  assert(!summary.body.includes('年费'))
+})
+
 test('focus is plain text, private to the user, atomic and checked for conflicting edits',async t=>{
   const inputs=fixture(t),request=await host(t,inputs)
   const dir=join(inputs.root,'../Folio/preferences')

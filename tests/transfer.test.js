@@ -6,7 +6,7 @@ const {runInNewContext}=require('node:vm')
 const source=path=>readFileSync(join(__dirname,'..','src',path),'utf8')
 const code=source('features/portal/transfer.js')
   .replace(/\/\* @include (.*?) \*\//g,(_,file)=>source(file))
-  .replace('return {open}','return {snapshot,preview,apply,parse}')+'\nportalTransfer'
+  .replace('return {open,shared,capture,receive}','return {snapshot,preview,apply,parse,capture,shared,receive}')+'\nportalTransfer'
 const task='finance-v1:2031-01:还款:0001'
 const retired='finance-v1:2031-01:还款:0002'
 const fee='waiver:0003 / 0004'
@@ -38,10 +38,19 @@ function make(initial={},demo=false){
       if(new Set(links).size<links.length)throw Error('conflicting links')
     }
   }
-  const api=runInNewContext(code,{window:{localStorage},bookStore,config:{demo},finance,
+  const api=runInNewContext(code,{window:{localStorage,dispatchEvent(){}},StorageEvent:class {},bookStore,config:{demo},finance,
     tasks:[['还款','0001'],['年费','0003 / 0004'],['返现选类','0001']]})
   return {store,bookStore,...api}
 }
+test('continuity excludes display options and retired accounts and validates every incoming edit first',()=>{
+  const m=make({[task]:change,[retired]:change,[mode]:'dark','orbit-view-v1:checks.pending':'true'})
+  assert.deepEqual({...m.capture()},{[task]:change})
+  assert.throws(()=>m.receive({[task]:'{"done":false}',[retired]:change}))
+  assert.throws(()=>m.receive({[task]:'{"done":"no"}'}))
+  assert.equal(m.store.get(task),change)
+  m.receive({[task]:'{"done":false}'})
+  assert.equal(m.store.get(task),'{"done":false}')
+})
 test('monthly category selection migrates independently of other checks with the same suffix',()=>{
   const key='finance-v1:2031-01:返现选类:0001'
   const source=make({[task]:change,[key]:change})

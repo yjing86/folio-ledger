@@ -375,5 +375,24 @@ const portalTransfer=(()=>{
     document.getElementById('appnav').after(note)
   }
   if(typeof document!=='undefined')bookStore.change(checkInterrupted,null,()=>{})
-  return {open}
+  function shared(key){
+    return Boolean(group(key))&&(['finance-ledger-v2','finance-us-plan-v1','finance-quotes-v1','folio-devices-v1'].includes(key)||
+      /^(finance-v1:|waiver:|finance-points-v1:)/.test(key))
+  }
+  function capture(){
+    if(bookStore.getItem(interrupted)==='1')throw Error('Unfinished import')
+    const entries=snapshot().entries.filter(e=>shared(e.key))
+    if(preview(backup(entries),true).issues)throw Error('Invalid local snapshot')
+    return Object.fromEntries(entries.map(e=>[e.key,e.raw]))
+  }
+  function receive(values){
+    const entries=Object.entries(values).map(([key,raw])=>({key,raw}))
+    if(entries.some(e=>!shared(e.key))||preview(backup(entries),true).issues)throw Error('Invalid update')
+    const plan=entries.map(({key,raw})=>({key,before:bookStore.getItem(key),next:raw}))
+    if(!plan.length)return
+    apply({plan,issues:0})
+    ensure(plan.every(item=>bookStore.getItem(item.key)===item.next))
+    window.dispatchEvent(new StorageEvent('storage',{key:null}))
+  }
+  return {open,shared,capture,receive}
 })()

@@ -7,7 +7,7 @@ function panel(state={}){
   const ctx={
     today:()=> '2031-01-02',time:()=> '08:00',config:{book:'Asia/Shanghai'},local:true,
     displayZone:'Asia/Shanghai',localDate:()=> '2031-01-02',
-    find:()=>({}),ledger:{},editions:[],current:()=>null,unreadable:()=>false,
+    window:{addEventListener(){}},find:()=>({}),ledger:{},editions:[],current:()=>null,unreadable:()=>false,
     health:{records:0,conflicts:0},jobs:{},mail:null,...state
   }
   return vm.runInNewContext(src+';({rows:sources(),sourceDate})',ctx)

@@ -1,6 +1,7 @@
 // One loopback origin. The finance build, daily briefs and health store remain independent.
 import { calendarFile, withCalendarTime } from './ical.mjs'
 import {reminderService} from './apple.mjs'
+import {continuity,maxSnapshot} from './continuity.mjs'
 import { createServer } from 'node:http'
 import { createHash, randomUUID } from 'node:crypto'
 import { execFile } from 'node:child_process'
@@ -156,7 +157,7 @@ function runtimeStamp(root,health,dataDir,demo,unified) {
     return [String(dev),String(ino)]
   }
   const identity=[directory(root),unified]
-  const files=['portal.mjs','ical.mjs','apple.mjs'].map(name=>join(project,'scripts',name))
+  const files=['portal.mjs','ical.mjs','apple.mjs','continuity.mjs'].map(name=>join(project,'scripts',name))
   if (health) {
     const code=resolve(health.page,'../..')
     identity.push(directory(code))
@@ -328,6 +329,7 @@ export async function createPortal({
   const page = dashboard(root,demo,stamp)
   const focus = focusStore(root,demo)
   const apple = reminderService(resolve(root,'../data/workspace'),demo||!unified)
+  const mirror=continuity(resolve(root,'../data/workspace/mobile'),demo||!unified)
   const filename = demo ? '/demo.html' : '/index.html'
   const status = {app:'folio',demo,health:!!health}
   const version = () => ({...status,workspace:stamp.workspace,runtime:stamp.runtime,
@@ -435,6 +437,15 @@ export async function createPortal({
       if (path === '/portal/mail/calendar') return await calendarRequest(req,res,send,fail)
       if (path === '/portal/mail') return await mailRequest(req,send,fail)
       if (path === '/portal/focus') return await focusRequest(req,focus,send,fail)
+      if (path === '/portal/continuity') {
+        if(req.method==='GET')return send(JSON.stringify(mirror.inspect()))
+        return await readChange(req,fail,input=>{
+          if(input?.workspace!==stamp.workspace||input.runtime!==stamp.runtime||stamp.changed())return fail(409)
+          const data=mirror.exchange(input)
+          if(data.state==='invalid')return fail(400)
+          return send(JSON.stringify(data))
+        },maxSnapshot)
+      }
       if (path === '/portal/reminders') {
         if(req.method==='GET')return send(JSON.stringify(await apple.list(req.url.endsWith('?refresh=1'))))
         return await readChange(req,fail,async input=>{
