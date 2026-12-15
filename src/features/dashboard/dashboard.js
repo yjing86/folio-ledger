@@ -30,13 +30,13 @@
     const d=pts.map(([x,y],i)=>i?'L'+x+','+y:'M'+x+','+y).join(' ')
     const step=month?Math.ceil(pts.length/8):1
     return '<svg class="fn-curve" viewBox="0 0 656 149" role="group" aria-label="累计结余走势，选择节点查看该期流水">'+
-      '<defs><linearGradient id="fnfill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#8ff6ff" stop-opacity=".37"/><stop offset="1" stop-color="#8ff6ff" stop-opacity="0"/></linearGradient></defs>'+
-      [15,46,77,108].map(y=>'<path d="M20 '+y+'H636" stroke="#ffffff30" stroke-dasharray="4 6"/>').join('')+
-      '<path fill="url(#fnfill)" d="'+d+' L'+pts.at(-1)[0]+' 126H20Z"/><path d="'+d+'" fill="none" stroke="#9efbff" stroke-width="3" stroke-linejoin="round" class="fn-stroke" pathLength="1"/>'+
+      '<defs><linearGradient id="fnfill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="var(--hero-plot)" stop-opacity=".19"/><stop offset="1" stop-color="var(--hero-plot)" stop-opacity="0"/></linearGradient></defs>'+
+      [15,46,77,108].map(y=>'<path d="M20 '+y+'H636" stroke="var(--hero-line)" stroke-dasharray="4 6"/>').join('')+
+      '<path fill="url(#fnfill)" d="'+d+' L'+pts.at(-1)[0]+' 126H20Z"/><path d="'+d+'" fill="none" stroke="var(--hero-plot)" stroke-width="3" stroke-linejoin="round" class="fn-stroke" pathLength="1"/>'+
       pts.map(([x,y],i)=>{
         const o=series[i],w=Math.min(40,616/(pts.length-1||1))
-        return '<g tabindex="0" role="button" data-pt="'+i+'" aria-label="'+o.label+'累计结余 '+cash(o.total)+'"><rect x="'+(x-w/2)+'" y="0" width="'+w+'" height="145" rx="7" fill="transparent"/><circle cx="'+x+'" cy="'+y+'" r="'+(i===pts.length-1?5:3.4)+'" stroke="#bbffff" stroke-width="2" fill="#3469cc"/>'+
-        (i%step===0?'<text x="'+x+'" y="143" text-anchor="middle" fill="#e1ebff">'+o.label+'</text>':'')+'</g>'
+        return '<g tabindex="0" role="button" data-pt="'+i+'" aria-label="'+o.label+'累计结余 '+cash(o.total)+'"><rect x="'+(x-w/2)+'" y="0" width="'+w+'" height="145" rx="7" fill="transparent"/><circle cx="'+x+'" cy="'+y+'" r="'+(i===pts.length-1?5:3.4)+'" stroke="var(--hero-plot)" stroke-width="2" fill="var(--panel)"/>'+
+        (i%step===0?'<text x="'+x+'" y="143" text-anchor="middle" fill="var(--hero-note)">'+o.label+'</text>':'')+'</g>'
       }).join('')+'</svg>'
   }
   function hero(list,series){

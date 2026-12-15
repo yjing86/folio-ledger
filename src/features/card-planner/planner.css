@@ -12,11 +12,11 @@ body:has(#plan:not([hidden])){--wash:#299cde}
 .planner-title p{margin:4px 0 0}
 #planHighlights{display:grid;grid-template-columns:minmax(300px,.95fr) 2.05fr;gap:var(--gap)}
 #planHighlights .plan-meter,.plan-budget{border-radius:var(--radius);box-shadow:var(--shadow);border:1px solid var(--line);min-width:0}
-#planHighlights .plan-meter{display:flex;text-align:left;align-items:center;padding:18px clamp(16px,2vw,26px);gap:18px;color:white}
+#planHighlights .plan-meter{display:flex;text-align:left;align-items:center;padding:18px clamp(16px,2vw,26px);gap:18px;color:var(--hero-title)}
 #planHighlights b{display:block;line-height:1.3;font-weight:640;font-size:clamp(16px,1.36vw,20px);letter-spacing:-.02em;margin:5px 0}
 #planHighlights small:not(.gauge small),#planHighlights b+span{font-size:13px;display:flex;align-items:center;gap:6px}
 #planHighlights b+span{font-size:12px}
-#planHighlights .plan-meter small,#planHighlights .plan-meter b+span{color:#d3e6ff}
+#planHighlights .plan-meter small,#planHighlights .plan-meter b+span{color:var(--hero-note)}
 .plan-budget{display:grid;grid-template-columns:1fr 1fr 1.07fr;background:var(--panel);align-items:center;padding:12px 4px}
 .plan-budget>*{min-width:0;text-align:left;padding:9px clamp(12px,2vw,28px);position:relative}
 .plan-budget>*+*:before{content:"";position:absolute;left:0;inset-block:12px;border-left:1px solid var(--line)}
@@ -30,11 +30,11 @@ body:has(#plan:not([hidden])){--wash:#299cde}
 @media(hover:hover) and (prefers-reduced-motion:no-preference){
   #planHighlights button:hover span svg:not(.gauge svg),#planHighlights button:hover small svg{translate:3px 0}
 }
-.gauge{position:relative;display:grid;place-items:center;width:82px;flex:none;color:white}
+.gauge{position:relative;display:grid;place-items:center;width:82px;flex:none;color:var(--hero-title)}
 .gauge>svg,.gauge>span{grid-area:1/1}
-.gauge>svg{width:100%;height:auto;fill:none;stroke-linecap:round;stroke-width:7.8;stroke:#dcefff40}
-.gauge circle.used{stroke:#81ffdf}
-.gauge circle.pending{stroke:#c0deff94}
+.gauge>svg{width:100%;height:auto;fill:none;stroke-linecap:round;stroke-width:7.8;stroke:var(--hero-line)}
+.gauge circle.used{stroke:var(--hero-mark)}
+.gauge circle.pending{stroke:var(--hero-plot)}
 .gauge>span{display:flex;align-items:baseline;gap:1px;font-size:27px;letter-spacing:-.06em;font-weight:600}
 .gauge small{font-size:13px;letter-spacing:0;font-weight:500;vertical-align:middle}
 .plan-controls,.plan-refine,.plan-tools,.plan-order,#planKinds,#planMore{display:flex;align-items:center;gap:10px}
@@ -165,7 +165,7 @@ body:has(#plan:not([hidden])){--wash:#299cde}
 .report-summary .gauge{width:73px}
 .report-summary .gauge>span{font-size:22px}
 .report-summary b{font-size:18px}
-#planDialog .report-summary p,.report-summary small{color:#d3e6ff;margin:0}
+#planDialog .report-summary p,.report-summary small{color:var(--hero-note);margin:0}
 .report-row{display:flex;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--hair)}
 .report-row span,.report-row input[type=text]{flex:1;min-width:0}
 .report-row small{display:block}

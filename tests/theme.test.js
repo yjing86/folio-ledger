@@ -31,6 +31,9 @@ test('shared text, selected navigation and primary actions stay legible in both 
     readable('#fff',scheme.action)
     readable(scheme['ob-on-highlight'],scheme['ob-highlight'])
     readable(scheme.accent,scheme['ob-selected'])
+    for(const color of ['hero-title','hero-note','hero-plot','hero-mark','green','violet','amber']){
+      readable(scheme[color],scheme.hero)
+    }
   }
 })
 test('the separate journal stylesheet shares the shell palette without network fonts',()=>{

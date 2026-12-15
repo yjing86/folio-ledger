@@ -1,21 +1,21 @@
 #rewards .top small{display:block;margin-top:5px}
 #reward-tools button:disabled{opacity:.5;cursor:default}
 #rewards .rw-summary{
-  display:grid;grid-template-columns:1.15fr 1fr 1fr;background:var(--hero);color:white;
-  border-color:#ffffff17;box-shadow:0 6px 18px #0b32601a;padding:clamp(20px,2.2vw,30px) 0
+  display:grid;grid-template-columns:1.15fr 1fr 1fr;background:var(--hero);color:var(--hero-title);
+  border-color:transparent;box-shadow:var(--shadow);padding:clamp(20px,2.2vw,30px) 0
 }
 .rw-summary>*{min-width:0;text-align:left;align-content:center;padding:0 clamp(20px,2.6vw,38px)}
-.rw-summary>*+*{border-left:1px solid #ffffff32}
+.rw-summary>*+*{border-left:1px solid var(--hero-line)}
 .rw-summary>*:not(.rw-raw),.rw-raw{display:grid;gap:5px}
-.rw-summary span,.rw-summary small{font-size:13px;color:#d7e7ff}
+.rw-summary span,.rw-summary small{font-size:13px;color:var(--hero-note)}
 .rw-summary b{overflow-wrap:anywhere;line-height:1.3;letter-spacing:-.03em;font-weight:610;transition:color .18s}
-.rw-summary button:enabled:hover b{color:#a9ffea}
-.rw-summary button:focus-visible{outline:2px solid #bdfffd;outline-offset:-3px}
+.rw-summary button:enabled:hover b{color:var(--hero-mark)}
+.rw-summary button:focus-visible{outline:2px solid var(--hero-plot);outline-offset:-3px}
 .rw-net b{font-size:clamp(30px,3.35vw,44px);letter-spacing:-.042em}
 .rw-tax b{font-size:clamp(22px,2.1vw,31px)}
 .rw-tax:disabled{cursor:default}
 .rw-native{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
-.rw-native span{font-weight:560;white-space:nowrap;color:white;letter-spacing:.02em}
+.rw-native span{font-weight:560;white-space:nowrap;color:var(--hero-title);letter-spacing:.02em}
 .rw-native small{font-size:12px;margin-left:3px;font-weight:420}
 .rw-native b{font-size:clamp(16px,1.5vw,21px);text-align:right}
 .rw-missing{display:block;color:var(--amber);margin:14px 0 0;text-align:left}
@@ -81,7 +81,7 @@
   #reward-tools{display:grid;grid-template-columns:1fr 1.16fr 1fr;width:100%;gap:6px}
   #reward-tools>*{min-width:0;padding-inline:6px;font-size:13px}
   #rewards .rw-summary{grid-template-columns:1.1fr 1fr;padding:18px 0;align-items:start}
-  .rw-summary>*.rw-net{grid-column:1/-1;margin:0 17px 16px;padding:0 0 14px;border-bottom:1px solid #ffffff33;gap:3px}
+  .rw-summary>*.rw-net{grid-column:1/-1;margin:0 17px 16px;padding:0 0 14px;border-bottom:1px solid var(--hero-line);gap:3px}
   .rw-net b{font-size:35px}
   .rw-tax b{font-size:19px}
   .rw-raw{border:none}

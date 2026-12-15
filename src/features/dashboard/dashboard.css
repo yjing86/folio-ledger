@@ -18,29 +18,29 @@ dialog.fn-backup{margin:auto}
 .fn-box header{margin-bottom:17px;gap:6px}
 .fn-link{color:var(--accent);font-size:13px;font-weight:570}
 .fn-link:hover{text-decoration:underline;text-underline-offset:4px}
-.fn-layout>.fn-hero{background:radial-gradient(circle at 100% 101%,#176991,transparent 55%),radial-gradient(ellipse at 70% -50%,#5a79f7,transparent 72%),linear-gradient(125deg,#122957,#153878 60%,#1948a0);color:white;overflow:hidden;box-shadow:inset 0 1px 1px #ffffff42,0 10px 26px #12368c21;border-color:#ffffff21;padding-bottom:17px}
-.fn-hero header,.fn-hero .fn-link{color:#e4ecff}
-.fn-hero header{font-weight:550}
-.fn-hero .fn-link{padding:4px 12px;border-radius:20px;background:#ffffff16;border:1px solid #ffffff25;color:white}
-
-.fn-value{font-size:clamp(36px,3.75vw,53px);font-weight:650;letter-spacing:-.043em;line-height:1.22;margin:6px 0 20px;overflow-wrap:anywhere}
+.fn-layout>.fn-hero{overflow:hidden}
+.fn-hero header{font-weight:550;color:var(--hero-note)}
+.fn-hero .fn-link{padding:7px 13px;border-radius:20px;background:var(--panel);color:var(--accent)}
+.fn-hero .fn-link:is(:hover,:focus-visible){text-decoration:none;box-shadow:var(--shadow)}
+.fn-hero :is(button,g):focus-visible{outline-color:var(--hero-plot)}
+.fn-value{margin:6px 0 20px;overflow-wrap:anywhere}
 .fn-duo{display:flex;align-items:start}
 .fn-duo button{display:grid;gap:4px;min-width:35%;max-width:50%;text-align:left}
-.fn-duo button+button{padding-left:clamp(19px,2.6vw,46px);border-left:1px solid #ffffff38}
-.fn-duo span{font-size:13px;color:#d6e4ff}
-.fn-duo i{display:inline-grid;place-items:center;color:#a5ffed;width:20px;height:20px;font-style:normal;margin-right:6px;font-size:15px;border-radius:50%;background:#71eddc30}
+.fn-duo button+button{padding-left:clamp(19px,2.6vw,46px);border-left:1px solid var(--hero-line)}
+.fn-duo span{font-size:13px;color:var(--hero-note)}
+.fn-duo i{display:inline-grid;place-items:center;color:var(--green);width:20px;height:20px;font-style:normal;margin-right:6px;font-size:15px;border-radius:50%;background:color-mix(in srgb,currentColor 11%,transparent)}
 .fn-duo span i{vertical-align:middle}
 .fn-duo i svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2.25;stroke-linecap:round;stroke-linejoin:round}
-.fn-duo button+button i{color:#ffdec3;background:#ffb16d2d}
+.fn-duo button+button i{color:var(--amber)}
 .fn-duo b{font-size:clamp(18px,1.72vw,24px);font-weight:590;line-height:1.22;letter-spacing:-.02em;overflow-wrap:anywhere}
-.fn-duo button:hover b{color:#95f8ff}
-#fn-readout{margin:21px 0 5px;color:#c7dcff;font-size:12px}
+.fn-duo button:hover b{color:var(--hero-plot)}
+#fn-readout{margin:21px 0 5px;color:var(--hero-note);font-size:12px}
 .fn-curve{display:block;width:100%;overflow:visible;font:13px system-ui}
 .fn-curve g{cursor:pointer;outline:none}
-.fn-curve g.fn-lit rect{fill:#ffffff0b}
-.fn-curve g.fn-lit circle{fill:white;stroke:#93fcff;stroke-width:4}
+.fn-curve g.fn-lit rect{fill:var(--hero-hover)}
+.fn-curve g.fn-lit circle{fill:var(--hero-plot);stroke:var(--panel);stroke-width:3}
 @keyframes fnDraw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
-.fn-stroke{stroke-dasharray:1;animation:fnDraw .88s var(--ease)}
+.fn-stroke{stroke-dasharray:1;animation:fnDraw .48s var(--ease)}
 .fn-compo{display:flex;flex-direction:column}
 .fn-composition{display:grid;grid-template-columns:42% 1fr;gap:5%;align-items:center;margin:auto 0}
 .fn-ring{display:grid;place-items:center}

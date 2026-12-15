@@ -3,7 +3,7 @@
 #home .fn-duo button{width:100%;min-width:0;max-width:none;grid-template-columns:minmax(0,1fr)}
 #home .fn-duo button+button{padding-left:clamp(10px,1.2vw,20px)}
 #home .fn-duo b{font-size:clamp(16px,1.59vw,22px);white-space:normal;overflow-wrap:anywhere;letter-spacing:-.03em;font-weight:600}
-#home .fn-duo button:last-child i{color:#e1d5ff;background:#b8a4ff33}
+#home .fn-duo button:last-child i{color:var(--violet)}
 #home .fn-duo span{font-size:12px;letter-spacing:0}
 .fn-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding-block:20px;border-radius:var(--radius);margin:var(--gap) 0;background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow)}
 .fn-summary>div{display:grid;gap:2px;padding-inline:var(--pad)}

@@ -10,7 +10,8 @@
   --shadow:0 1px 2px #03071212;
   --raised:0 2px 6px #0307121f,0 12px 26px #03071236;
   --radius:18px;--control-radius:10px;--gap:16px;--pad:clamp(18px,1.8vw,24px);
-  --hero:linear-gradient(120deg,#192948,#203962);
+  --hero:#1d304a;--hero-title:#eef4ff;--hero-note:#c5daf5;
+  --hero-line:#eff6ff38;--hero-plot:#91d5ff;--hero-mark:#b3f4dc;--hero-hover:#ffffff17;
   --ob-highlight:#114969;--ob-on-highlight:#d6ecff;--ob-search:#292b30;
   --ob-mark:#88abff;--ob-point:#54d7c6;
   --ob-field:color-mix(in srgb,var(--ink) 22%,transparent);
@@ -25,7 +26,8 @@
   --selection:color-mix(in srgb,var(--accent) 9%,transparent);
   --shadow:0 1px 2px #0e254306;
   --raised:0 2px 6px #12244b07,0 10px 25px #11244c0d;
-  --hero:linear-gradient(120deg,#14284f,#1c4076);
+  --hero:#e3efff;--hero-title:#102d50;--hero-note:#3a526e;
+  --hero-line:#213e6228;--hero-plot:#1462d1;--hero-mark:#086344;--hero-hover:#0b57d014;
   --ob-highlight:#c2e7ff;--ob-on-highlight:#001e35;--ob-search:#eaf0f8;
   --ob-mark:#2858d9;--ob-point:#029b9d
 }
@@ -81,17 +83,12 @@ main :is(button,input,select,textarea){font-family:inherit}
 :is(#planTabs,#ptFilters,#wallet nav) button:where([aria-pressed=false]):hover{color:var(--ink);background:var(--soft)}
 
 /* 总览、报表与流水共用可读的数字尺寸和颜色。 */
-#home .fn-layout>.fn-hero,.plan-meter,.report-summary{background:var(--hero);color:white}
-#home .fn-layout>.fn-hero{border:1px solid #ffffff12;padding-bottom:16px;box-shadow:0 5px 16px #0d316611}
-.fn-hero .fn-link,#ptFirst button{border-radius:var(--control-radius);background:#ffffff12;border:1px solid #ffffff26}
-.fn-hero .fn-link:hover,.fn-hero .fn-link:focus-visible{background:#ffffff24;text-decoration:none}
-#home .fn-hero :is(button,g):focus-visible,#ptFirst button:focus-visible{outline-color:#adfff3}
-.fn-hero .fn-duo button:hover b{color:#bdfff3}
-.fn-value{font-size:clamp(33px,3.7vw,50px);font-weight:640;line-height:1.23;letter-spacing:-.04em;margin-top:10px}
-#fn-readout{color:#d8e6ff}
+.plan-meter,.report-summary{background:var(--hero);color:var(--hero-title)}
+#home .fn-layout>.fn-hero{border-color:transparent;padding-bottom:16px;background:var(--hero);color:var(--hero-title)}
+#ptFirst button{border-radius:var(--control-radius);background:#ffffff12;border:1px solid #ffffff26}
+#ptFirst button:focus-visible{outline-color:#adfff3}
+.fn-value{font-size:clamp(33px,3.7vw,50px);font-weight:580;line-height:1.23;letter-spacing:-.035em;margin-top:10px}
 .fn-curve g rect,.fn-curve g circle{transition:fill .15s,stroke-width .15s}
-.fn-curve g.fn-lit rect{fill:#ffffff12}
-.fn-curve g.fn-lit circle{stroke-width:3;stroke:#a6ffe8}
 .fn-stroke{animation-duration:.52s}
 .fn-bars i{animation-duration:.37s}
 .fn-ring circle{transition:stroke-width .23s var(--ease),opacity .2s}
