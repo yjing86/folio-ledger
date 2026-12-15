@@ -27,7 +27,7 @@
     const unavailable=(label,href)=>add(label,href,'attention','读取失败','请检查本机服务后重新读取')
     if(unreadable())add('每日简报','#today','attention','读取失败','今日文件不可读，其他日期可在「近七日」查看')
     else if(!editions)unavailable('每日简报','#today')
-    else if(current())add('每日简报','#today','ok','已生成',sourceDate(current().generatedAt))
+    else if(current())add('每日简报','#today','ok','已生成',sourceDate(current().updatedAt||current().generatedAt))
     else add('每日简报','#today','wait','等待生成','可在「近七日」查看历史简报')
     for(const [id,label] of [['gmail','Gmail'],['outlook','Outlook']]){
       if(!mail){unavailable(label,'#mail');continue}

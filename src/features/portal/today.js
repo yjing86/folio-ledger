@@ -27,7 +27,7 @@ const portal=(()=>{
     points:'m2 10 5-6h10l5 6-10 11ZM2 10h20M12 4l-4 6 4 11 4-11Z',
     warranty:'M12 2 4 5v6q0 7 8 11 8-4 8-11V5ZM9 12l2 2 4-5'
   }
-  let visible=false,health,jobs,mail,ledger,editions,position=0,request=0,lastDay='',lastRead=0
+  let visible=false,health,jobs,mail,ledger,editions,request=0,lastDay='',lastRead=0
   root.innerHTML=`
     <div class="fl-head">
       <div><h1 id="fl-hello"></h1><span id="fl-date"></span></div>
@@ -41,10 +41,10 @@ const portal=(()=>{
       <div class="fl-brief">
         <div class="fl-brow">${icon('today')}${local?'AI 每日简报':'本月收支'}<span id="fl-stamp"></span></div>
         <div id="fl-story" aria-live="polite"></div>
+        <ol id="fl-moments" aria-label="接下来的关键时刻" hidden></ol>
         <div class="fl-tools">
           <button id="fl-archive">${svg('M3 12a9 9 0 1 0 3-6L3 9m0-6v6h6m3-2v5l3 2')}近七日</button>
-          <button id="fl-read" hidden></button>
-          <div id="fl-pager"><button aria-label="上一条">${svg('m15 6-6 6 6 6')}</button><span></span><button aria-label="下一条">${next}</button></div>
+          <div id="fl-marks"></div>
         </div>
       </div>
       <div class="fl-panel fl-tasks">
@@ -52,7 +52,7 @@ const portal=(()=>{
         <div id="fl-list"></div><button id="fl-expand" hidden></button>
       </div>
     </div>
-    <div class="fl-row fl-label"><h2>我的近况</h2><div class="fl-utils"><button id="fl-sources" aria-haspopup="dialog" aria-controls="fl-inspect"><i></i><span>数据状态</span></button><button id="fl-edit">${svg('M4 6h4m5 0h7M4 18h7m5 0h4M8 4h5v4H8zM11 16h5v4h-5z')}我想关注</button><button id="fl-refresh" aria-label="刷新" title="重新读取本机数据">${svg('M20 11a8 8 0 1 0-1 5M20 4v7h-7')}刷新</button></div></div>
+    <div class="fl-row fl-label"><h2 id="fl-group-title">我的近况</h2><div class="fl-utils"><button id="fl-sources" aria-haspopup="dialog" aria-controls="fl-inspect"><i></i><span>数据状态</span></button><button id="fl-edit">${svg('M4 6h4m5 0h7M4 18h7m5 0h4M8 4h5v4H8zM11 16h5v4h-5z')}我想关注</button><button id="fl-refresh" aria-label="刷新" title="重新读取本机数据">${svg('M20 11a8 8 0 1 0-1 5M20 4v7h-7')}刷新</button></div></div>
     <div class="fl-grid">
       <button class="fl-panel fl-tile" id="fl-finance"></button>
       <button class="fl-panel fl-tile" id="fl-career"></button>
@@ -73,8 +73,8 @@ const portal=(()=>{
     </div>
     <dialog id="fl-focus" aria-labelledby="fl-topics">
       <div class="fl-row"><h2 id="fl-topics">我想关注</h2><button aria-label="关闭">${svg('m6 6 12 12M18 6 6 18')}</button></div>
-      <p>写下想让 AI 持续研究的问题。每天生成简报时，会优先查找有依据的新变化。</p>
-      <textarea rows="5" aria-label="我的关注事项" placeholder="例如，最近餐饮支出增长，是几次大额采购，还是日常花费变多了？"></textarea>
+      <p>写下想关注的问题或希望首页怎样安排。下次生成时会根据当天的记录调整。</p>
+      <textarea rows="5" aria-label="我的关注事项" placeholder="例如，把运动和晚餐放在前面。周末对比最近四周的餐饮开销。"></textarea>
       <small>限 500 字，仅存本机。清空后保存即可取消关注。</small>
       <div class="fl-row"><span id="fl-feedback" role="status"></span><button id="fl-save">保存</button></div>
     </dialog>
@@ -131,74 +131,12 @@ const portal=(()=>{
   }
   const current=()=>editions?.find(e=>!e.unreadable&&e.date===today())
   const unreadable=()=>editions?.some(e=>e.unreadable&&e.date===today())
-  const storyNumber=()=>position-Number(!!current()?.summary)
-  const readKey=()=>`folio-brief:${current().date}:${current().generatedAt}`
-  function readMask(){
-    try{return Number(bookStore.getItem(readKey()))||0}catch{return 0}
-  }
-  function updateRead(){
-    const button=find('read')
-    button.hidden=!current()?.items[storyNumber()]
-    if(button.hidden)return
-    const read=!!(readMask()&(1<<storyNumber()))
-    button.setAttribute('aria-pressed',read)
-    button.innerHTML=svg('m4 12 5 5L20 6')+(read?'已读':'标为已读')
-  }
-  find('read').onclick=()=>{
-    try{bookStore.setItem(readKey(),String(readMask()^(1<<storyNumber())));updateRead()}
-    catch{find('read').textContent='无法保存'}
-  }
   const link=item=>item.href?`<a href="${esc(item.href)}">${esc(item.action)}${arrow}</a>`:''
   /* @include features/portal/edition.js */
   /* @include features/portal/outcomes.js */
-  function brief(){
-    const edition=current(),items=edition?.summary?[edition.summary,...edition.items]:edition?.items||[]
-    // Keep history reachable without reserving a second column on quiet days.
-    const quiet=local&&!items.length
-    root.querySelector('.fl-brief').hidden=quiet
-    find('past').hidden=!quiet||!editions?.some(e=>e.summary||e.items?.length||e.blocks?.length)
-    if(quiet){
-      position=0
-      find('story').replaceChildren()
-      return
-    }
-    if(position>=items.length)position=0
-    const item=items[position],pager=find('pager')
-    pager.hidden=items.length<2
-    pager.querySelector('span').textContent=`${position+1} / ${items.length}`
-    find('archive').hidden=!local
-    const summary=storyNumber()<0
-    const published=summary&&edition?.updatedAt||edition?.generatedAt
-    find('stamp').textContent=published?`${localStamp(published)} 更新`:''
-    updateRead()
-    let title,body,cta=''
-    if(item){
-      title=item.title
-      body=item.body
-      cta=`${link(item)}${summary?'':resultButton(edition,storyNumber())}<span>${esc(item.source)}</span>`
-    }else if(!local){
-      title=ledger.count?'本月结余 '+finance.fmt(ledger.net):'本月还没有已入账明细'
-      body=ledger.count?`本月收入 ${finance.fmt(ledger.income)}，净支出 ${finance.fmt(ledger.expense)}。${ledger.unpriced?ledger.unpriced+' 笔缺少汇率，未计入。':''}`:'可以先记一笔收支，或查看过去的月报。'
-      cta=`<a href="#investments">查看月报 ${arrow}</a>`
-    }
-    find('story').innerHTML=`<h2>${esc(title)}</h2><p>${esc(body)}</p><div>${cta}</div>`
-    const destination=find('story').querySelector('a')
-    if(item?.evidence&&destination)destination.onclick=event=>{event.preventDefault();openEvidence(item)}
-  }
-  function turn(direction){
-    const n=(current()?.items.length||0)+Number(!!current()?.summary)
-    if(!n)return
-    position=(position+n+direction)%n
-    brief()
-    motion(find('story'),[{opacity:.35,transform:`translateX(${direction*8}px)`},{opacity:1,transform:'none'}],220)
-  }
-  find('pager').firstElementChild.onclick=()=>turn(-1)
-  find('pager').lastElementChild.onclick=()=>turn(1)
   const history=find('history')
   find('past').onclick=find('archive').onclick=()=>{
-    find('issues').innerHTML=editions?.map(e=>e.unreadable?`<h3>${dateLabel(e.date)} · 读取失败</h3>`:`<h3>${dateLabel(e.date)} · ${wallTime(new Date(e.generatedAt),config.book)}${displayZone===config.book?"":" "+esc(zoneName(config.book))+"时间"}</h3>`+
-      (e.summary?`<div><small>${esc(e.summary.source)}</small><b>${esc(e.summary.title)}</b><p>${esc(e.summary.body)}</p>${link(e.summary)}</div>`:'')+
-      (e.items.map((item,i)=>`<div><small>${area[item.area]} · ${esc(item.source)}</small><b>${esc(item.title)}</b><p>${esc(item.body)}</p>${resultButton(e,i)}${link(item)}</div>`).join('')||(!e.summary&&!e.blocks?.length?'<p>当日没有重要新事项。</p>':''))+blocks(e,true)).join('')||
+    find('issues').innerHTML=editions?.map(archiveEntry).join('')||
       `<p>${editions?'近七日还没有简报。':'简报暂时无法读取。'}</p>`
     for(const button of find('issues').querySelectorAll('[data-result]')){
       const edition=editions.find(e=>e.date===button.dataset.day)
@@ -320,8 +258,8 @@ const portal=(()=>{
     find('streams').hidden=Array.from(sections).every(n=>n.hidden)
   }
 
-  let expanded=false
-  find('expand').onclick=()=>{expanded=!expanded;todo()}
+  let expanded=viewPrefs.flag('today.expanded')
+  find('expand').onclick=()=>{expanded=!expanded;viewPrefs.save('today.expanded',expanded);todo()}
   function todo(){
     const {counts,review,choices}=reminderSummary()
     const {actions}=actionDay()
@@ -395,6 +333,7 @@ const portal=(()=>{
   }
   const heading=(name,label)=>`<span class="fl-row"><span class="fl-chip">${icon(name)}</span>${label}${next}</span>`
   function spark(points){
+    if(points.length<2||points.every(v=>v===0))return ''
     const min=Math.min(...points),max=Math.max(...points)
     const trace=points.map((v,i)=>`${i?'L':'M'}${(i*300/(points.length-1)).toFixed(2)} ${(max===min?23:4+38*(max-v)/(max-min)).toFixed(2)}`).join(' ')
     return `<svg class="fl-chart" viewBox="0 0 300 50" preserveAspectRatio="none" role="img" aria-label="本月至今每日累计结余">
@@ -407,6 +346,7 @@ const portal=(()=>{
     const f=ledger
     find('finance').innerHTML=heading('home','本月结余')+`<strong>${f.count?finance.fmt(f.net):'—'}</strong>`+
       `<small>${f.unpriced?`${f.unpriced} 笔缺少汇率，未计入`:f.count?`<span>收入 ${finance.fmt(f.income)}</span> <span>净支出 ${finance.fmt(f.expense)}</span>`:'本月还没有已入账明细'}</small>`+spark(f.progress)
+    addContext('finance')
     todo()
     if(observed||inspect.open)sourceStatus(find('refresh').hasAttribute('aria-busy'))
     if(!local)brief()
@@ -427,6 +367,7 @@ const portal=(()=>{
     const marks=[['待反馈',waiting],['进展中',progressing],['获 Offer',offers]].filter(([,v])=>Number.isInteger(v))
     panel.innerHTML+='<strong>'+headline+'</strong><small>'+sub+'</small>'+
       '<span class="fl-hiring">'+marks.map(([key,n])=>'<span><b>'+n+'</b>'+key+'</span>').join('')+'</span>'
+    addContext('career')
   }
   function journal(){
     const info=find('journal'),d=health?.diet
@@ -441,8 +382,9 @@ const portal=(()=>{
       d.days?'近 7 天有 '+d.days+' 天记餐'+(d.sodiumDays!==d.days?'，其中 '+d.sodiumDays+' 天有钠记录':''):''
     const summary=window?'<span class="fl-diet">'+svg(actionIcons.meals)+esc(window)+'</span>':''
     if(!d.known){
-      const detail=d.count?d.count+' <em>餐已确认</em>':health.meals?'查看待核对餐次':'记下第一餐'
+      const detail=d.count?d.count+' <em>餐已确认</em>':health.meals?'查看待核对餐次':'记一餐'
       info.innerHTML=title+'<strong>'+detail+'</strong>'+(d.count?'<small>已确认餐次缺少钠的记录</small>':'')+summary
+      addContext('meals')
       return
     }
     const fmt=v=>v.toLocaleString('zh-CN',{maximumFractionDigits:1})
@@ -452,6 +394,7 @@ const portal=(()=>{
       '<small>'+scope+' · 全天参考低于 '+fmt(d.line)+' mg</small>'+
       '<span class="fl-sodium'+(pct>=100?' fl-high':'')+'"><progress aria-label="已记钠占每日参考值" value="'+Math.min(100,pct)+'" max="100"></progress>'+
       '<b>'+fmt(pct)+'%</b></span>'+summary
+    addContext('meals')
   }
   async function load(name,signal){
     if(!local)return null
@@ -491,7 +434,6 @@ const portal=(()=>{
       }),
       load('briefings',signal).then(data=>{
         if(id!==request)return
-        if(data?.[0]?.generatedAt!==editions?.[0]?.generatedAt||data?.[0]?.updatedAt!==editions?.[0]?.updatedAt)position=0
         editions=Array.isArray(data)?data:null
         brief()
       })
@@ -506,7 +448,7 @@ const portal=(()=>{
     displayZone=systemZone()
     if(lastDay!==today(displayZone)){
       lastDay=today(displayZone);observed=0
-      position=0;agendaExpanded=false;health=jobs=mail=editions=undefined
+      editionKey='';agendaExpanded=false;health=jobs=mail=editions=undefined
     }
     welcome();refreshFinance();journal();career();streams();brief();sync()
   }
@@ -523,11 +465,16 @@ const portal=(()=>{
     if(!visible||document.hidden)return
     if(lastDay!==today(displayZone)||displayZone!==systemZone())return show()
     welcome()
+    if(Date.now()>=deadline)brief()
     if(Date.now()-lastRead>=60000&&!history.open)sync()
   }
   setInterval(tick,30000)
   document.addEventListener('visibilitychange',tick)
   window.addEventListener('focus',tick)
-  bookStore.watch(()=>{if(visible){refreshFinance();updateRead()}})
+  bookStore.watch(({key})=>{
+    if(!visible)return
+    if(!key||key.startsWith('folio-brief:')||key.startsWith('folio-step:'))syncReading()
+    if(!key||!key.startsWith('folio-brief:')&&!key.startsWith('folio-step:'))refreshFinance()
+  })
   return {show,hide,refreshFinance}
 })()

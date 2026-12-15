@@ -17,6 +17,18 @@ async page=>{
     const $=selector=>tab.locator(selector)
     await tab.goto(base.origin+'/#today')
     await $('#demoFlag').waitFor()
+    await $('.fl-grid .fl-timeline').waitFor()
+    await $('.fl-grid .fl-trend').waitFor()
+    await $('#fl-journal .fl-context').waitFor()
+    assert(await $('.fl-grid .fl-decision').count()===3,'Daily decisions are hidden')
+    const firstRead='.fl-grid [data-read="0"]'
+    await $(firstRead).click()
+    await $(firstRead+'[aria-pressed=true]').waitFor()
+    await $('.fl-grid [data-result="0"]').click()
+    await $('dialog.ob-result [data-close]').click()
+    await tab.reload()
+    await $(firstRead+'[aria-pressed=true]').waitFor()
+    assert(await $('#fl-journal').count()===1,'Duplicated live meal tile')
     await $('#ob-more').click()
     assert(await $('#ob-modules a:visible').count()===3,'Missing compact navigation item')
     assert(await $('#ob-more-count').textContent()===await $('#badge').textContent(),'Stale badge')
@@ -116,6 +128,28 @@ async page=>{
       return ok
     })
     assert(layout,'Brief should have the wider left column')
+    // Replay a shorter edition, with the first action expired and a saved list.
+    const custom=await tab.evaluate(async()=>(await (await fetch('/portal/briefings')).json())[0])
+    custom.sections=[{title:'安排',cards:['item:0','item:1','item:2']},{title:'准备',cards:['block:0','meals']}]
+    custom.blocks=[{type:'checklist',area:'life',title:'准备工作',source:'演示',body:'准备明天的资料。',
+      rows:[{label:'带好资料',value:'出门前检查'}]}]
+    custom.expires={'item:0':'2000-01-01T08:00+08:00'}
+    await tab.route('**/portal/briefings',r=>r.fulfill({json:[custom]}))
+    await tab.reload()
+    const step='.fl-grid [data-step]'
+    await $(step).check()
+    await tab.waitForFunction(()=>!document.querySelector('.fl-grid [data-step]')?.hasAttribute('aria-busy'))
+    await tab.reload()
+    await $(step+':checked').waitFor()
+    assert(!await $(firstRead).count(),'Expired action remains on homepage')
+    await $('#fl-archive').click()
+    assert(await $('#fl-issues [data-step]').isDisabled(),'Archived list accepted edits')
+    const archiveText=await $('#fl-issues').innerText()
+    for(const text of [custom.items[0].title,custom.moments[0].label,custom.notes.meals.body,'有效至']){
+      assert(archiveText.includes(text),'History lost a dated detail')
+    }
+    await tab.keyboard.press('Escape')
+    await tab.unroute('**/portal/briefings')
     // Empty editions keep history available without a panel or a second feed.
     await tab.route('**/portal/briefings',r=>r.fulfill({json:[
       {date:'2000-01-01',generatedAt:'2000-01-01T00:00:00Z',items:[{title:'Archived',body:'Sample',source:'Demo'}]}

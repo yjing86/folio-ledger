@@ -27,4 +27,6 @@ For actionable items add `action` ≤14, local `href` and `evidence` with exactl
 - #investments → month within one calendar month. #career → due or expired. #mail → pending, today or calendar. #checks → payments or fees.
 - #home, #assets, #cards, #plan, #points, #rewards, #health or #health/{overview,meals,apple,records,meds,archive} → page. Health links only for sync, counts and confirmed meal context. Links open current data. Explain any difference from the evidence window.
 
-Write decisions directly in the items. Keep historical blocks in the archive. Verify with `python3 scripts/briefing.py today` after saving. Check date, calculations, items, blocks, links and order. Report results and source gaps. Keep the detailed finance report separate. If midnight passed, re-evaluate the new day's evidence before retrying.
+Compose the **entire Today page** for this date using the [layout contract](references/blocks.md). Group related decisions, live panels, and original comparisons around the user's day. Use their local focus for emphasis. A useful evening plan can lead on a busy workday. Keep hard deadlines visible and allow time-sensitive advice to expire. Prefer an honest quiet page over filling slots. Preserve still-valid fields on partial refreshes.
+
+Verify with `python3 scripts/briefing.py today` after saving. Check date, calculations, items, blocks, links and order. Report results and source gaps. Keep the detailed finance report separate. If midnight passed, re-evaluate the new day's evidence before retrying.

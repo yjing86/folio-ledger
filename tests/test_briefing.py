@@ -46,6 +46,7 @@ class BriefingTests(unittest.TestCase):
         data = dict(self.payload, blocks=[self.trend], sections=[
             dict(title='午饭前', cards=['item:0', 'meals'], wide='meals'),
             dict(title='最近几周', cards=['block:0', 'finance'])],
+            notes=dict(meals=dict(source='昨日记录', body='午餐前先核对上一餐。')),
             moments=[dict(at='2028-02-29T20:00-08:00', label='核对记录'),
                      dict(at='2028-03-01T14:30+08:00', label='准备出门')],
             expires={'item:0': '2028-03-01T18:00+08:00'})
@@ -68,7 +69,8 @@ class BriefingTests(unittest.TestCase):
                         {'title': '安排', 'cards': ['item:0', {}]}]:
             with self.assertRaises(ValueError):
                 briefing.save(dict(self.payload, sections=[section]))
-        for timing in [dict(expires={'summary': '2028-03-01T17:55+08:00'}),
+        for timing in [dict(notes={'unknown': {}}), dict(notes={'meals': {'body': '<b>', 'source': '记录'}}),
+                       dict(expires={'summary': '2028-03-01T17:55+08:00'}),
                        dict(expires={'item:0': '2028-03-01T17:55'}),
                        dict(moments=[dict(at='2028-02-01T07:00+08:00', label='准备')]),
                        dict(moments=[dict(at='2028-03-01T08:00+08:00', label='原始体重')]),

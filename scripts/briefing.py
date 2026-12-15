@@ -141,6 +141,16 @@ def check_sections(data, day):
         used.update(keys)
     if sections and not {k for k in sources if k.startswith('item:')} <= used:
         raise ValueError('请为每条决定保留位置。')
+    notes = data.get('notes', {})
+    if not isinstance(notes, dict) or not notes.keys() <= {'meals', 'finance', 'career'}:
+        raise ValueError('提示须对应实时栏目。')
+    for key, value in notes.items():
+        if (sections and key not in used) or not isinstance(value, dict) or set(value) != {'body', 'source'}:
+            raise ValueError('请为已选栏目提供建议和依据。')
+        check_text(value['body'], 78)
+        check_text(value['source'], 28)
+        if not re.search(r'[\u3400-\u9fff]', value['body']):
+            raise ValueError('栏目建议请用中文。')
 
     def timestamp(value):
         try:
@@ -156,7 +166,7 @@ def check_sections(data, day):
     if not isinstance(expires, dict):
         raise ValueError('请按内容分别设置失效时间。')
     for key, value in expires.items():
-        if key not in sources and not (key == 'summary' and 'summary' in data):
+        if key not in sources and key not in notes and not (key == 'summary' and 'summary' in data):
             raise ValueError('失效时间未对应到内容。')
         timestamp(value)
     moments = data.get('moments', [])
@@ -174,7 +184,7 @@ def check_sections(data, day):
 
 
 def validate(data, day):
-    allowed = {'date', 'items', 'blocks', 'order', 'summary', 'sections', 'moments', 'expires'}
+    allowed = {'date', 'items', 'blocks', 'order', 'summary', 'sections', 'moments', 'expires', 'notes'}
     if (not isinstance(data, dict) or not {'date', 'items'} <= data.keys() <= allowed
             or data['date'] != day.isoformat()):
         raise ValueError('请提交当天的 date、items 和支持的首页内容。')
@@ -312,7 +322,16 @@ def read_day(day: date, now: datetime):
                  body='两场会议之间有 90 分钟，扣掉返程 20 分钟，可以留出 70 分钟整理提纲。',
                  rows=[dict(label='13:30', value='第一场会议结束'), dict(label='13:50', value='回到工位'),
                        dict(label='15:00', value='项目讨论')]),
-        ], order=['health', 'finance', 'assets'])
+        ], summary=dict(area='life', title='今天给自己留一段不被打断的时间',
+                        body='两场会议之间留一段时间整理讨论提纲。明天的测评和面试相隔不远，今天先确认面试时段，避免临时改约。',
+                        source='演示日程与面试通知'),
+            notes=dict(meals=dict(body='若两场会议之间才有空吃饭，可以提前把午餐点好，留出一段完整的休息时间。',
+                                  source='演示日程')),
+            moments=[dict(at=generated.replace(hour=15).isoformat(timespec='minutes'), label='项目讨论'),
+                     dict(at=(generated+timedelta(days=1,hours=15)).isoformat(timespec='minutes'),label='确认面试时段')],
+            sections=[dict(title='今天的节奏', cards=['block:1', 'meals'], wide='block:1'),
+                      dict(title='需要确认', cards=['item:1', 'item:2', 'item:0']),
+                      dict(title='近期变化', cards=['block:0', 'finance'], wide='block:0')])
     path = private_folder() / (day.isoformat() + '.json')
     if path.is_symlink():
         raise ValueError('简报文件不能是链接。')

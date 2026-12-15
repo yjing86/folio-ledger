@@ -36,12 +36,13 @@
     }catch{if(id===editSession)feedback.textContent='保存失败，请保留草稿后重试。'}
     finally{if(id===editSession)topic.disabled=saveFocus.disabled=false}
   }
-  function blocks(edition,archive=false){
+  function blocks(edition,archive=false,only){
     return (edition?.blocks||[]).map((block,index)=>{
+      if(only!==undefined&&index!==only)return ''
       const {type,title,area:domain,rows=[],unit='',source,body}=block
       const scale=Math.max(...rows.map(r=>Math.abs(r.value)))||1
       const content=rows.map(({label,value},i)=>{
-        const name=esc(label),amount=esc(value)
+        const name=esc(label),amount=type==='trend'?esc(value.toLocaleString('zh-CN',{maximumFractionDigits:3})):esc(value)
         if(type==='checklist'){
           const key=`folio-step:${edition.date}:${edition.generatedAt}:${index}:${i}`
           let checked=false
@@ -57,7 +58,197 @@
       return `<div class="fl-panel fl-module fl-${domain}">
         <small>${area[domain]} · ${esc(source)}</small><h3>${esc(title)}</h3><p>${esc(body)}</p>
         ${content?`<div class="fl-data fl-${type}">${content}</div>`:''}
-        ${type==='checklist'?'<small>勾选只保存在此浏览器，不改变原记录。</small>':''}
+        ${type==='checklist'&&!archive?'<small>只勾选此清单，不更改原记录。</small>':''}
         ${link(block)}</div>`
     }).join('')
+  }
+  // The signed-in author chooses content and grouping. Interaction and routes
+  // come only from this application. Never evaluate text from a daily file.
+  const grid=root.querySelector('.fl-grid')
+  const live={finance:find('finance'),career:find('career'),meals:find('journal')}
+  const reserve=document.createElement('div')
+  reserve.hidden=true
+  grid.after(reserve)
+  let editionKey='',deadline=Infinity
+  function addContext(key){
+    const tile=live[key],e=current(),note=e?.notes?.[key]
+    tile.querySelector('.fl-context')?.remove()
+    if(!note||e.expires?.[key]&&Date.parse(e.expires[key])<=Date.now())return
+    const line=document.createElement('span')
+    line.className='fl-context'
+    line.innerHTML=esc(note.body)+'<small>'+esc(note.source)+'</small>'
+    tile.append(line)
+  }
+  const readKey=e=>'folio-brief:'+e.date+':'+e.generatedAt
+  function readMask(e){
+    const raw=bookStore.getItem(readKey(e))
+    if(raw===null)return 0
+    if(!/^[0-7]$/.test(raw))throw Error('已读状态异常，请先检查浏览器存储。')
+    return +raw
+  }
+  function syncReading(){
+    const e=current()
+    if(!e)return
+    for(const button of root.querySelectorAll('[data-read]')){
+      try{
+        const read=!!(readMask(e)&1<<Number(button.dataset.read))
+        button.setAttribute('aria-pressed',read)
+        button.innerHTML=svg('M4 12l5 5L20 6')+(read?'已读':'标为已读')
+      }catch{button.disabled=true;button.textContent='状态待核'}
+    }
+    for(const input of grid.querySelectorAll('[data-step]')){
+      try{
+        const state=bookStore.getItem(input.dataset.step)
+        if(![null,'0','1'].includes(state))throw Error()
+        input.checked=state==='1'
+      }catch{input.disabled=true;input.title='无法读取原状态'}
+    }
+  }
+  function readControl(item,index){
+    return `<button type="button" data-read="${index}" aria-label="已读 · ${esc(item.title)}"></button>`
+  }
+  root.addEventListener('click',event=>{
+    const button=event.target.closest('[data-read]')
+    if(!button)return
+    const e=current(),i=Number(button.dataset.read)
+    if(!e?.items[i])return
+    const requested=button.getAttribute('aria-pressed')!=='true'
+    bookStore.change(()=>{
+      const mask=readMask(e),next=requested?mask|1<<i:mask&~(1<<i)
+      bookStore.setItem(readKey(e),String(next))
+      syncReading()
+    },button)
+  })
+  grid.addEventListener('change',event=>{
+    const field=event.target.closest('[data-step]')
+    if(!field)return
+    const value=field.checked?'1':'0',key=field.dataset.step
+    bookStore.change(()=>{
+      if(![null,'0','1'].includes(bookStore.getItem(key)))throw Error('原勾选状态不可用。')
+      bookStore.setItem(key,value)
+    },field).then(syncReading)
+  })
+  function tile(html){
+    const fragment=document.createElement('template')
+    fragment.innerHTML=html.trim()
+    return fragment.content.firstElementChild
+  }
+  function story(e,index){
+    const item=e.items[index]
+    const node=tile(`<article class="fl-panel fl-module fl-decision fl-${item.area}">
+      <div class="fl-byline"><small>${area[item.area]} · ${esc(item.source)}</small>${readControl(item,index)}</div>
+      <h3>${esc(item.title)}</h3><p>${esc(item.body)}</p>
+      <div class="fl-decision-links">${link(item)}${resultButton(e,index)}</div>
+    </article>`)
+    const destination=node.querySelector('a')
+    if(item.evidence&&destination)destination.onclick=event=>{event.preventDefault();openEvidence(item)}
+    return node
+  }
+  function archiveEntry(e){
+    if(e.unreadable)return `<h3>${dateLabel(e.date)} · 读取失败</h3>`
+    const updated=e.updatedAt||e.generatedAt
+    const date=`${dateLabel(e.date)} · ${wallTime(new Date(updated),config.book)}`
+    const zone=displayZone===config.book?'':' '+esc(zoneName(config.book))+'时间'
+    const recorded=(key,source)=>{
+      const end=e.expires?.[key]
+      return esc(source)+(end?' · 有效至 '+esc(localStamp(end))+' '+esc(zoneName(displayZone))+'时间':'')
+    }
+    const topics={meals:'饮食',finance:'财务',career:'求职'}
+    const times=(e.moments||[]).map(m=>`<p><time datetime="${esc(m.at)}">${esc(localStamp(m.at))}</time>　${esc(m.label)}</p>`).join('')
+    const parts=[
+      e.summary?`<div><small>${recorded('summary',e.summary.source)}</small><b>${esc(e.summary.title)}</b><p>${esc(e.summary.body)}</p>${link(e.summary)}</div>`:'',
+      times?`<div><small>当日安排 · ${esc(zoneName(displayZone))}时间</small>${times}</div>`:'',
+      ...e.items.map((item,i)=>`<div><small>${area[item.area]||''} · ${recorded('item:'+i,item.source)}</small><b>${esc(item.title)}</b><p>${esc(item.body)}</p>${resultButton(e,i)}${link(item)}</div>`),
+      ...Object.entries(e.notes||{}).map(([key,n])=>`<div><small>${topics[key]} · ${recorded(key,n.source)}</small><p>${esc(n.body)}</p></div>`),
+      blocks(e,true)
+    ].join('')
+    return `<h3>${date}${zone}</h3>`+(parts||'<p>当日没有重要新事项。</p>')
+  }
+  function compose(e,lead,active){
+    const fragment=document.createDocumentFragment(),placed=new Set()
+    const plan=e?.sections?.length?e.sections.slice():[]
+    const add=(cards,title)=>{if(cards.length)plan.push({cards,title})}
+    if(!plan.length&&e){
+      add(e.items.map((_,i)=>'item:'+i).filter(k=>k!==lead),'接下来')
+      const featured=(e.blocks||[]).map((_,i)=>'block:'+i)
+      while(featured.length)add(featured.splice(0,2),'')
+    }
+    if(!e?.sections?.length)add(['meals','finance','career'],'我的近况')
+    else if(!plan.some(group=>group.cards.includes('meals')))add(['meals'],'今日饮食')
+    let first=''
+    for(const {title,cards,wide} of plan){
+      const row=document.createElement('div')
+      row.className='fl-cards'
+      for(const id of cards){
+        if(id===lead||placed.has(id)||!active(id)&&!Object.hasOwn(live,id))continue
+        const [kind,n]=id.split(':')
+        let card
+        if(kind==='item'&&e?.items[+n])card=story(e,+n)
+        else if(kind==='block'&&e?.blocks?.[+n])card=tile(blocks(e,false,+n))
+        else if(Object.hasOwn(live,id))card=live[id]
+        if(!card)continue
+        if(Object.hasOwn(live,id))addContext(id)
+        placed.add(id)
+        card.dataset.panel=id
+        row.append(card)
+        if(wide===id)row.dataset.wide=row.children.length
+      }
+      if(!row.childElementCount)continue
+      row.dataset.size=row.children.length
+      if(!fragment.childElementCount)first=title||'今天值得留意'
+      else if(title){
+        const heading=document.createElement('h2')
+        heading.textContent=title
+        fragment.append(heading)
+      }
+      fragment.append(row)
+    }
+    for(const [key,card] of Object.entries(live))if(!placed.has(key))reserve.append(card)
+    grid.replaceChildren(fragment)
+    find('group-title').textContent=first
+  }
+  function brief(force=false){
+    const edition=current(),now=Date.now()
+    const key=JSON.stringify([edition,displayZone,editions?.length,unreadable()])
+    if(local&&!force&&key===editionKey&&now<deadline)return
+    editionKey=key
+    deadline=Infinity
+    const pending=stamp=>{
+      if(!stamp)return true
+      const t=Date.parse(stamp)
+      if(!(t>now))return false
+      deadline=Math.min(deadline,t)
+      return true
+    }
+    const active=id=>pending(edition?.expires?.[id])
+    const hasSummary=!!edition?.summary&&active('summary')
+    const i=hasSummary?-1:(edition?.items.findIndex((_,n)=>active('item:'+n))??-1)
+    const item=hasSummary?edition.summary:edition?.items[i]
+    const times=(edition?.moments||[]).filter(x=>pending(x.at))
+    const quiet=local&&!item&&!times.length
+    root.querySelector('.fl-brief').hidden=quiet
+    find('past').hidden=!quiet||!editions?.some(e=>e.summary||e.items?.length||e.blocks?.length||e.moments?.length||Object.keys(e.notes||{}).length)
+    find('archive').hidden=!local
+    const published=edition?.updatedAt||edition?.generatedAt
+    find('stamp').textContent=published?localStamp(published)+' 更新':''
+    const story=find('story')
+    story.replaceChildren()
+    if(item){
+      story.innerHTML=`<h2>${esc(item.title)}</h2><p>${esc(item.body)}</p>
+        <div>${link(item)}${i<0?'':resultButton(edition,i)}<span>${esc(item.source)}</span></div>`
+      const destination=story.querySelector('a')
+      if(item.evidence&&destination)destination.onclick=event=>{event.preventDefault();openEvidence(item)}
+    }else if(!local){
+      const title=ledger.count?'本月结余 '+finance.fmt(ledger.net):'本月还没有已入账明细'
+      const body=ledger.count?`本月收入 ${finance.fmt(ledger.income)}，净支出 ${finance.fmt(ledger.expense)}。${ledger.unpriced?ledger.unpriced+' 笔缺少汇率，未计入。':''}`:'可以先记一笔收支，或查看过去的月报。'
+      story.innerHTML=`<h2>${esc(title)}</h2><p>${esc(body)}</p><div><a href="#investments">查看月报 ${arrow}</a></div>`
+    }else if(times.length)story.innerHTML='<h2>接下来的安排</h2>'
+    find('marks').innerHTML=i<0?'':readControl(item,i)
+    const rail=find('moments')
+    rail.hidden=!times.length
+    rail.innerHTML=times.map(({at,label})=>`<li><time datetime="${esc(at)}">${esc(localStamp(at))}</time>${esc(label)}</li>`).join('')
+    if(local){
+      compose(edition,i<0?'summary':'item:'+i,active)
+      syncReading()
+    }
   }
