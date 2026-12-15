@@ -3,7 +3,7 @@
   <div><h1>提醒与记录</h1>
     <small id="checkScope">月费与还款每月 6 日核对，年费每年 3 月、9 月 6 日核对</small>
   </div>
-  <div class="months" role="group" aria-label="账户费用与还款的核对月份">
+  <div class="months" role="group" aria-label="选择权益、费用和还款的核对月份">
     <button type="button" id="prev" aria-label="上个月"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
     <input type="month" id="period" aria-label="检查月份" aria-describedby="checkScope" placeholder="YYYY-MM" min="1000-01" max="9999-12">
     <button type="button" id="next" aria-label="下个月"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
@@ -19,6 +19,7 @@
   <div id="equipmentChecks" hidden></div>
 </div>
 <div class="checkTools"><span id="dateHint"></span><label><input id="pending" type="checkbox">只看待办</label></div>
+<section id="categoryChecks" aria-label="每月返现选类" hidden></section>
 <div id="jump" role="group" aria-label="核对项目"><button data-panel="fees" aria-pressed="true">账户费用</button><button data-panel="payments" aria-pressed="false">还款</button></div>
 <p id="saveError" class="loss" role="alert" hidden>无法读取部分记录，请检查浏览器存储权限。</p>
 <p id="draftNotice" class="loss" role="alert" hidden>有备注尚未保存，请在对应的记录中重试。刷新前请先复制未保存的内容。</p>

@@ -54,10 +54,16 @@ def valid_month(value):
     return isinstance(value, str) and bool(re.fullmatch(r'[1-9]\d{3}-(?:0[1-9]|1[0-2])', value))
 
 
-def debit_detail(item):
+def reward_selections(item):
     records = item.get('rewardSelections', {})
-    if not isinstance(records, dict) or not all(valid_month(m) for m in records):
-        raise ValueError('借记卡奖励月份需按 YYYY-MM 填写')
+    if not isinstance(records, dict) or not all(
+            valid_month(month) and isinstance(value, str) and value.strip() for month, value in records.items()):
+        raise ValueError('借记卡奖励需按 YYYY-MM 填写月份和已选类别')
+    return records
+
+
+def debit_detail(item):
+    records = reward_selections(item)
     selections = ''.join(f'<li>{month} · {escape(records[month])}</li>' for month in sorted(records, reverse=True))
     heading = f'<section><strong>已选返现类别</strong><ul>{selections}</ul></section>' if selections else ''
     return account(item) + heading
@@ -190,6 +196,10 @@ def build_checks(groups, us_zone):
                     if not valid_month(opened):
                         raise ValueError('openedMonth 需按 YYYY-MM 填写')
                     task.append(opened)
+                if task_type == '返现选类':
+                    if not opened:
+                        raise ValueError('每月返现选类需要开户月份 openedMonth')
+                    task.append(reward_selections(row))
                 tasks.append(task)
 
             if kind == '美国借记卡':
@@ -198,6 +208,9 @@ def build_checks(groups, us_zone):
                     hint = ' 或 '.join(acct['rules']) or ('免月费' if acct.get('fee') == 0 else '核对月费条件')
                     add('月费', acct, acct['last4'], label, hint,
                         '美国账户月费', acct.get('defaultChecked', False))
+                    if acct.get('monthlyCategory') is True:
+                        add('返现选类', acct, acct['last4'], f"{item['bank']} · 选择返现类别",
+                            '请在发卡方应用内选好类别后勾选', '每月权益')
             elif kind == '香港借记卡':
                 hint, exempt = annual_check(item)
                 label = f"{item['bank']} · {item['name']} {item['last4']}"

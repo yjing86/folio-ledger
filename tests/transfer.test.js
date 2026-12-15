@@ -39,9 +39,19 @@ function make(initial={},demo=false){
     }
   }
   const api=runInNewContext(code,{window:{localStorage},bookStore,config:{demo},finance,
-    tasks:[['还款','0001'],['年费','0003 / 0004']]})
+    tasks:[['还款','0001'],['年费','0003 / 0004'],['返现选类','0001']]})
   return {store,bookStore,...api}
 }
+test('monthly category selection migrates independently of other checks with the same suffix',()=>{
+  const key='finance-v1:2031-01:返现选类:0001'
+  const source=make({[task]:change,[key]:change})
+  const target=make({[task]:change})
+  const result=target.preview(source.snapshot())
+  assert.equal(result.added,1)
+  target.apply(result,true)
+  assert.equal(target.store.get(key),change)
+  assert.equal(target.store.size,2)
+})
 test('export preserves scoped inactive checks and waiver history, never unrelated or other-origin data',()=>{
   const privateSeed={
     [mode]:'dark',[task]:change,[retired]:change,'waiver:0002':'{"2030-09":true}',

@@ -24,8 +24,8 @@ const portalTransfer=(()=>{
     if(labels.has(key))return labels.get(key)
     if(/^finance-scenario-v1:(ALL-)?[A-Z]{3}$/.test(key))return '收支试算'
     if(/^finance-points-v1:[a-zA-Z0-9_-]+$/.test(key))return '积分更新'
-    const task=/^finance-v1:(\d{4}-\d{2}):(年费|月费|还款):(.+)$/.exec(key)
-    if(task&&isMonth(task[1])&&tasks.some(t=>t[0]===task[2]&&String(t[1])===task[3]))return '费用与还款检查'
+    const task=/^finance-v1:(\d{4}-\d{2}):(年费|月费|还款|返现选类):(.+)$/.exec(key)
+    if(task&&isMonth(task[1])&&tasks.some(t=>t[0]===task[2]&&String(t[1])===task[3]))return task[2]==='返现选类'?'返现选类':'费用与还款检查'
     if(key.startsWith('waiver:')&&tasks.some(t=>t[0]==='年费'&&'waiver:'+t[1]===key))return '免年费设置'
     return ''
   }
@@ -78,7 +78,7 @@ const portalTransfer=(()=>{
   // Recognise the old reminder namespace even after an account leaves the
   // catalog. These entries can be archived but never restored to another card.
   function former(key){
-    const match=/^finance-v1:(\d{4}-\d{2}):(年费|月费|还款):([^:]{1,128})$/.exec(key)
+    const match=/^finance-v1:(\d{4}-\d{2}):(年费|月费|还款|返现选类):([^:]{1,128})$/.exec(key)
     const suffix=/^(?:\d{4}(?: \/ \d{4})*|orbit-[a-z0-9][a-z0-9_-]{0,47})$/
     if(match&&isMonth(match[1])&&(suffix.test(match[3])||
       match[2]==='还款'&&/^[\p{L}\p{N}_. -]+\.(png|jpe?g|webp|svg|avif)$/iu.test(match[3])))return true

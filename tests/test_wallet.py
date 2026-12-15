@@ -75,6 +75,19 @@ class WalletTests(unittest.TestCase):
         self.assertNotIn('储蓄', html)
         self.assertNotIn('年费', html)
 
+    def test_category_reminder_is_independent_of_a_free_debit(self):
+        row = dict(CARD, fee=0, defaultChecked=True, rules=[], monthlyCategory=True, reminderId='everyday',
+                   rewardSelections={'2028-12': 'Groceries'}, openedMonth='2028-12')
+        fee, choose = build_checks({'美国借记卡': [row]}, US)
+        self.assertTrue(fee[5])
+        self.assertEqual(choose[:2], ['返现选类', 'orbit-everyday'])
+        self.assertFalse(choose[5])
+        self.assertEqual(choose[8:], [US, 'sample.webp', '2028-12', {'2028-12': 'Groceries'}])
+        for bad in [dict(row, openedMonth=None), dict(row, rewardSelections={'2028-00': 'x'}),
+                    dict(row, rewardSelections={'2028-12': ' '})]:
+            with self.assertRaises(ValueError):
+                build_checks({'美国借记卡': [bad]}, US)
+
     def test_wallet_links_refuse_ambiguous_ids_credit_and_malformed_dates(self):
         row = dict(CARD, productId='sample', openedMonth='2028-11')
         sku = dict(id='sample', kind='debit')

@@ -34,6 +34,8 @@ function dismissUndo() {
 // Drafts are deliberately separate from the saved state used for progress and migration.
 const reminderDrafts = new Map()
 const draftNotice = document.querySelector('#draftNotice')
+const categoryTasks = tasks.filter(task=>task[0]==='返现选类')
+const categoryChecks = document.querySelector('#categoryChecks')
 let followRegions=true
 function taskMonth(task){
   return followRegions?today(task[8]).slice(0,7):period.value
@@ -62,6 +64,7 @@ function taskState(task, month) {
   const deferred = type === '年费' && hk && !free && month < config.hkStart
   let reason = deferred ? config.hkStart+' 起检查' : ''
   if (exempt) reason = type === '月费' ? '按设置免月费' : '免年费'
+  if (type === '返现选类') reason = task[11]?.[month] || ''
   const state = {key,reason,exempt,invalid,done:Boolean(reason),note:'',date:''}
   try {
     const saved = bookStore.getItem(key)
@@ -75,39 +78,43 @@ function taskState(task, month) {
       if (hk && type === '还款' && !record.date) record.done = false
       if (!record.date && record.manual !== true && type === '月费' && free) record.done = true
       if (type === '年费' && !record.date && record.manual === false) record.done = Boolean(reason)
+      if (type === '返现选类' && !record.manual && !record.date) record.done = Boolean(reason)
       return {...state,done:record.done,manual:record.manual,note:record.note||'',date:record.date||''}
     }
   } catch { state.invalid=true;warning.hidden = false }
   return state
 }
-// The annual-fee period already starts on March/September 6. Only monthly
-// checks wait for the sixth of the current month in the account's time zone.
+// Only payments and monthly fees wait for day six. Category choices reset on day one.
 function activeAccount(task,month){
   return !task[10]||task[10]<=month
 }
 function reminderDue(task, date) {
-  return activeAccount(task,date.slice(0,7))&&(task[0] === '年费' || +date.slice(-2) >= 6)
+  return activeAccount(task,date.slice(0,7))&&(task[0] === '年费' || task[0] === '返现选类' || +date.slice(-2) >= 6)
 }
 function reminderSummary() {
-  const counts={payments:0,fees:0},review={total:0,complete:0}
+  const counts={payments:0,fees:0},review={total:0,complete:0},choices=[]
   for (const task of tasks) {
     const date=today(task[8])
     if (!reminderDue(task,date)) continue
     const state=taskState(task,date.slice(0,7))
+    if (task[0]==='返现选类') {
+      if (!state.done) choices.push(task[2])
+      continue
+    }
     if (!state.done) counts[task[0]==='还款'?'payments':'fees']++
     if (!state.reason || !state.done) {
       review.total++
       if (state.done) review.complete++
     }
   }
-  return {counts,review}
+  return {counts,review,choices}
 }
 const checkZones=[...new Set([config.book,...tasks.map(task=>task[8])])]
 function updateProgress() {
   const local=today()
   const dates=checkZones.map(zone=>({zone,day:today(zone)}))
-  const {counts}=reminderSummary()
-  const due=counts.fees+counts.payments
+  const {counts,choices}=reminderSummary()
+  const due=counts.fees+counts.payments+choices.length
   const alerts=pointsView.alerts()
   const important=dates.filter(({zone,day})=>zone===config.book||zone===config.us||day!==local)
   const stamp=day=>day.slice(0,4)===local.slice(0,4)?day.slice(5).replace('-','/'):day
@@ -153,7 +160,9 @@ function addTask(group,task) {
   const row = document.querySelector('#entry').content.cloneNode(true)
   const entry = row.querySelector('.entry')
   const localDay = today(task[8])
-  entry.classList.toggle('upcoming',month === localDay.slice(0,7) && !reminderDue(task,localDay))
+  const choice=task[0]==='返现选类'
+  const future=choice && month>localDay.slice(0,7)
+  entry.classList.toggle('upcoming',future || month === localDay.slice(0,7) && !reminderDue(task,localDay))
   const failure = row.querySelector('.saveFailure')
   const retry = row.querySelector('.retryNote')
   const checkbox = row.querySelector('input')
@@ -172,6 +181,12 @@ function addTask(group,task) {
     mini.append(image)
   }
   if (task[0] !== '还款' || task[6] === '信用账户') row.querySelector('p').textContent = task[3]
+  if (choice) {
+    row.querySelector('p').textContent=month+'-01 · '+zoneName(task[8])+'时间 · 每月重新选择'
+    note.placeholder='记录已选类别（可选）'
+    checkbox.disabled=future
+    if (future) row.querySelector('details').hidden=true
+  }
   const summary = row.querySelector('summary')
   function noteLabel() {
     summary.textContent = note.value ? '有备注' : task[0] === '年费' ? '设置' : '备注'
@@ -180,8 +195,12 @@ function addTask(group,task) {
   note.setAttribute('aria-label',task[2]+'备注')
   checkbox.checked = state.done
   function showStatus() {
-    status.textContent = state.done ? state.date ? '手动确认 · '+state.date : '默认勾选 · '+state.reason : ''
+    status.textContent = choice
+      ? state.done ? '已选择 · '+(state.note || state.reason || state.date || month) : ''
+      : state.done ? state.date ? '手动确认 · '+state.date : '默认勾选 · '+state.reason : ''
+    if (choice && !state.done && !future) status.textContent = task[3]
   }
+  showStatus()
   function showFailure(message='') {
     const draft = reminderDrafts.has(state.key)
     draftNotice.hidden = !reminderDrafts.size
@@ -195,7 +214,7 @@ function addTask(group,task) {
     const record = {done:current.done,date:current.date,note:note.value,manual}
     try {
       const latest=taskState(task,month)
-      if(latest.invalid||state.invalid||latest.key!==state.key){
+      if(latest.invalid||state.invalid||latest.key!==state.key||future||choice&&followRegions&&taskMonth(task)!==month){
         checkbox.checked=state.done
         showFailure('核对周期已切换或原记录无法读取。请保留草稿并刷新，未覆盖原记录。')
         return false
@@ -241,7 +260,7 @@ function addTask(group,task) {
     if (state.done && checkbox.offsetWidth) confirmPulse(checkbox)
     motion(checkbox,[{scale:1},{scale:1.1,offset:.4},{scale:1}],200)
     if (state.done && document.querySelector('#pending').checked) {
-      undoBox.querySelector('span').textContent = '已核对 · '+(task[1].startsWith('orbit-') ? task[2] : task[1])
+      undoBox.querySelector('span').textContent = '已核对 · '+(choice||task[1].startsWith('orbit-') ? task[2] : task[1])
       undoBox.hidden = false
       motion(undoBox,[{opacity:0,translate:'0 15px'},{opacity:1,translate:'0 0'}])
       undoBox.querySelector('button').onclick = () => bookStore.change(()=>{
@@ -320,6 +339,10 @@ function addTask(group,task) {
 function renderChecks() {
   dismissUndo()
   checklist.replaceChildren()
+  categoryChecks.textContent=''
+  const visibleChoices=categoryTasks.filter(task=>activeAccount(task,taskMonth(task)))
+  categoryChecks.hidden=!visibleChoices.length
+  for (const task of visibleChoices) addTask(categoryChecks,task)
   for (const section of sections) {
     const panel = document.createElement('div')
     panel.id = section.id

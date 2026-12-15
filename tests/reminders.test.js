@@ -86,6 +86,64 @@ test('month navigation recovers from incomplete input and does not wrap extreme 
   }
 })
 
+const choice=['返现选类','sample','Sample · 选择返现类别','选择后勾选',false,false,
+  '每月权益','art',monthly[8],'sample.svg','2028-12',{'2028-12':'Groceries'}]
+
+test('category choices begin at account-local midnight, with no effect on fee or payment totals',()=>{
+  const f=fixture([choice,monthly,repayment],'2028-11-30')
+  assert.equal(f.find('#categoryChecks').hidden,true)
+  f.days.us='2028-12-31'
+  f.days.local='2029-01-01'
+  f.refreshDay()
+  assert.equal(f.rows[0]('input').checked,true)
+  assert.match(f.rows[0]('small').textContent,/Groceries/)
+  assert.equal(f.reminderSummary().choices.length,0)
+  f.days.us='2029-01-01'
+  f.refreshDay()
+  assert.equal(f.reminderSummary().choices.length,1)
+  assert.equal(f.find('#badge').dataset.due,1)
+  assert.deepEqual(f.counts(),{fees:0,payments:0})
+  assert.equal(f.rows[0]('input').checked,false)
+  const note=f.rows[0]('.memo')
+  note.value='Dining'
+  note.oninput()
+  assert.equal(f.reminderSummary().choices.length,1)
+  const box=f.rows[0]('input')
+  box.checked=true
+  box.onchange()
+  f.renderChecks()
+  assert.equal(f.rows[0]('input').checked,true)
+  assert.match(f.rows[0]('small').textContent,/Dining/)
+  assert.equal(f.find('#badge').dataset.due,0)
+  f.find('#next').onclick()
+  assert.equal(f.rows[0]('input').disabled,true)
+  assert.equal(f.find('#badge').dataset.due,0)
+  f.find('#now').onclick()
+  f.days.us=f.days.local='2029-02-01'
+  f.refreshDay()
+  assert.equal(f.rows[0]('input').checked,false)
+  assert.equal(f.rows[0]('.memo').value,'')
+  assert.equal(f.find('#badge').dataset.due,1)
+  assert.equal(f.data.size,1)
+})
+
+test('per-month selection supports unchecking, undo and a checked source without mutating it',()=>{
+  const f=fixture([choice],'2028-12-10')
+  const box=f.rows[0]('input')
+  box.checked=false
+  box.onchange()
+  f.renderChecks()
+  assert.equal(f.reminderSummary().choices.length,1)
+  f.find('#pending').checked=true
+  const current=f.rows[0]('input')
+  current.checked=true
+  current.onchange()
+  assert.equal(f.reminderSummary().choices.length,0)
+  f.find('#undoBox').querySelector('button').onclick()
+  assert.equal(f.reminderSummary().choices.length,1)
+  assert.equal(choice[11]['2028-12'],'Groceries')
+})
+
 test('a new debit is absent in older reviews and never creates a payment',()=>{
   const debit=[...monthly,'demo.svg','2028-11']
   const f=fixture([debit],'2028-10-28')

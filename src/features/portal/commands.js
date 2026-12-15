@@ -17,7 +17,7 @@ function rankCommands(items,query){
 const folioCommands=(()=>{
   function openChecks(panel){
     document.getElementById('now').click()
-    document.querySelector('#jump button[data-panel="'+panel+'"]').click()
+    if(panel)document.querySelector('#jump button[data-panel="'+panel+'"]').click()
     if(location.hash==='#checks')window.scrollTo(0,0)
     else location.hash='checks'
   }
@@ -36,6 +36,7 @@ const folioCommands=(()=>{
     ['邮件日程','预约、截止与在线测评',()=>mailView.open('calendar'),'mail','日历 行程 calendar 约会'],
     ['信用账户还款','当前还款周期',()=>openChecks('payments'),'checks','还款 账单 信用卡还款'],
     ['账户费用','本期年费与月费',()=>openChecks('fees'),'checks','年费 月费 管理费 免年费'],
+    ...categoryTasks.map(task=>[task[2],'每月 1 日 · 返现选类',()=>{document.getElementById('pending').checked=false;openChecks()},'checks','权益 选类 选择类别 cashback']),
     ['今日','每日简报与待办','#today','today','首页 主页 日报 任务'],
     ['财务总览','结余与财务建议','#home','home','收支 分析 预算 汇率'],
     ['交易明细','筛选、补录和导出','#ledger','ledger','流水 账本 账单 交易 退款 CSV'],

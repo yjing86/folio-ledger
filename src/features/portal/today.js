@@ -20,6 +20,7 @@ const portal=(()=>{
     mail:'M3 5h18v14H3zM3 6l9 7 9-7',
     payments:'M2 6h20v13H2zM2 10h20M6 15h4',
     fees:'M6 3h12v18l-3-2-3 2-3-2-3 2ZM9 8h6M9 12h4',
+    choices:'M3 3h9l9 9-9 9-9-9zM8 8h.1M10 13l2 2 4-4',
     pending:'M4 20h16V4H4ZM8 9h8m-8 5h4',
     meals:'M4 3v6q0 3 4 3t4-3V3M8 3v18M20 3q-5 2-5 10h5m0-10v18',
     points:'m2 10 5-6h10l5 6-10 11ZM2 10h20M12 4l-4 6 4 11 4-11Z',
@@ -307,11 +308,12 @@ const portal=(()=>{
   let expanded=false
   find('expand').onclick=()=>{expanded=!expanded;todo()}
   function todo(){
-    const {counts,review}=reminderSummary()
+    const {counts,review,choices}=reminderSummary()
     const {actions}=actionDay()
     const work=[
       ['career','已过截止的投递待核对',jobs?.overdue,'expired'],
       ['meals','饮食同步冲突',health?.conflicts,'health/meals'],
+      ['choices',choices[0]&&choices.length===1?choices[0]:'选择返现类别',choices.length,'checks'],
       ['payments','信用账户还款',counts.payments,'checks'],
       ['fees','账户费用',counts.fees,'checks'],
       ['pending','待确认明细',ledger.pending,'ledger'],
@@ -346,7 +348,7 @@ const portal=(()=>{
         if(target==='ledger')return finance.view({status:'待确认'})
         if(target==='checks'){
           document.getElementById('now').click()
-          document.querySelector(`#jump button[data-panel=${kind}]`).click()
+          if(kind!=='choices')document.querySelector(`#jump button[data-panel=${kind}]`).click()
         }
         location.hash=target
       }
