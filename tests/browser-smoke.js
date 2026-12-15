@@ -211,14 +211,15 @@ async page=>{
       rows:[{label:'带好资料',value:'出门前检查'}]}]
     custom.expires={'item:0':'2000-01-01T08:00+08:00'}
     custom.notes.meals.beforeMeal='晚餐'
+    custom.notes.meals.title='调料分开装'
     custom.sections[1].cards.push('wellbeing')
-    custom.notes.wellbeing={body:'按今晚的空闲时间安排活动。',source:'演示安排',
+    custom.notes.wellbeing={title:'留出活动时间',body:'按今晚的空闲时间安排活动。',source:'演示安排',
       options:[{label:'出门',body:'散步回家。'},{label:'在家',body:'起身收拾桌面。'}]}
     let measurement={asOf:custom.date,weight:{date:custom.date,value:62.67,samples:1},bodyFat:null}
     await tab.route('**/api/weight-context?*',r=>r.fulfill({json:measurement}))
     let occasions=['早餐']
     await tab.route('**/portal/health-summary?*',r=>r.fulfill({json:{meals:occasions?.length||0,
-      diet:{day:custom.date,occasions,count:occasions?.length||0,known:0,days:1,sodiumDays:0}}}))
+      diet:{day:custom.date,occasions,count:occasions?.length||0,known:0,days:3,sodiumDays:2,previousHigh:1}}}))
     await tab.route('**/portal/briefings',r=>r.fulfill({json:[custom]}))
     await tab.reload()
     const step='.fl-grid [data-step]'
@@ -237,6 +238,9 @@ async page=>{
       await tab.waitForFunction(()=>!document.querySelector('#fl-refresh').hasAttribute('aria-busy'))
     }
     await $('#fl-journal .fl-context').waitFor()
+    assert(await $('.fl-wellbeing h3').innerText()===custom.notes.wellbeing.title,'Missing activity advice')
+    assert(await $('#fl-journal .fl-guidance b').innerText()===custom.notes.meals.title,'Missing meal advice')
+    assert((await $('#fl-journal .fl-diet').innerText()).includes('有 2 天记录了钠，其中 1 天'),'Missing coverage for recorded days')
     await refreshMeal(['早餐','晚餐'])
     assert(!await $('#fl-journal .fl-context').count(),'A pre-dinner suggestion survived dinner')
     await refreshMeal(['早餐'])
@@ -256,7 +260,7 @@ async page=>{
     assert(await $('#fl-issues [data-step]').isDisabled(),'Archived list accepted edits')
     const archiveText=await $('#fl-issues').innerText()
     assert(!archiveText.includes('125.34 斤'),'Live measurement leaked into history')
-    for(const text of [custom.notes.wellbeing.options[1].body,custom.items[0].title,custom.moments[0].label,custom.notes.meals.body,'有效至']){
+    for(const text of [custom.notes.wellbeing.title,custom.notes.meals.title,custom.notes.wellbeing.options[1].body,custom.items[0].title,custom.moments[0].label,custom.notes.meals.body,'有效至']){
       assert(archiveText.includes(text),'History lost a dated detail')
     }
     await tab.keyboard.press('Escape')

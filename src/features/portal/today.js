@@ -403,12 +403,13 @@ const portal=(()=>{
       info.innerHTML=title+'<strong>'+(health===undefined?'读取中…':health?.meals==null?'暂不可用':'查看餐食明细')+'</strong>'
       return
     }
-    const window=d.previousHigh?'此前 6 天有 '+d.previousHigh+' 天已记钠达到参考线':
+    const priorDays=d.sodiumDays-Number(d.known>0)
+    const window=d.previousHigh&&d.previousHigh<=priorDays?'此前 6 天中有 '+priorDays+' 天记录了钠，其中 '+d.previousHigh+' 天已达参考线':
       d.days?'近 7 天有 '+d.days+' 天记餐'+(d.sodiumDays!==d.days?'，其中 '+d.sodiumDays+' 天有钠记录':''):''
     const summary=window?'<span class="fl-diet">'+svg(actionIcons.meals)+esc(window)+'</span>':''
     if(!d.known){
       const detail=d.count?d.count+' <em>餐已确认</em>':health.meals?'查看待核对餐次':'记一餐'
-      info.innerHTML=title+'<strong>'+detail+'</strong>'+(d.count?'<small>已确认餐次缺少钠的记录</small>':'')+summary
+      info.innerHTML=title+'<strong'+(!d.count&&!health.meals?' class="fl-empty-meal"':'')+'>'+detail+'</strong>'+(d.count?'<small>已确认餐次缺少钠的记录</small>':'')+summary
       addContext('meals')
       return
     }

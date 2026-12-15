@@ -466,6 +466,21 @@
 .fl-pick button:hover{border-color:var(--tone)}
 .fl-pick button[aria-pressed=true]{color:var(--tone);background:color-mix(in srgb,var(--tone) 11%,var(--panel));border-color:transparent;font-weight:600}
 #today .fl-wellbeing p:last-child{margin-bottom:0}
+/* Put an authored action above the measurements that explain it. */
+#today .fl-guided h3,#fl-journal .fl-guidance b{
+  display:block;color:var(--ink);font-size:clamp(18px,1.55vw,21px);line-height:1.4;
+  letter-spacing:-.015em;font-weight:620;margin:14px 0 6px;text-wrap:balance
+}
+#today .fl-guided>p:first-of-type,#fl-journal .fl-guidance{font-size:15px;line-height:1.65;margin:0;padding:0;border:0}
+#fl-journal:has(.fl-guidance) .fl-row{order:-2}
+#fl-journal .fl-guidance{order:-1;color:var(--muted)}
+#fl-journal:has(.fl-guidance)>.fl-empty-meal{display:none}
+#fl-journal:has(.fl-guidance)>.fl-diet,#today .fl-guided .fl-measure{
+  width:100%;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)
+}
+#fl-journal:has(.fl-guidance)>strong{font-size:18px}
+#today .fl-guided .fl-measure strong{font-size:20px}
+#today .fl-guided .fl-baseline:has(+.fl-pick){margin-bottom:14px}
 #today .fl-wellbeing .fl-plan{color:var(--ink);font-weight:510}
 @media(pointer:coarse){.fl-pick button{min-height:44px}}
 

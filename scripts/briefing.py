@@ -149,9 +149,14 @@ def check_sections(data, day):
         raise ValueError('生活建议只在当天需要时配置，并保留对应的位置。')
     for key, value in notes.items():
         fields = {'body', 'source'}
-        optional = {'meals': {'beforeMeal'}, 'wellbeing': {'options'}}.get(key, set())
+        optional = {'meals': {'beforeMeal', 'title'}, 'wellbeing': {'options', 'title'}}.get(key, set())
         if (sections and key not in used) or not isinstance(value, dict) or not fields <= value.keys() <= fields | optional:
             raise ValueError('请为已选栏目提供建议和依据。')
+        if 'title' in value:
+            title = value['title']
+            check_text(title, 22)
+            if not re.search(r'[㐀-鿿]', title) or re.search(r'体脂|腰围|BMI|大卡|千卡|卡路里|kcal|磅|斤|[0-9０-９%％]', title, re.I):
+                raise ValueError('饮食和生活标题只写行动。')
         if 'beforeMeal' in value and value['beforeMeal'] not in ('早餐', '午餐', '晚餐'):
             raise ValueError('餐前提示须指定早餐、午餐或晚餐。')
         if key == 'wellbeing':

@@ -159,7 +159,9 @@
     }
     const line=document.createElement('span')
     line.className='fl-context'
-    line.innerHTML=esc(note.body)+'<small>'+esc(note.source)+'</small>'
+    const headline=key==='meals'&&note.title
+    line.classList.toggle('fl-guidance',!!headline)
+    line.innerHTML=(headline?'<b>'+esc(headline)+'</b>':'')+esc(note.body)+'<small>'+esc(note.source)+'</small>'
     tile.append(line)
   }
   const readKey=e=>'folio-brief:'+e.date+':'+e.generatedAt
@@ -245,12 +247,13 @@
     const baseline=change&&[change.previous,change.recent,change.change].every(Number.isFinite)
       ?'近两周均值 '+jin(change.recent)+'，前两周 '+jin(change.previous)
       :'近两周测了 '+w.samples+' 天，暂不判断趋势'
-    const node=tile(`<article class="fl-panel fl-module fl-health fl-wellbeing">
+    const node=tile(`<article class="fl-panel fl-module fl-health fl-wellbeing${n.title?' fl-guided':''}">
       <div class="fl-row fl-body-title"><span class="fl-chip">${svg('M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4Zm.2 5.2a7 7 0 0 1 9.6 0M12 12l2-3')}</span>体重管理<span>${esc(n.source)}</span></div>
+      ${n.title?'<h3>'+esc(n.title)+'</h3><p>'+esc(n.body)+'</p>':''}
       <div class="fl-measure"><strong>${jin(w.value)}</strong><span>${measured(w)}测量</span>
         ${fat?`<span>${fat.date===w.date?'':measured(fat)+' '}体脂率 ${fat.value}%</span>`:''}</div>
       <div class="fl-baseline">${baseline}</div>
-      <p>${esc(n.body)}</p>
+      ${n.title?'':'<p>'+esc(n.body)+'</p>'}
       ${choices.length===2?`<div class="fl-pick" role="group" aria-label="按今天的安排查看建议">
         ${choices.map(o=>`<button type="button" aria-pressed="false">${esc(o.label)}</button>`).join('')}
       </div><p class="fl-plan" aria-live="polite"></p>`:''}
@@ -295,7 +298,7 @@
       e.summary?`<div><small>${recorded('summary',e.summary.source)}</small><b>${esc(e.summary.title)}</b><p>${esc(e.summary.body)}</p>${link(e.summary)}</div>`:'',
       times?`<div><small>当日安排 · ${esc(zoneName(displayZone))}时间</small>${times}</div>`:'',
       ...e.items.map((item,i)=>`<div><small>${area[item.area]||''} · ${recorded('item:'+i,item.source)}</small><b>${esc(item.title)}</b><p>${esc(item.body)}</p>${resultButton(e,i)}${link(item)}</div>`),
-      ...Object.entries(e.notes||{}).map(([key,n])=>`<div><small>${topics[key]} · ${recorded(key,n.source+(n.beforeMeal?' · '+n.beforeMeal+'前':''))}</small><p>${esc(n.body)}</p>${(n.options||[]).map(o=>`<p><strong>${esc(o.label)}</strong>　${esc(o.body)}</p>`).join('')}</div>`),
+      ...Object.entries(e.notes||{}).map(([key,n])=>`<div><small>${topics[key]} · ${recorded(key,n.source+(n.beforeMeal?' · '+n.beforeMeal+'前':''))}</small>${n.title?'<b>'+esc(n.title)+'</b>':''}<p>${esc(n.body)}</p>${(n.options||[]).map(o=>`<p><strong>${esc(o.label)}</strong>　${esc(o.body)}</p>`).join('')}</div>`),
       blocks(e,true)
     ].join('')
     return `<h3>${date}${zone}</h3>`+(parts||'<p>当日没有重要新事项。</p>')

@@ -103,6 +103,19 @@ class BriefingTests(unittest.TestCase):
                 briefing.save(dict(self.payload, **timing))
         self.assertEqual(briefing.load_today(), saved)
 
+    def test_headlines_for_local_wellbeing_and_meal_decisions(self):
+        def note(title):
+            return dict(title=title, body='用餐时再决定是否添加。', source='近几次记录')
+        data = dict(self.payload, notes=dict(wellbeing=note('顺路散步'), meals=note('调料单放')),
+                    sections=[dict(title='今日安排', cards=['wellbeing', 'meals', 'item:0'])])
+        saved = briefing.save(data)
+        self.assertEqual(saved['notes'], data['notes'])
+        for key in ('meals', 'wellbeing'):
+            for bad in ('', None, '体脂率', '测量 ８０ 斤', '7 kcal', '<strong>标签', '长' * 23):
+                with self.assertRaises(ValueError):
+                    briefing.save(dict(data, notes={**data['notes'], key: note(bad)}))
+        self.assertEqual(briefing.load_today(), saved)
+
     def test_life_summary_has_no_outcome_and_preserves_the_day(self):
         saved = briefing.save(self.payload)
         summary = dict(area='life',title='趁午休出去走走',body='今天傍晚有雨，把散步放到午饭后。',
