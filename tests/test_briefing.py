@@ -58,6 +58,27 @@ class BriefingTests(unittest.TestCase):
         replaced = briefing.save(dict(data, items=[dict(self.item, title='核对其他记录')]))
         self.assertNotEqual(replaced['generatedAt'], revised['generatedAt'])
 
+    def test_daily_choices_contain_actions_only_and_require_an_explicit_slot(self):
+        note = dict(body='今晚按实际时间选一种活动。', source='近期安排',
+                    options=[dict(label='有空', body='吃完饭出门走走。'), dict(label='忙', body='在家收拾一下。')])
+        panels = [dict(title='今天的安排', cards=['wellbeing', 'item:0'])]
+        def payload(n):
+            return dict(self.payload, sections=panels, notes={'wellbeing': n})
+        simple = dict(body='今晚顺路走一段。', source='近期安排')
+        self.assertEqual(briefing.save(payload(simple))['notes']['wellbeing'], simple)
+        saved = briefing.save(payload(note))
+        options = note['options']
+        for data in [dict(self.payload, sections=panels), dict(self.payload, notes={'wellbeing': note}),
+                     payload(dict(note, body='最近测得一百斤。')), payload(dict(note, source='步数 8800')),
+                     payload(dict(note, options=[options[0], dict(options[1], body='<b>')])),
+                     payload(dict(note, options=[options[0], dict(options[1], body='计划 12 kg')])),
+                     payload(dict(note, options=[options[0], dict(options[1], label='有空')])),
+                     payload(dict(note, options=[options[0], dict(options[1], href='#today')])),
+                     *[payload(dict(note, options=v)) for v in ([], None, 'test', [None, None], options[:1], options * 2)]]:
+            with self.assertRaises(ValueError):
+                briefing.save(data)
+        self.assertEqual(briefing.load_today(), saved)
+
     def test_invalid_layout_cannot_inject_markup_hide_decisions_or_repeat_a_live_panel(self):
         saved = briefing.save(self.payload)
         for section in [{'title': '<button>', 'cards': ['item:0']}, {'title': '安排', 'cards': []},

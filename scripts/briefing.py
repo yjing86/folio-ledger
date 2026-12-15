@@ -122,7 +122,8 @@ def check_sections(data, day):
     """An author can arrange verified panels, never add markup or executable actions."""
     sources = {f'item:{i}' for i in range(len(data['items']))}
     sources.update(f'block:{i}' for i in range(len(data.get('blocks', []))))
-    cards = sources | {'finance', 'meals', 'career'}
+    panels = {'finance', 'meals', 'career', 'wellbeing'}
+    cards = sources | panels
     sections = data.get('sections', [])
     if not isinstance(sections, list) or len(sections) > 6:
         raise ValueError('首页最多六组。')
@@ -142,15 +143,32 @@ def check_sections(data, day):
     if sections and not {k for k in sources if k.startswith('item:')} <= used:
         raise ValueError('请为每条决定保留位置。')
     notes = data.get('notes', {})
-    if not isinstance(notes, dict) or not notes.keys() <= {'meals', 'finance', 'career'}:
+    if not isinstance(notes, dict) or not notes.keys() <= panels:
         raise ValueError('提示须对应实时栏目。')
+    if ('wellbeing' in used) != ('wellbeing' in notes):
+        raise ValueError('生活建议只在当天需要时配置，并保留对应的位置。')
     for key, value in notes.items():
         fields = {'body', 'source'}
-        optional = {'beforeMeal'} if key == 'meals' else set()
+        optional = {'meals': {'beforeMeal'}, 'wellbeing': {'options'}}.get(key, set())
         if (sections and key not in used) or not isinstance(value, dict) or not fields <= value.keys() <= fields | optional:
             raise ValueError('请为已选栏目提供建议和依据。')
         if 'beforeMeal' in value and value['beforeMeal'] not in ('早餐', '午餐', '晚餐'):
             raise ValueError('餐前提示须指定早餐、午餐或晚餐。')
+        if key == 'wellbeing':
+            variants = value.get('options', [])
+            if 'options' in value and (not isinstance(variants, list) or len(variants) != 2):
+                raise ValueError('两种日程有实质区别时才提供两个方案。')
+            for option in variants:
+                if not isinstance(option, dict) or set(option) != {'label', 'body'}:
+                    raise ValueError('请给每个方案指定简短情境和具体行动。')
+                check_text(option['label'], 8)
+                check_text(option['body'], 55)
+            if any(len({o[field] for o in variants}) < len(variants) for field in ('label', 'body')):
+                raise ValueError('请合并重复的方案。')
+            for txt in [value['body'], value['source'], *(x for o in variants for x in o.values())]:
+                check_text(txt, 78)
+                if re.search(r'体脂|腰围|BMI|热量缺口|大卡|千卡|卡路里|kcal|磅|斤|[0-9０-９%％]', txt, re.I):
+                    raise ValueError('生活建议只写行动。测量数据在本机实时显示。')
         check_text(value['body'], 78)
         check_text(value['source'], 28)
         if not re.search(r'[\u3400-\u9fff]', value['body']):
