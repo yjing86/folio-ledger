@@ -13,7 +13,7 @@ LOCAL = WORKSPACE / 'applications'
 CN = timezone(timedelta(hours=8))
 PHASES = (('screen', '初筛'), ('assessment', '笔试测评'), ('interview', '面试'), ('offer', 'Offer'))
 CLOSED = ('已拒绝', '其他结束', '已获 Offer')
-SUBMITTED = re.compile(r'^(?:已投递|已提交|已邮件提交简历|已拒绝|已结束|已撤销|已录用|已获聘|已收到.*(?:邀请|offer)|(?:初筛|AI面试|面试|笔试|测评|OA)(?:已完成|邀请|中|通过|已通过)|offer\b)', re.I)
+SUBMITTED = re.compile(r'^(?:已投递|已提交|已邮件提交简历|已拒绝|已结束|已撤销|已录用|已获聘|已收到.*(?:邀请|offer)|offer\b)', re.I)
 QUEUES = [('本人报告', '回执待核'), ('待投递', '待投递'), ('待登录', '待登录'),
           ('待本人|待补资料|已核查待补|等完善', '待本人处理'), ('暂缓|候补|备选', '暂缓')]
 
@@ -65,7 +65,7 @@ def stage_data(status, evidence):
         val = evidence.get(field)
         if val in ('invited', 'recorded', 'done', 'received', 'accepted'):
             result[field] = val
-    if re.search('已录用|已获聘|已收到.*offer|^offer', status, re.I):
+    if re.match(r'已录用|已获聘|已收到.*offer|offer\b', status, re.I):
         result.setdefault('offer', 'received')
     for key, pattern in [('assessment', '笔试|测评|OA'), ('interview', '面试'), ('screen', '初筛')]:
         hit = re.match(r'^(?:已收到|AI|人才|在线)*(?:'+pattern+r')(已完成|已通过|通过|邀请|中)', status, re.I)
@@ -78,9 +78,12 @@ def stage_data(status, evidence):
 def project(key, row, ev):
     company = row['公司'].strip()
     status = re.sub(r'\s+', '', row['状态'])
-    applied = bool(SUBMITTED.match(status) or ev.get('applied') is True)
+    # Recognize the same explicit phase phrases in both the funnel and detail view.
+    # Stale evidence must never turn an unconfirmed job into a submission.
+    phases = stage_data(status, {})
+    applied = bool(SUBMITTED.match(status) or phases or ev.get('applied') is True)
     queue = '' if applied else next((q for test, q in QUEUES if re.match(test, status)), '待核实')
-    marks = stage_data(status, ev) if applied else {}
+    marks = (stage_data(status, ev) if ev else phases) if applied else {}
     stage = next((label for field, label in reversed(PHASES) if field in marks), '尚无后续')
     if not applied:
         outcome = queue

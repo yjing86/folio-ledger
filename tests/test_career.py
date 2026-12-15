@@ -23,6 +23,30 @@ class CareerTests(unittest.TestCase):
             self.assertFalse(project('1', row('1', s), {})['applied'])
         self.assertEqual(project('1', row('1', '已提交（本人放弃）'), {})['outcome'], '其他结束')
 
+    def test_prefixed_phase_survives_a_tracker_update_without_reusing_the_invitation(self):
+        for phrase, key in [('在线测评', 'assessment'), ('人才测评', 'assessment'),
+                            ('AI 面试', 'interview'), ('在线笔试', 'assessment')]:
+            with self.subTest(phrase=phrase):
+                record = project('1',row('1', phrase + '已完成，待后续通知'), {})
+                self.assertEqual((record['applied'], record[key], record['outcome'], record['deadline']),
+                                 (True, 'done', '进展中', ''))
+        for status in ['在线测评待核实', '在线测评未完成', '待确认面试邀请', '有在线笔试已完成的同学', '如已录用请报备', 'Offerless']:
+            self.assertFalse(project('1', row('1',status), {'assessment':'invited'})['applied'])
+        with tempfile.TemporaryDirectory() as folder:
+            p = Path(folder)
+            source = p/'jobs.csv'
+            with source.open('w', newline='') as stream:
+                writer = csv.DictWriter(stream, fieldnames=row('1').keys())
+                writer.writeheader()
+                writer.writerow(row('1', '在线测评已完成，待后续通知'))
+            (p/'config.json').write_text(json.dumps(dict(source=str(source))))
+            old = dict(match='示例', status='已收到在线测评邀请', assessment='invited',
+                       deadline='2032-02-02T08:00:00+08:00')
+            (p/'evidence.json').write_text(json.dumps({'1':old}))
+            data = snapshot(read_local(p), NOW)
+            self.assertEqual((data['applied'], data['stale'], data['upcoming']), (1, 1, []))
+            self.assertEqual(data['records'][0]['assessment'], 'done')
+
     def test_activities_overlap_but_flow_does_not(self):
         obj = project('1', row('1', 'AI 面试已完成（测评待确认）'), {'assessment': 'invited'})
         d = snapshot(dict(records=[obj], stale=0), NOW, True)
