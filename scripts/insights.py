@@ -136,7 +136,7 @@ def needs_update(meta, rows):
         previous = {}
     if not isinstance(previous, dict):
         previous = {}
-    return bool(rows) and (previous.get('fingerprint') != meta['fingerprint'] or not previous.get('items'))
+    return bool(rows) and (previous.get('fingerprint') != meta['fingerprint'] or not isinstance(previous.get('items'), list))
 
 
 def month_baseline(meta, rows):
@@ -246,8 +246,8 @@ def validate(payload, meta, records):
     if not isinstance(payload, dict) or payload.get('fingerprint') != meta['fingerprint']:
         raise ValueError('请用最新汇总中的 fingerprint，账本可能已变化。')
     items = payload.get('items')
-    if not isinstance(items, list) or not 2 <= len(items) <= 3:
-        raise ValueError('每期需要 2 至 3 条建议。')
+    if not isinstance(items, list) or len(items) > 3:
+        raise ValueError('每期最多 3 条建议，可以留空。')
     titles = set()
     for item in items:
         required = {'title', 'body', 'filter'}

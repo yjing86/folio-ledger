@@ -22,7 +22,7 @@ Revisit recent archived receipts and unresolved equipment links even on quiet da
 ## Verify and report
 
 - Run `python3 scripts/transactions.py rates` daily. Use only built-in public quote sources. Report cached or missing rates.
-- Run `python3 scripts/insights.py --daily`. Read [suggestion rules](references/insights.md) only when `needsUpdate` is true. Keep the last verified advice if evidence is weak.
+- Run `python3 scripts/insights.py --daily`. When `needsUpdate` is true, [check the evidence](references/insights.md) for Today. Skip routine advice.
 - Run `python3 scripts/build.py`, `python3 tests/test_ledger.py`, then recheck the inbox. Reconcile counts, signs, original currencies, missing rates and annual totals. Preserve browser edits, statements and raw history. Retry failed steps only.
 - Always return a concise summary in the user's language, including on quiet days. Distinguish processing day from transaction dates and access failure from an empty inbox. Give counts for payments, refunds, transfers, attachments, duplicates, non-payment updates and pending decisions. Total inflows, outflows and transfers separately by native currency. Distinguish notes from record changes and included costs from extras. Inventory never adds cash flow. Report rate, build and test results, partial saves and next actions.
 - Save the same redacted summary in private `日常记账/每日总结/YYYY-MM-DD.md` using the ledger date. Create the folder if needed, preserve prior results on retry and verify the write. Exclude hashes, names, identifiers, card details, raw notes, images and credentials.

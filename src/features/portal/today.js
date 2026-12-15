@@ -38,7 +38,7 @@ const portal=(()=>{
     <div id="fl-offline" hidden><span>当前打开的是离线文件。双击「启动 Orbit.command」即可查看邮件、求职、健康和每日简报。</span><a href="http://127.0.0.1:${config.demo?4821:4820}/">打开完整版 ${arrow}</a></div>
     <div class="fl-top">
       <div class="fl-panel fl-tasks">
-        <div class="fl-row"><h2>优先处理</h2><a href="#checks">账户提醒 ${next}</a></div>
+        <div class="fl-row"><h2>优先处理</h2><div class="fl-links"><button id="fl-past" hidden>近七日简报</button><a href="#checks">账户提醒 ${next}</a></div></div>
         <div id="fl-list"></div><button id="fl-expand" hidden></button>
       </div>
       <div class="fl-brief">
@@ -47,7 +47,6 @@ const portal=(()=>{
         <div class="fl-tools">
           <button id="fl-archive">${svg('M3 12a9 9 0 1 0 3-6L3 9m0-6v6h6m3-2v5l3 2')}近七日</button>
           <button id="fl-read" hidden></button>
-          <button id="fl-more" hidden>深读 ${svg('m6 9 6 6 6-6')}</button>
           <div id="fl-pager"><button aria-label="上一条">${svg('m15 6-6 6 6 6')}</button><span></span><button aria-label="下一条">${next}</button></div>
         </div>
       </div>
@@ -72,7 +71,6 @@ const portal=(()=>{
         <button id="fl-agenda-more" hidden></button>
       </section>
     </div>
-    <div id="fl-modules" tabindex="-1" aria-label="今日深读" hidden></div>
     <dialog id="fl-focus" aria-labelledby="fl-topics">
       <div class="fl-row"><h2 id="fl-topics">我想关注</h2><button aria-label="关闭">${svg('m6 6 12 12M18 6 6 18')}</button></div>
       <p>写下想让 AI 持续研究的问题。每天生成简报时，会优先查找有依据的新变化。</p>
@@ -136,6 +134,15 @@ const portal=(()=>{
   function brief(){
     const edition=current(),items=edition?.items||[]
     compose(edition)
+    // Keep history reachable without reserving a second column on quiet days.
+    const quiet=local&&!items.length
+    root.querySelector('.fl-brief').hidden=quiet
+    find('past').hidden=!quiet||!editions?.some(e=>e.items?.length||e.blocks?.length)
+    if(quiet){
+      position=0
+      find('story').replaceChildren()
+      return
+    }
     if(position>=items.length)position=0
     const item=items[position],pager=find('pager')
     pager.hidden=items.length<2
@@ -152,20 +159,6 @@ const portal=(()=>{
       title=ledger.count?'本月结余 '+finance.fmt(ledger.net):'本月还没有已入账明细'
       body=ledger.count?`本月收入 ${finance.fmt(ledger.income)}，净支出 ${finance.fmt(ledger.expense)}。${ledger.unpriced?ledger.unpriced+' 笔缺少汇率，未计入。':''}`:'可以先记一笔收支，或查看过去的月报。'
       cta=`<a href="#investments">查看月报 ${arrow}</a>`
-    }else if(edition){
-      title='今天没有需要特别关注的变化'
-      body='已检查的来源中没有重要新事项。日常核对仍可在提醒里处理。'
-    }else if(editions===undefined){
-      title='正在读取今天的简报'
-    }else if(editions===null){
-      title='暂时无法读取简报'
-      body='请检查本机服务，再点击下方刷新。'
-    }else if(unreadable()){
-      title='今天的简报读取失败'
-      body='文件未通过检查或暂时无法打开。请检查本机文件后刷新，其他日期仍可查看。'
-    }else{
-      title='今天的简报还未生成'
-      body=editions.length?'可以先回看最近七日的简报，或处理待核对事项。':'简报生成后，会在这里显示今天最值得关注的变化。'
     }
     find('story').innerHTML=`<h2>${esc(title)}</h2><p>${esc(body)}</p><div>${cta}</div>`
     const destination=find('story').querySelector('a')
@@ -181,7 +174,7 @@ const portal=(()=>{
   find('pager').firstElementChild.onclick=()=>turn(-1)
   find('pager').lastElementChild.onclick=()=>turn(1)
   const history=find('history')
-  find('archive').onclick=()=>{
+  find('past').onclick=find('archive').onclick=()=>{
     find('issues').innerHTML=editions?.map(e=>e.unreadable?`<h3>${dateLabel(e.date)} · 读取失败</h3>`:`<h3>${dateLabel(e.date)} · ${wallTime(new Date(e.generatedAt),config.book)}${displayZone===config.book?"":" "+esc(zoneName(config.book))+"时间"}</h3>`+
       (e.items.map((item,i)=>`<div><small>${area[item.area]} · ${esc(item.source)}</small><b>${esc(item.title)}</b><p>${esc(item.body)}</p>${resultButton(e,i)}${link(item)}</div>`).join('')||(!e.blocks?.length?'<p>当日没有重要新事项。</p>':''))+blocks(e,true)).join('')||
       `<p>${editions?'近七日还没有简报。':'简报暂时无法读取。'}</p>`

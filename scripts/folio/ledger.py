@@ -250,12 +250,11 @@ def embed(template, historical, *, write_reports=True):
         '历史补充': adjustments,
         '历史核对': audit,
     }
-    advice = BOOK / '建议.json'
     # An absent tag preserves older browser edits. An explicit empty string clears it.
     packed = [[r.get(k, None if k == '用途标记' else '') for k in FIELDS] for r in rows]
     bundle = dict(fields=FIELDS, rows=packed, investment=INVESTMENTS, fx=quotes,
                   transfers=TRANSFERS, refundReceipts=REFUND_RECEIPTS,
-                  adjustments=adjustments, audit=audit, advice=json.loads(advice.read_text()) if advice.is_file() else {},
+                  adjustments=adjustments, audit=audit,
                   retired=[k for k,v in CORRECTIONS.items() if v.get('重复于')], rewards=rewards)
     compact = script_data(bundle)
     if write_reports:

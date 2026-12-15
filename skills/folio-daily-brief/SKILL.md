@@ -17,7 +17,7 @@ Use the app checkout and the local service's environment. Write the edition your
 
 ## Decide and save
 
-Choose zero to three distinct, actionable items in natural Simplified Chinese, ranked by urgency and consequences. Lead with the decision, supporting date or amount, uncertainty and next step. Distinguish confirmed and estimated times. Skip routine totals, generic advice and unverified news. Use empty items only after successful checks reveal no priority. No clinical or causal speculation. Never treat read marks or a local outcome as completed real-world work.
+Choose zero to three distinct, actionable items in natural Simplified Chinese, ranked by urgency and consequences. Lead with the decision, supporting date or amount, uncertainty and next step. Distinguish confirmed and estimated times. Skip routine totals, generic advice and unverified news. This is the only surface for finance advice. Use zero items when successful checks reveal no new decision. Do not repeat a figure already visible on the dashboard unless it changes an action. No clinical or causal speculation. Never treat read marks or a local outcome as completed real-world work.
 
 Pipe UTF-8 JSON to `python3 scripts/briefing.py save` on stdin. Use today's YYYY-MM-DD `date` and ordered `items`. No generatedAt or extra fields. Each item needs `area` (finance, health, career, mail or life), unique `title` ≤26, unique Chinese `body` ≤110 and verifiable `source` ≤28 characters. Exclude personal names, private IDs, contact details, original text, URLs, account information and credentials.
 
@@ -27,4 +27,4 @@ For actionable items add `action` ≤14, local `href` and `evidence` with exactl
 - #investments → month within one calendar month. #career → due or expired. #mail → pending, today or calendar. #checks → payments or fees.
 - #home, #assets, #cards, #plan, #points, #rewards, #health or #health/{overview,meals,apple,records,meds,archive} → page. Health links only for sync and counts. Links open current data. Explain any difference from the evidence window.
 
-When a richer display clarifies a separate decision, use [optional blocks and ordering](references/blocks.md). Verify with `python3 scripts/briefing.py today` after saving. Check date, calculations, items, blocks, links and order. Report results and source gaps. Keep the detailed finance report separate. If midnight passed, re-evaluate the new day's evidence before retrying.
+Write decisions directly in the items. Keep historical blocks in the archive. Verify with `python3 scripts/briefing.py today` after saving. Check date, calculations, items, blocks, links and order. Report results and source gaps. Keep the detailed finance report separate. If midnight passed, re-evaluate the new day's evidence before retrying.

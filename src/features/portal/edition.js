@@ -61,13 +61,6 @@
         ${link(block)}</div>`
     }).join('')
   }
-  const extra=find('modules')
-  extra.onchange=event=>{
-    const box=event.target
-    if(!box.dataset.step)return
-    try{bookStore.setItem(box.dataset.step,box.checked?'1':'0')}
-    catch{box.checked=!box.checked;alert('浏览器未能保存这次勾选。')}
-  }
   let layout=''
   function compose(edition){
     const id=edition?.generatedAt||'none'
@@ -78,11 +71,4 @@
     const order=edition?.order||Object.keys(cards)
     if(edition?.items[0]?.area==='career')grid.append(find('career'),...order.map(name=>cards[name]))
     else grid.append(cards[order[0]],find('career'),...order.slice(1).map(name=>cards[name]))
-    extra.innerHTML=blocks(edition)
-    extra.hidden=!extra.childElementCount
-    find('more').hidden=extra.hidden
-  }
-  find('more').onclick=()=>{
-    extra.focus({preventScroll:true})
-    extra.scrollIntoView({behavior:reduced.matches?'instant':'smooth',block:'start'})
   }

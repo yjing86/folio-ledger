@@ -38,7 +38,7 @@ const folioCommands=(()=>{
     ['账户费用','本期年费与月费',()=>openChecks('fees'),'checks','年费 月费 管理费 免年费'],
     ...categoryTasks.map(task=>[task[2],'每月 1 日 · 返现选类',()=>{document.getElementById('pending').checked=false;openChecks()},'checks','权益 选类 选择类别 cashback']),
     ['今日','每日简报与待办','#today','today','首页 主页 日报 任务'],
-    ['财务总览','结余与财务建议','#home','home','收支 分析 预算 汇率'],
+    ['财务总览','结余与支出结构','#home','home','收支 分析 预算 汇率'],
     ['交易明细','筛选、补录和导出','#ledger','ledger','流水 账本 账单 交易 退款 CSV'],
     ['收支统计','月报、年报、投资结算','#investments','investments','趋势 月度 年度 月报 年报 投资净收益 年结'],
     ['邮件摘要','收件箱、Gmail、Outlook',()=>mailView.open('today'),'mail','邮箱 mail'],

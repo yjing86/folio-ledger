@@ -590,6 +590,8 @@ def test_insights():
         assert '前十二月同期均值' not in first['同期比较']
         assert 'hidden-' not in json.dumps(first, ensure_ascii=False)
         ai.FILE.write_text(json.dumps(dict(fingerprint=meta['fingerprint'], items=[{}])))
+        assert not ai.daily(meta, records)['needsUpdate']
+        ai.FILE.write_text(json.dumps(dict(fingerprint=meta['fingerprint'], items=[])))
         quiet = ai.daily(meta, records)
         assert not quiet['needsUpdate'] and '近60日大额支出' not in quiet
         assert quiet['本月至今'] == summary['本月至今']
@@ -630,6 +632,8 @@ def test_insights():
     def validate(second):
         return ai.validate(dict(fingerprint=meta['fingerprint'], items=[legacy,second]), meta, records)
 
+    for optional in ([], [item]):
+        assert ai.validate(dict(fingerprint=meta['fingerprint'], items=optional), meta, records) == optional
     assert validate(item) == [legacy, item]
     assert validate(dict(item, filter=dict(base, months=['01','02'], categories=['餐饮','数码'])))
     invalid = [

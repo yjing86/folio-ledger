@@ -225,11 +225,9 @@ The task reports changes, totals by currency, pending decisions and verification
 
 Start a routine review with `python3 scripts/insights.py --daily`. A current fingerprint produces a short status. On a change, the comparison uses the same elapsed days in each of the previous twelve months. Missing months and unpriced periods suppress the average. For brief deduplication, `python3 scripts/briefing.py context` returns the date, time zone, recent titles and unreadable dates.
 
-Run `python3 scripts/insights.py` to generate a summary of posted file records with identifying fields removed. The summary still contains financial figures. A separately configured Codex task can use it to write suggestions when the data changes.
+Use the finance evidence in the existing **Today** brief when it changes a decision. An empty edition is valid. Quiet days keep the task list and history accessible without reserving a card for advice. The finance dashboard opens directly on the selected figures and charts.
 
-Pass the current `fingerprint` and two or three `items` to `python3 scripts/insights.py save` as JSON on standard input. Each item needs a `title`, a `body` with numerical evidence, and a `filter` that resolves to posted transactions. Use a short `metric` to highlight an amount or count and an `action` to label the link to the underlying records. Set `filter.status` to `已入账`, specify `filter.year`, and narrow the evidence with `month`, `months`, or `days`. Specify either `category` or `categories` for a more precise match.
-
-Rebuild the page after validation. Finance suggestions appear at the top of the finance overview when available. Marking a suggestion as reviewed stores that choice in the current browser and leaves the ledger untouched. Scheduling and account configuration are managed outside the repository.
+After checking changed evidence, pass the current `fingerprint` and `"items": []` to `python3 scripts/insights.py save` on standard input. This acknowledges that exact input without publishing a second set of recommendations. Previous browser review marks remain available in local migration archives.
 
 ## Development and release checks
 
