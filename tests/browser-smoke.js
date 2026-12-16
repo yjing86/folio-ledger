@@ -311,6 +311,21 @@ async page=>{
     await tab.reload()
     await $('#fl-past').waitFor()
     assert(!await $('.fl-brief').isVisible(),'Completed action returned after reload')
+    // A time-bounded health action does not reuse yesterday's nutrition notes or readings.
+    carry.sections=[{cards:['wellbeing','meals']}]
+    carry.notes={wellbeing:{title:'同一时间称重',body:'记录之后再看趋势。',source:'演示测量'},meals:{body:'过期的餐食建议',source:'已过期'}}
+    carry.expires.wellbeing=carry.expires['item:0']
+    const fresh={asOf:custom.date,weight:{date:previous,value:60.5,samples:1}}
+    await tab.route('**/api/weight-context?*',r=>r.fulfill({json:fresh}))
+    await $('#fl-refresh').click()
+    await $('.fl-measure').waitFor()
+    const nightText=await $('.fl-wellbeing').innerText()
+    assert(nightText.includes('121 斤')&&nightText.includes('建议 · 至')&&!nightText.includes('今天测量'),'Overnight measurements lost their date')
+    assert(!(await $('#fl-journal').innerText()).includes('过期的餐食建议'),'Previous dietary note carried over')
+    carry.expires.wellbeing='2000-01-01T08:00+08:00'
+    await $('#fl-refresh').click()
+    await $('.fl-wellbeing').waitFor({state:'detached'})
+    await tab.unroute('**/api/weight-context?*')
     await tab.unroute('**/portal/briefings')
     // Empty editions keep history available without a panel or a second feed.
     await tab.route('**/portal/briefings',r=>r.fulfill({json:[

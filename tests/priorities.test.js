@@ -75,3 +75,23 @@ test('published or unreadable days, relative language and unstamped advice never
   assert.equal(run([{...report,unreadable:true}]),null)
   assert.equal(run(null),null)
 })
+
+const care=require('node:vm').runInNewContext(src('portal/priorities')+'\novernightCare')
+test('overnight self-care needs a dated note and cannot inherit a lead or meal deadline',()=>{
+  const note={body:'在固定时段记录。',source:'上次测量',options:[{label:'在家',body:'使用同一台秤。'}]}
+  const row={...report,sections:[{cards:['wellbeing']}],notes:{wellbeing:note},
+    expires:{...report.expires,wellbeing:'2032-03-01T08:00+08:00'}}
+  assert.equal(care([row],night,early),row)
+  assert.equal(care([row],night,Date.parse(row.expires.wellbeing)),null)
+  assert.equal(care([row],'2032-03-02',early),null)
+  for(const exists of [{date:night,items:[]},{date:night,unreadable:true}]){
+    assert.equal(care([row,exists],night,early),null)
+  }
+  for(const expires of [{...report.expires,meals:report.expires.summary},{wellbeing:'2032-03-01T08:00'}]){
+    assert.equal(care([{...row,expires}],night,early),null)
+  }
+  for(const patch of [{source:'昨天的观察'},{body:'今天测量'},{options:[{label:'明早',body:'称重'}]}]){
+    assert.equal(care([{...row,notes:{wellbeing:{...note,...patch}}}],night,early),null)
+  }
+  assert.equal(care([{...row,sections:[]}],night,early),null)
+})

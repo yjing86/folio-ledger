@@ -61,20 +61,33 @@ function planDay(jobs,mail,now=Date.now()){
 
 // Cross midnight only when the author supplied an exact cutoff. Never
 // substitute an older edition for a quiet, missing-source or unreadable one.
-function overnightLead(editions,day,now,isPending){
+function priorEdition(editions,day){
   if(!Array.isArray(editions)||editions.some(e=>e.date===day))return null
   const time=Date.parse(day+'T00:00:00Z')
   if(!Number.isFinite(time))return null
   const previous=new Date(time-86400000).toISOString().slice(0,10)
   const e=editions.find(x=>x.date===previous)
   if(!e?.expires||e.unreadable)return null
+  return e
+}
+function validOvernight(until,now,parts){
   const relative=/今天|今日|今早|今晨|今午|今晚|今夜|昨天|昨日|昨晚|明天|明早|明日|明晚|后天|后日|刚才|稍后|本周|下周|小时后|分钟后|\b(?:today|tonight|tomorrow|yesterday)\b/i
+  return /(?:Z|[+-]\d\d:\d\d)$/.test(until)&&Date.parse(until)>now&&!relative.test(parts.join(' '))
+}
+function overnightCare(editions,day,now){
+  const e=priorEdition(editions,day),n=e?.notes?.wellbeing
+  if(!n||!e.sections?.some(g=>g.cards.includes('wellbeing')))return null
+  const text=[n.title,n.body,n.source,...(n.options||[]).flatMap(o=>[o.label,o.body])]
+  return validOvernight(e.expires.wellbeing,now,text)?e:null
+}
+function overnightLead(editions,day,now,isPending){
+  const e=priorEdition(editions,day)
+  if(!e)return null
   for(let i=-1;i<(e.items?.length||0);i++){
     const item=i<0?e.summary:e.items[i],until=e.expires[i<0?'summary':'item:'+i]
-    if(!item||!/(?:Z|[+-]\d\d:\d\d)$/.test(until)||!(Date.parse(until)>now))continue
-    if(relative.test([item.title,item.body,item.source,item.action].join(' ')))continue
+    if(!item||!validOvernight(until,now,[item.title,item.body,item.source,item.action]))continue
     if(i>=0&&!isPending(e,i))continue
-    return {item,until,date:previous,index:i}
+    return {item,until,date:e.date,index:i}
   }
   return null
 }

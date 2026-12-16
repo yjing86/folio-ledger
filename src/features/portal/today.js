@@ -462,10 +462,10 @@ const portal=(()=>{
       load('briefings',signal).then(async data=>{
         if(id!==request)return
         editions=Array.isArray(data)?data:null
-        const e=current()
-        if(!hasPlan(e)||bodyView?.asOf!==e?.date)bodyView=null
+        const plan=carePlan()
+        if(!plan||bodyView?.asOf!==today(displayZone))bodyView=null
         brief()
-        const next=await loadMeasurements(e,signal)
+        const next=await loadMeasurements(plan,signal)
         if(id!==request)return
         bodyView=next
         brief()

@@ -221,13 +221,16 @@
   // Read current measurements only for a relevant local edition. They never
   // become part of the stored brief, its archive or the choice preference.
   let bodyView=null
-  function hasPlan(e){
-    return e?.date===today(displayZone)&&e?.notes?.wellbeing&&
-      (!e.expires?.wellbeing||Date.parse(e.expires.wellbeing)>Date.now())&&
-      e.sections?.some(g=>g.cards.includes('wellbeing'))
+  function carePlan(now=Date.now()){
+    // Avoid mixing readings across calendar days while travelling.
+    if(today(displayZone)!==today())return null
+    const e=current()
+    if(!e)return overnightCare(editions,today(),now)
+    return e.notes?.wellbeing&&e.sections?.some(g=>g.cards.includes('wellbeing'))&&
+      (!e.expires?.wellbeing||Date.parse(e.expires.wellbeing)>now)?e:null
   }
-  async function loadMeasurements(e,signal){
-    if(!hasPlan(e))return null
+  async function loadMeasurements(plan,signal){
+    if(!plan)return null
     try{
       const res=await fetch('/api/weight-context?zone='+encodeURIComponent(displayZone),{cache:'no-store',signal})
       if(!res.ok)return null
@@ -235,13 +238,13 @@
       const valid=x=>Number.isFinite(x?.value)&&x.value>0&&Number.isSafeInteger(x.samples)&&x.samples>0&&x.samples<=14
         &&/^\d{4}-\d\d-\d\d$/.test(x.date)&&x.date<=data.asOf&&Number.isFinite(Date.parse(x.date))
         &&new Date(x.date).toISOString().slice(0,10)===x.date&&Date.parse(data.asOf)-Date.parse(x.date)<14*86400000
-      if(data.asOf!==e.date||!valid(data.weight))return null
+      if(data.asOf!==today(displayZone)||!valid(data.weight))return null
       return {asOf:data.asOf,weight:data.weight,fat:valid(data.bodyFat)?data.bodyFat:null}
     }catch{return null}
   }
-  function liveMeasures({weight:w,fat},e){
+  function liveMeasures({asOf,weight:w,fat}){
     const jin=v=>Number((v*2).toFixed(2))+' 斤'
-    const measured=x=>x.date===e.date?'今天':dateLabel(x.date)
+    const measured=x=>x.date===asOf?'今天':dateLabel(x.date)
     const change=w.averages
     const baseline=w.samples>=3&&change&&[change.previous,change.recent,change.change].every(Number.isFinite)
       ?'近两周均值 '+jin(change.recent)+'，前两周 '+jin(change.previous)
@@ -251,9 +254,10 @@
       <div class="fl-baseline">${baseline}</div>`
   }
   function wellbeing(e){
-    if(!hasPlan(e))return
+    if(!e)return
     const n=e.notes.wellbeing,choices=n.options||[]
-    const measured=bodyView?.asOf===e.date
+    const measured=bodyView?.asOf===today(displayZone)
+    const stamp=e.date===today(displayZone)?n.source:dateLabel(e.date)+'建议 · 至 '+localStamp(e.expires.wellbeing)
     // Advice explicitly based on activity or sleep can stand on its own.
     // All older, measurement-dependent editions still require a current reading.
     const topic=n.basis==='activity'?'活动安排':n.basis==='sleep'?'睡眠安排':''
@@ -261,9 +265,9 @@
     const glyph=measured?'M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4Zm.2 5.2a7 7 0 0 1 9.6 0M12 12l2-3':
       n.basis==='sleep'?'M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z':'M2 12h5l3-8 4 16 3-8h5'
     const node=tile(`<article class="fl-panel fl-module fl-health fl-wellbeing${n.title?' fl-guided':''}">
-      <div class="fl-row fl-body-title"><span class="fl-chip">${svg(glyph)}</span>${measured?'体重管理':topic}<span>${esc(n.source)}</span></div>
+      <div class="fl-row fl-body-title"><span class="fl-chip">${svg(glyph)}</span>${measured?'体重管理':topic}<span>${esc(stamp)}</span></div>
       ${n.title?'<h3>'+esc(n.title)+'</h3><p>'+esc(n.body)+'</p>':''}
-      ${measured?liveMeasures(bodyView,e):''}
+      ${measured?liveMeasures(bodyView):''}
       ${n.title?'':'<p>'+esc(n.body)+'</p>'}
       ${choices.length===2?`<div class="fl-pick" role="group" aria-label="按今天的安排查看建议">
         ${choices.map(o=>`<button type="button" aria-pressed="false">${esc(o.label)}</button>`).join('')}
@@ -314,7 +318,7 @@
     ].join('')
     return `<h3>${date}${zone}</h3>`+(parts||'<p>当日没有重要新事项。</p>')
   }
-  function compose(e,lead,active){
+  function compose(e,lead,active,care){
     const fragment=document.createDocumentFragment(),placed=new Set()
     const plan=e?.sections?.length?e.sections.slice():[]
     const add=(cards,title)=>{if(cards.length)plan.push({cards,title})}
@@ -323,7 +327,10 @@
       const featured=(e.blocks||[]).map((_,i)=>'block:'+i)
       while(featured.length)add(featured.splice(0,2),'')
     }
-    if(!e?.sections?.length)add(['meals','finance','career'],'我的近况')
+    if(!e&&care){
+      add(['wellbeing','meals'],'健康与饮食')
+      add(['finance','career'],'我的近况')
+    }else if(!e?.sections?.length)add(['meals','finance','career'],'我的近况')
     else if(!plan.some(group=>group.cards.includes('meals')))add(['meals'],'今日饮食')
     let first=''
     for(const {title,cards,wide} of plan){
@@ -335,7 +342,7 @@
         let card
         if(kind==='item'&&e?.items[+n])card=story(e,+n)
         else if(kind==='block'&&e?.blocks?.[+n])card=tile(blocks(e,false,+n))
-        else if(kind==='wellbeing')card=wellbeing(e)
+        else if(kind==='wellbeing')card=care
         else if(Object.hasOwn(live,id))card=live[id]
         if(!card)continue
         if(Object.hasOwn(live,id))addContext(id)
@@ -361,7 +368,9 @@
   function brief(force=false){
     const edition=current(),now=Date.now()
     const carry=local&&!edition?overnightLead(editions,today(),now,(e,i)=>disposition(e,i).label==='待处理'):null
-    const key=JSON.stringify([edition,carry,displayZone,editions?.length,unreadable(),bodyView])
+    const plan=local?carePlan(now):null
+    const key=JSON.stringify([edition,carry,displayZone,editions?.length,unreadable(),bodyView,
+      plan&&plan!==edition?[plan.date,plan.updatedAt,plan.expires.wellbeing,plan.notes.wellbeing]:null])
     if(local&&!force&&key===editionKey&&now<deadline)return
     editionKey=key
     deadline=Infinity
@@ -377,6 +386,7 @@
     const i=hasSummary?-1:(edition?.items.findIndex((_,n)=>active('item:'+n))??-1)
     const item=hasSummary?edition.summary:edition?.items[i]||carry?.item
     if(carry)pending(carry.until)
+    if(plan)pending(plan.expires?.wellbeing)
     const times=(edition?.moments||[]).filter(x=>pending(x.at))
     const quiet=local&&!item&&!times.length
     root.querySelector('.fl-brief').hidden=quiet
@@ -404,7 +414,7 @@
     rail.hidden=!times.length
     rail.innerHTML=times.map(({at,label})=>`<li><time datetime="${esc(at)}">${esc(localStamp(at))}</time>${esc(label)}</li>`).join('')
     if(local){
-      compose(edition,i<0?'summary':'item:'+i,active)
+      compose(edition,i<0?'summary':'item:'+i,active,wellbeing(plan))
       syncReading()
     }
   }
