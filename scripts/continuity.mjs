@@ -115,6 +115,7 @@ export function continuity(dir,disabled=false){
   function exchange(change,onWrite=()=>{}){
     if(!active())return {state:'disabled'}
     const prior=current()
+    if(change?.restore&&change.restoreRevision!==prior.revision)return {state:'conflict'}
     const {next,...result}=reconcile(prior.entries,change)
     if(!next)return result
     const stamp=revision(next)

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {mkdtempSync,readFileSync,realpathSync,rmSync,statSync,symlinkSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
+import {runInNewContext} from 'node:vm'
 import {continuity,reconcile} from '../scripts/continuity.mjs'
 
 const one='finance-v1:2030-02:还款:0001',two='finance-v1:2030-02:还款:0002'
@@ -54,6 +55,9 @@ test('opt-in snapshots survive process restarts, keep the previous revision and 
   assert.equal(continuity(dir).inspect().revision,v1.revision)
   const v2=service.exchange({known:v1.known,entries:{...initial,[one]:yes}})
   assert.notEqual(v1.revision,v2.revision)
+  const restore={known:null,entries:{},restore:true,restoreRevision:v1.revision}
+  assert.equal(service.exchange(restore).state,'conflict')
+  assert.equal(service.exchange({...restore,restoreRevision:v2.revision}).pull[one],yes)
   assert.equal(JSON.parse(readFileSync(join(dir,'browser.previous.json'))).revision,v1.revision)
   const path=join(dir,'browser.json')
   assert.equal(statSync(path).mode&0o077,0)
@@ -64,4 +68,79 @@ test('opt-in snapshots survive process restarts, keep the previous revision and 
   symlinkSync(other,path)
   assert.throws(()=>service.inspect())
   assert.equal(JSON.parse(readFileSync(other)).browserSync,1)
+})
+
+function browser(){
+  const code=readFileSync(new URL('../src/features/portal/continuity.js',import.meta.url),'utf8')
+  const net={revision:'v1',state:'ok',sent:[],get:0,captures:0},events={}
+  let timer,raw,entries=initial
+  const target={addEventListener:(name,cb)=>{events[name]=cb},dispatchEvent(){}}
+  const view=runInNewContext(code+'\n;continuityView',{
+    window:target,document:target,config:{demo:false},CustomEvent:class{},AbortSignal,
+    clearTimeout:()=>{timer=null},setTimeout:cb=>timer=cb,setInterval:cb=>events.interval=cb,
+    bookStore:{
+      available:true,watch:cb=>events.otherTab=cb,getItem:()=>raw,setItem:(_,v)=>{raw=v},change:cb=>cb()
+    },
+    portalTransfer:{shared:k=>k===one,capture:()=>{net.captures++;return entries},receive:()=>{}},
+    fetch:async(_url,init)=>{
+      if(init.method!=='PUT'){
+        net.get++
+        return {ok:true,json:()=>({state:'ready',revision:net.revision})}
+      }
+      net.sent.push(JSON.parse(init.body))
+      if(net.wait)await net.wait()
+      return {ok:true,json:()=>({state:net.state,revision:net.revision,known:{},pull:{}})}
+    }
+  })
+  view.start({workspace:'demo'})
+  return {view,net,events,run:()=>timer(),edit:value=>{entries={...entries,[one]:value};events['orbit:stored']({detail:one})}}
+}
+
+test('focus and visibility refresh only metadata while edits and changed versions still synchronize',async()=>{
+  const {view,net,events,run,edit}=browser()
+  await run()
+  const first=net.captures
+  events.focus()
+  events.visibilitychange()
+  await run()
+  assert.equal(net.get,2)
+  assert.equal(net.captures,first)
+  assert.equal(net.sent.length,1)
+  edit(yes)
+  events.pageshow({persisted:true})
+  await run()
+  assert.equal(net.sent[1].entries[one],yes)
+  events.otherTab({key:one})
+  await run()
+  net.revision='v2'
+  events.focus()
+  await run()
+  view.recheck()
+  await run()
+  assert.equal(net.sent.length,5)
+})
+test('a deferred restore only applies the inspected revision and never runs on a passive focus',async()=>{
+  const {view,net,events,run}=browser()
+  net.state='available'
+  await run()
+  events.focus()
+  await run()
+  assert.equal(net.sent.length,1)
+  assert.equal(view.status().state,'available')
+  net.revision='v2'
+  await view.restore()
+  assert.equal(net.sent.at(-1).restore,false)
+  assert.equal(view.status().state,'available')
+  net.state='ok'
+  await view.restore()
+  assert.equal(net.sent.at(-1).restoreRevision,'v2')
+  assert.equal(view.status().state,'ready')
+})
+test('a local edit arriving during a pending exchange survives a concurrent focus',async()=>{
+  const {net,events,run,edit}=browser()
+  net.wait=async()=>{edit(note);events.focus();net.wait=null}
+  await run()
+  await run()
+  assert.equal(net.sent.length,2)
+  assert.equal(net.sent[1].entries[one],note)
 })
