@@ -178,6 +178,23 @@ async page=>{
     await rewardUnit.selectOption('ALL-CNY')
     assert(await $('.rw-raw').count()===1,'Converted reward lost its original amount')
 
+    // Keyboard events in the optional journal do not bubble to the outer app.
+    if(await tab.evaluate(async()=>!!(await (await fetch('/portal/status')).json()).health)){
+      await tab.goto(base.origin+'/#health/meals')
+      await $('#health iframe.health-ready').waitFor({timeout:12000})
+      const journal=tab.frameLocator('#health iframe')
+      for(const chord of ['Meta+k','Control+k']){
+        await journal.locator('#newMeal').focus()
+        await tab.keyboard.press(chord)
+        await $('#folio-commands[open] input').waitFor()
+        await tab.keyboard.press('Escape')
+      }
+      await journal.locator('#newMeal').click()
+      await journal.locator('dialog[open]').first().waitFor()
+      await tab.keyboard.press('Meta+k')
+      assert(!await $('#folio-commands').isVisible(),'Search interrupted a journal edit')
+      await tab.keyboard.press('Escape')
+    }
     const routes=['today','home','ledger','investments','cards','plan','points','rewards',
       'mail','mail/calendar','career','health','health/meals','assets','checks']
     const widths=[320,390,760,761,960,1280,1440]

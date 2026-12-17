@@ -121,10 +121,10 @@ const healthView=(()=>{
     })
     journal.addEventListener('keydown',escape)
     journal.addEventListener('keydown',e=>{
-      if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'&&!journal.querySelector('dialog[open]')){
-        e.preventDefault()
-        folioCommands.open()
-      }
+      if(!active||e.defaultPrevented||e.isComposing||e.keyCode===229||e.altKey||e.shiftKey)return
+      if(!(e.metaKey||e.ctrlKey)||e.key.toLowerCase()!=='k'||doc.querySelector('dialog[open]'))return
+      e.preventDefault()
+      if(!e.repeat)folioCommands.open()
     })
     navigate()
   }
