@@ -25,4 +25,4 @@ if ! has_node; then
   printf '%s\n' '需要 Node.js 20.11 或更高版本。'
   exit 1
 fi
-exec node scripts/portal.mjs --open "$@"
+exec node scripts/portal.mjs --detach --open "$@"

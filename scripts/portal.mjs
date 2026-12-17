@@ -6,7 +6,7 @@ import {reminderService} from './apple.mjs'
 import {continuity,maxSnapshot} from './continuity.mjs'
 import { createServer } from 'node:http'
 import { createHash, randomUUID } from 'node:crypto'
-import { execFile } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { promisify, parseArgs } from 'node:util'
 import { extname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -183,7 +183,7 @@ function runtimeStamp(root,health,dataDir,demo,unified) {
     const code=resolve(health.page,'../..')
     identity.push(directory(code))
     if (!demo) identity.push(directory(dataDir))
-    const names=['app','http','store','nutrition','progress','sheets']
+    const names=['app','http','store','daily-summary','nutrition','progress','sheets']
     if (demo) names.push('demo')
     for (const name of names) files.push(join(code,'server',name+'.mjs'))
   }
@@ -615,6 +615,7 @@ async function start() {
     throw Error(demo?rebuild.replace('build.py','build.py --demo'):rebuild)
   }
   const launch = url => {
+    if (process.send) process.send({url})
     console.log('Orbit · '+url)
     if (values.open && process.platform==='darwin') execFile('open',[url])
   }
@@ -644,5 +645,25 @@ async function start() {
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  start().catch(error => {console.error(error.message); process.exitCode=1})
+  // The double-click launcher exits only after the child has bound the
+  // loopback port or validated an existing instance of this workspace.
+  if (process.argv.includes('--detach')) {
+    const child=spawn(process.execPath,process.argv.slice(1).filter(x=>x!=='--detach'),{
+      detached:true,stdio:['ignore','ignore','ignore','ipc']
+    })
+    const fail=message=>{console.error(message);process.exitCode=1}
+    child.once('error',error=>fail(error.message))
+    child.once('exit',()=>fail('Orbit 启动中断，请重新启动。'))
+    child.once('message',({url,error})=>{
+      child.removeAllListeners('exit')
+      if (error) fail(error)
+      else console.log('Orbit · '+url)
+      if (child.connected) child.disconnect()
+      child.unref()
+    })
+  } else start().catch(error => {
+    if (process.send) process.send({error:error.message})
+    console.error(error.message)
+    process.exitCode=1
+  })
 }
