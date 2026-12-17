@@ -213,6 +213,12 @@ async page=>{
           }))
         })))
         assert(fits,'Overflow at '+route+' / '+width)
+        if(width===390){
+          const small=await tab.evaluate(()=>Array.from(document.querySelectorAll(
+            '.fl-links>:is(a,button),button.fn-link,#ptSummary button,#points button[data-action="ics"]'
+          )).filter(el=>el.offsetWidth&&el.getBoundingClientRect().height<35).map(el=>el.textContent))
+          assert(!small.length,'Small touch targets at '+route+': '+small.join(', '))
+        }
       }
     }
     await tab.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'})

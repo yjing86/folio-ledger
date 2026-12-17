@@ -61,3 +61,8 @@
 #investments .stat-link:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #investments .stats .stat-link small::after{content:' ↗';color:var(--accent)}
 @media(prefers-reduced-motion:reduce){#investments .stat-link:hover{transform:none}}
+/* Keep text actions easy to hit without enlarging the labels. */
+.fl-links>:is(a,button),button.fn-link,#ptSummary button,#points button[data-action="ics"]{min-height:28px}
+@media(max-width:720px),(pointer:coarse){
+ .fl-links>:is(a,button),button.fn-link,#ptSummary button,#points button[data-action="ics"]{min-height:36px}
+}
