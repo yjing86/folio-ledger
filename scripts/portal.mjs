@@ -183,13 +183,28 @@ function runtimeStamp(root,health,dataDir,demo,unified) {
     const code=resolve(health.page,'../..')
     identity.push(directory(code))
     if (!demo) identity.push(directory(dataDir))
-    const names=['app','http','store','daily-summary','nutrition','progress','sheets']
+    const names=['app','http','store','daily-summary','nutrition','progress','sheets',
+      'activity','body','doses','meal-guidance','read-controls']
     if (demo) names.push('demo')
     for (const name of names) files.push(join(code,'server',name+'.mjs'))
+    // These browser utilities are also imported once by the Node service.
+    // Style sheets and browser-only views can still refresh without a restart.
+    for(const name of ['apple-series','meal-scope','meal-zones','measurement','nutrients']){
+      files.push(join(code,'web','src',name+'.js'))
+    }
   }
   const workspace=digest(JSON.stringify(identity))
+  const versions=new Map()
   const fingerprint=()=>digest(JSON.stringify(files.map(path=>{
-    try { return digest(readFileSync(regular(path))) }
+    try {
+      const info=statSync(path,{bigint:true,throwIfNoEntry:false})
+      if(!info?.isFile()||realpathSync(path)!==path)return null
+      const key=[info.dev,info.ino,info.ctimeNs,info.mtimeNs,info.size].join(':')
+      if(versions.get(path)?.key===key)return versions.get(path).hash
+      const hash=digest(readFileSync(path))
+      versions.set(path,{key,hash})
+      return hash
+    }
     catch { return null }
   })))
   const runtime=fingerprint()

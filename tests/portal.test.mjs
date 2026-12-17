@@ -534,6 +534,22 @@ test('an outdated page requires rebuilding, a new page is hot-loaded and changed
   assert.match(reuseProblem(stale,fresh),/旧的 Orbit 服务/)
 })
 
+test('only changes to service imports invalidate the running journal, including shared browser helpers',async t=>{
+  const inputs=fixture(t)
+  const shared='connector/web/src/meal-zones.js'
+  inputs.put(shared,'export const zone=1')
+  const get=await host(t,inputs)
+  const changed=async()=> (await get(versionURL)).json().restart
+  inputs.put('connector/web/src/meals.js','export const view=1')
+  assert.equal(await changed(),false)
+  inputs.put(shared,'export const zone=2')
+  assert.equal(await changed(),true)
+  inputs.put(shared,'export const zone=1')
+  assert.equal(await changed(),false)
+  inputs.put('connector/server/body.mjs','export const profile=1')
+  assert.equal(await changed(),true)
+})
+
 test('a damaged clinical file or empty lab history cannot disable other health views',async t=>{
   for(const health of ['malformed',{records:[]}]){
     const inputs=fixture(t)
