@@ -5,8 +5,20 @@ const { resolve } = require('node:path')
 const vm = require('node:vm')
 
 const source = readFileSync(resolve(__dirname, '../src/features/reports/settlement-state.js'), 'utf8')
-const { annualTarget, annualDifference } = vm.runInNewContext(source + '\n;({annualTarget,annualDifference})')
+const { annualTarget, annualDifference, investmentDisplay } = vm.runInNewContext(source + '\n;({annualTarget,annualDifference,investmentDisplay})')
 const signedCents = row => Math.round(Number(row.金额) * 100) * (row.类型 === '支出' ? -1 : 1)
+
+test('the displayed components add up even before annual settlement',()=>{
+  for(const amount of [-1520,0,4210]){
+    const pending=investmentDisplay(amount,{pending:true,recorded:true})
+    assert.equal(pending.label,'投资暂计')
+    assert.equal(7500-2400+pending.value,5100+amount)
+    assert.equal(investmentDisplay(amount,{monthly:true,recorded:true}).value,amount)
+    assert.equal(investmentDisplay(amount).label,'投资净收益')
+  }
+  assert.equal(investmentDisplay(0,{pending:true}).value,'待结算')
+  assert.equal(investmentDisplay(0,{monthly:true}).value,'按年结算')
+})
 
 test('profits and losses are adjusted once per year, even when the ledger changes', () => {
   const target = annualTarget('2031', -12345)

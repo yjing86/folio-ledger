@@ -1,3 +1,11 @@
+// A pending settlement must not conceal an amount already included in the net.
+// An empty period differs from two entries whose signed total is zero.
+function investmentDisplay(value,{pending=false,monthly=false,recorded=false}={}){
+  if(monthly)return {label:'当月投资',value:recorded?value:'按年结算'}
+  if(pending)return recorded?{label:'投资暂计',value}:{label:'投资净收益',value:'待结算'}
+  return {label:'投资净收益',value}
+}
+
 // Store only the annual target. Recompute its difference from current ledger
 // entries whenever a transaction, exchange rate or backup changes.
 function annualTarget(year, amount) {

@@ -12,7 +12,8 @@ area.querySelector('.overview').hidden=!invested.length
 const maxProfit = Math.max(...invested.map(row => Math.abs(row.投资年度)))
 const format = (value,plus=true) => value == null ? '—' : (plus&&value>0?'+':'')+cash(Math.round(value*100))
 const display = (row,key) => key==='支出年度'?-row[key]:row[key]
-const netFormat=(row,key)=>key==='投资年度'&&row.待结算?'待结算':format(display(row,key),!['支出年度','收入年度'].includes(key))
+const gainFor=row=>investmentDisplay(format(row.投资年度),{pending:row.待结算,recorded:Object.keys(row.投资||{}).length>0})
+const netFormat=(row,key)=>key==='投资年度'?gainFor(row).value:format(display(row,key),!['支出年度','收入年度'].includes(key))
 const tone = value => value < 0 ? 'loss' : value > 0 ? 'gain' : ''
 const bars = document.querySelector('#bars')
 const table = area.querySelector('#year-rows')
@@ -23,7 +24,7 @@ function selectYear(row) {
   profit.className = tone(row.投资年度)
   const breakdown = document.querySelector('#breakdown')
   breakdown.replaceChildren()
-  if(row.待结算)breakdown.textContent='年末填写全年净收益，结算差额只计入当年。'
+  if(row.待结算)breakdown.textContent=Object.keys(row.投资).length?'已记收益和亏损计入结余。年末结算只补差额。':'年末填写全年净收益，结算差额只计入当年。'
   else if(!Object.keys(row.投资).length)breakdown.textContent='本年暂无投资收益或亏损记录。'
   for (const [name, value] of Object.entries(row.投资)) {
     const line = document.createElement('div')
@@ -64,7 +65,7 @@ for (const [label,key] of [['普通收入','收入年度'],['净支出','支出�
   const box = document.createElement('div')
   box.className = 'box'
   const title = document.createElement('small')
-  title.textContent = latest.年度 + ' · ' + label
+  title.textContent = latest.年度 + ' · ' + (key==='投资年度'?gainFor(latest).label:label)
   const amount = document.createElement('b')
   amount.textContent = netFormat(latest,key)
   const flow=({收入年度:'income',支出年度:'expense',投资年度:'investment'})[key]
@@ -190,6 +191,11 @@ records.forEach(row => {
       btn.setAttribute('aria-label',row.年度+' '+({收入年度:'普通收入',支出年度:'净支出',投资年度:'投资净收益',年度结余:'年度结余'})[key]+' '+btn.textContent+(key==='投资年度'&&row.待结算?' 年度结算':' 查看明细'))
       btn.onclick=()=>row.待结算&&key==='投资年度'?finance.settle(row.年份):finance.yearView(row.年份,({收入年度:'income',支出年度:'expense',投资年度:'investment'})[key])
       cell.append(btn)
+      if(key==='投资年度'&&row.待结算&&Object.keys(row.投资).length){
+        const note=document.createElement('small')
+        note.textContent='待结算'
+        cell.append(document.createElement('br'),note)
+      }
       if(key==='年度结余'&&row.往来笔数){
         const transfer=document.createElement('button')
         transfer.className='reward-income'
