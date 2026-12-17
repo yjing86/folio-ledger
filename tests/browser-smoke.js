@@ -213,10 +213,10 @@ async page=>{
           }))
         })))
         assert(fits,'Overflow at '+route+' / '+width)
-        if(width===390){
+        if(width===390||width===1280){
           const small=await tab.evaluate(()=>Array.from(document.querySelectorAll(
-            '.fl-links>:is(a,button),button.fn-link,#ptSummary button,#points button[data-action="ics"]'
-          )).filter(el=>el.offsetWidth&&el.getBoundingClientRect().height<35).map(el=>el.textContent))
+            '.fl-links>:is(a,button),.fl-utils>button,button.fn-link,#ptSummary button,#expiryChecks .ptRow>a,#points button[data-action="ics"]'
+          )).filter(el=>el.offsetWidth&&el.getBoundingClientRect().height<(innerWidth<=720?35:27)).map(el=>el.textContent))
           assert(!small.length,'Small touch targets at '+route+': '+small.join(', '))
         }
       }

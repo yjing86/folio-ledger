@@ -62,7 +62,9 @@
 #investments .stats .stat-link small::after{content:' ↗';color:var(--accent)}
 @media(prefers-reduced-motion:reduce){#investments .stat-link:hover{transform:none}}
 /* Keep text actions easy to hit without enlarging the labels. */
-.fl-links>:is(a,button),button.fn-link,#ptSummary button,#points button[data-action="ics"]{min-height:28px}
+#expiryChecks .ptRow>a{display:inline-flex;align-items:center}
+.fl-links>:is(a,button),button.fn-link,#ptSummary button,
+#expiryChecks .ptRow>a,#points button[data-action="ics"]{min-height:var(--text-action-height,28px)}
 @media(max-width:720px),(pointer:coarse){
- .fl-links>:is(a,button),button.fn-link,#ptSummary button,#points button[data-action="ics"]{min-height:36px}
+ :root{--text-action-height:36px}
 }

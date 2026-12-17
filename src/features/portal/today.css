@@ -301,7 +301,7 @@
 }
 
 .fl-utils,.fl-utils button{display:flex;align-items:center;gap:16px}
-.fl-utils button{font-size:13px;gap:6px;color:var(--accent)}
+.fl-utils button{font-size:13px;gap:6px;color:var(--accent);min-height:var(--text-action-height,34px)}
 #fl-focus{color:var(--ink);padding:var(--space);background:var(--panel);width:min(94vw,500px)}
 #fl-focus p{font-size:14px;margin:15px 0}
 #fl-focus .fl-row:first-child button{min-width:36px;min-height:36px;display:grid;place-items:center;border-radius:50%;color:var(--muted);background:var(--soft)}
@@ -402,7 +402,7 @@
   .fl-stream-item{gap:10px}
 }
 
-#fl-sources{font-weight:540;color:var(--muted);min-height:34px}
+#fl-sources{font-weight:540;color:var(--muted)}
 #fl-sources i{background:var(--level);border-radius:50%;width:7px;height:7px;box-shadow:0 0 0 4px color-mix(in srgb,var(--level) 10%,transparent);margin:4px}
 #today [data-level=ok]{--level:var(--green)}
 #today [data-level=attention]{--level:var(--red)}
@@ -442,7 +442,7 @@
 #fl-earlier{width:100%;padding:12px 0}
 @media(max-width:480px){
   .fl-utils{gap:10px}
-  .fl-utils button{min-height:36px;font-size:12px;gap:3px}
+  .fl-utils button{font-size:12px;gap:3px}
   #fl-edit .fl-i{display:none}
   #fl-refresh{font-size:0;gap:0;min-width:30px;justify-content:center}
   #today .fl-label h2{font-size:17px}
