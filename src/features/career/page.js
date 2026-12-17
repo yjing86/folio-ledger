@@ -23,7 +23,7 @@ const careerView=(()=>{
         <section class="fl-panel cr-flows">
           <div class="fl-row"><h2>投递流向</h2>${select('group','流向分组',opts(['岗位类型','求职地区']))}</div>
           <div id="cr-map"></div>
-          <small>每岗只计一次。收到测评邀请后又进入面试的岗位，图中只计入面试。</small>
+          <small>每个岗位只计入最远阶段。</small>
         </section>
         <div class="cr-side">
           <section class="fl-panel"><div class="fl-row"><h2>近期截止</h2><small id="cr-zone"></small></div><div id="cr-due"></div></section>
@@ -74,11 +74,13 @@ const careerView=(()=>{
       ...Object.entries(labels).map(([key,name])=>{
         const rows=applied.filter(r=>r[key])
         const done=rows.filter(r=>['done','accepted'].includes(r[key])).length
-        const text=key==='offer'?`已接受 ${done}`:key==='screen'?`已完成 ${done}`:`已完成 ${done} · 仅邀请 ${rows.filter(r=>r[key]==='invited').length}`
+        const invited=rows.filter(r=>r[key]==='invited').length
+        const text=[done&&(key==='offer'?`已接受 ${done}`:`已完成 ${done}`),
+          key!=='offer'&&key!=='screen'&&invited&&`仅邀请 ${invited}`].filter(Boolean).join(' · ')
         return [name,rows.length,text,rows]
       })
     ]
-    el('kpis').innerHTML=counts.map(([title,n,text],i)=>`<button data-kpi="${i}"><span>${title}</span><strong>${n}</strong><small>${text}</small></button>`).join('')
+    el('kpis').innerHTML=counts.map(([title,n,text],i)=>`<button data-kpi="${i}" ${n===0?'disabled':''}><span>${title}</span><strong>${n}</strong>${text?`<small>${text}</small>`:''}</button>`).join('')
     el('kpis').onclick=e=>{
       const btn=e.target.closest('[data-kpi]')
       if(!btn)return
@@ -91,14 +93,19 @@ const careerView=(()=>{
       el(id).innerHTML=opts(values,title)
       if(values.includes(before))el(id).value=before
     }
-    el('due').innerHTML=data.upcoming.slice(0,3).map(r=>`<button data-record="${esc(r.id)}"><span><b>${esc(r.company)}</b><small>${r.needsReview?'待复核 · ':''}${esc(r.event||'截止')}${r.estimated?' · 推算':''}</small></span><time>${deadline(r)}</time></button>`).join('')||'<p>暂无已知的后续任务截止时间</p>'
+    el('due').innerHTML=data.upcoming.slice(0,3).map(r=>`<button data-record="${esc(r.id)}"><span><b>${esc(r.company)}</b><small>${r.needsReview?'待复核 · ':''}${esc(r.event||'截止')}${r.estimated?' · 推算':''}</small></span><time>${deadline(r)}</time></button>`).join('')
+    el('due').closest('section').hidden=!data.upcoming.length&&!data.overdue
     if(!prior){
       tab=Number(viewPrefs.pick('career.tab',filters.map((_,i)=>String(i)),'0'))
       for(const id of ['region','state','sort','kind','group'])viewPrefs.restore('career.'+id,el(id))
     }
     const timedRoles=filters[2][1].length
     if(data.overdue||data.upcoming.length>3||data.upcoming.length>timedRoles)el('due').innerHTML+=`<div class="fl-row">${data.overdue?`<button data-tab="3">已过截止，${data.overdue} 项待核 ↗</button>`:''}${data.upcoming.length>3||data.upcoming.length>timedRoles?`<button data-tab="2">${timedRoles} 个岗位 · ${data.upcoming.length} 项截止</button>`:''}</div>`
-    el('info').textContent=`共 ${data.submissions} 次提交，已合并 ${data.submissions-data.applied} 次同岗重投。${records.filter(r=>r.queue==='回执待核').length} 条自述已投待核，未计入已投岗位。${applied.filter(r=>!r.date).length} 个岗位暂无记录日期。`
+    const repeats=data.submissions-data.applied,pending=records.filter(r=>r.queue==='回执待核').length
+    const undated=applied.filter(r=>!r.date).length
+    el('info').textContent=[repeats&&`已合并 ${repeats} 次同岗重投`,pending&&`${pending} 条自述待核，未计入已投岗位`,
+      undated&&`${undated} 个岗位缺少记录日期`].filter(Boolean).join(' · ')
+    el('info').hidden=!el('info').textContent
     el('sources').innerHTML=data.threads.map((id,i)=>`<a href="codex://threads/${esc(id)}">投递简历${i?` (${i+1})`:''} ↗</a>`).join('')
     bars(applied)
     flow()
@@ -118,7 +125,8 @@ const careerView=(()=>{
     const current=today()
     const periods=Array.from({length:8},(_,i)=>({title:week(i),ids:records.filter(r=>r.date>=week(i)&&r.date<week(i+1)&&r.date<=current).map(r=>r.id)}))
     const max=Math.max(1,...periods.map(w=>w.ids.length))
-    el('bars').innerHTML=periods.map(({ids,title},i)=>`<button title="${title} 当周新增 ${ids.length} 个岗位" data-week="${i}"><b>${ids.length}</b><i style="height:${Math.max(3,58*ids.length/max)}px"></i><small>${i===7?'本周':title.slice(5).replace('-','/')}</small></button>`).join('')
+    el('bars').closest('section').hidden=!periods.some(w=>w.ids.length)
+    el('bars').innerHTML=periods.map(({ids,title},i)=>`<button title="${title} 当周新增 ${ids.length} 个岗位" data-week="${i}" ${ids.length?'':'disabled'}><b>${ids.length}</b><i style="height:${ids.length?Math.max(3,58*ids.length/max):0}px"></i><small>${i===7?'本周':title.slice(5).replace('-','/')}</small></button>`).join('')
     el('bars').onclick=e=>{
       const b=e.target.closest('[data-week]')
       if(b){const w=periods[b.dataset.week];pick({...w,title:w.title+' 当周'})}

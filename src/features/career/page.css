@@ -4,7 +4,7 @@
 #career h2{font-size:19px;letter-spacing:-.025em;font-weight:660;margin:0;line-height:1.4}
 #career a,#cr-reset,#cr-due .fl-row button,.cr-live{color:var(--accent);text-decoration:none}
 #career :is(button,select,input,summary,a):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-#career button:disabled{opacity:.48;cursor:default}
+#career button:disabled{opacity:.6;cursor:default}
 #career button{transition:background .15s,color .15s}
 #career button:hover:not(:disabled),#career summary:hover{color:var(--accent)}
 #cr-view,.cr-columns,.cr-side{display:grid;gap:var(--gap);min-width:0}
@@ -25,6 +25,9 @@
 #cr-kpis button:first-child strong{color:var(--accent)}
 #cr-kpis small{font-weight:400}
 .cr-side{grid-template-rows:1fr auto}
+.cr-columns:not(:has(.cr-side>section:not([hidden]))){grid-template-columns:minmax(0,1fr)}
+.cr-side:not(:has(>section:not([hidden]))){display:none}
+.cr-side:has(>section[hidden])>section:not([hidden]){grid-column:1/-1;grid-row:1/-1}
 .cr-flows{display:flex;flex-direction:column}
 #cr-map{margin:auto 0;padding:13px 0 5px}
 .cr-flows>small{font-size:12px}
