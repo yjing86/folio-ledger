@@ -128,10 +128,7 @@ const portal=(()=>{
   find('offline').hidden=local
   root.classList.toggle('fl-file',!local)
   find('career').onclick=()=>location.hash='career'
-  find('journal').onclick=()=>{
-    if(health?.diet&&!health.diet.count&&health.meals===0)return healthView.newMeal()
-    location.hash='health/meals'
-  }
+  find('journal').onclick=()=>location.hash='health/meals'
   find('streams').hidden=!local
   find('allmail').onclick=()=>mailView.open('all')
   find('schedule').onclick=()=>mailView.open('calendar')
@@ -308,7 +305,7 @@ const portal=(()=>{
     expand.hidden=count<=limit
     expand.textContent=expanded?'收起':'再看 '+Math.max(0,count-limit)+' 项'
     expand.setAttribute('aria-expanded',String(expanded&&count>limit))
-    if(review.total&&count<=2){
+    if(review.complete<review.total&&count<=2&&(counts.payments||counts.fees||choices.length)){
       const info=document.createElement('div')
       info.className='fl-review'
       info.innerHTML=`<div class="fl-row"><span>本期账户核对</span><b>${review.complete} / ${review.total}</b></div>
@@ -337,8 +334,8 @@ const portal=(()=>{
     }
     if(!count){
       const incomplete=!!ledger.warning||local&&(!jobs||jobs.stale||mail?.status!=='ready'||!health||health.conflicts==null)
-      const note=ledger.warning?'请检查本机账本提示':jobs?.stale?'有投递记录待核对':health&&health.conflicts==null?'未读取餐食状态':!local?'此处仅含离线财务提醒':!jobs?'未读取求职数据':mail?.status!=='ready'?mailStatus():health?'可以继续查看今日近况':'健康数据尚未接入本页'
-      box.innerHTML+=`<div class="fl-clear">${incomplete?'':svg('M21 12a9 9 0 1 1-4-7M8 11l4 4L22 4')}<b>${incomplete?'部分来源尚未就绪':'暂时没有待核对项'}</b><small>${esc(note)}</small></div>`
+      const note=ledger.warning?'请检查本机账本提示':jobs?.stale?'有投递记录待核对':health&&health.conflicts==null?'未读取餐食状态':!local?'此处仅含离线财务提醒':!jobs?'未读取求职数据':mail?.status!=='ready'?mailStatus():!health?'健康数据尚未接入本页':''
+      box.innerHTML=`<div class="fl-clear"><b>${incomplete?'部分来源尚未就绪':'暂时没有待核对项'}</b>${note?`<small>${esc(note)}</small>`:''}</div>`
     }
     if(active){
       const keep=active.dataset.keep||active.closest('.ob-event')?.querySelector('.ob-event-main')?.dataset.keep
@@ -358,9 +355,9 @@ const portal=(()=>{
   }
   const heading=(name,label)=>`<span class="fl-row"><span class="fl-chip">${icon(name)}</span>${label}${next}</span>`
   function spark(points){
-    if(points.length<2||points.every(v=>v===0))return ''
+    if(points.length<2||points.every(v=>v===points[0]))return ''
     const min=Math.min(...points),max=Math.max(...points)
-    const trace=points.map((v,i)=>`${i?'L':'M'}${(i*300/(points.length-1)).toFixed(2)} ${(max===min?23:4+38*(max-v)/(max-min)).toFixed(2)}`).join(' ')
+    const trace=points.map((v,i)=>`${i?'L':'M'}${(i*300/(points.length-1)).toFixed(2)} ${(4+38*(max-v)/(max-min)).toFixed(2)}`).join(' ')
     return `<svg class="fl-chart" viewBox="0 0 300 50" preserveAspectRatio="none" role="img" aria-label="本月至今每日累计结余">
       <defs><linearGradient id="fl-water" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".23"/><stop offset="1" stop-color="currentColor" stop-opacity=".02"/></linearGradient></defs>
       <path fill="url(#fl-water)" d="${trace}V50H0Z"/><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.25" stroke-linejoin="round" vector-effect="non-scaling-stroke" d="${trace}"/></svg>`
@@ -374,7 +371,7 @@ const portal=(()=>{
     addContext('finance')
     todo()
     if(observed||inspect.open)sourceStatus(find('refresh').hasAttribute('aria-busy'))
-    if(!local)brief()
+    brief()
   }
   function career(){
     const panel=find('career')
@@ -383,15 +380,14 @@ const portal=(()=>{
       panel.innerHTML+='<strong>'+(jobs===undefined?'读取中…':'暂不可用')+'</strong>'
       return
     }
-    const {upcoming=[],applied,recent,progressing,waiting,offers}=jobs
+    const {upcoming=[],recent,progressing}=jobs
     const nextEvent=upcoming[0]
-    const headline=nextEvent?esc(localStamp(nextEvent.deadline)):
-      (Number.isInteger(recent)?recent+' <em>个近 7 日新投岗位</em>':applied+' <em>个已投岗位</em>')
-    const sub=nextEvent?esc(nextEvent.company+' · '+nextEvent.event+(nextEvent.estimated?'（推算）':'')):
-      '已投 '+applied+' 个岗位 · '+jobs.companies+' 家企业'
-    const marks=[['待反馈',waiting],['进展中',progressing],['获 Offer',offers]].filter(([,v])=>Number.isInteger(v))
-    panel.innerHTML+='<strong>'+headline+'</strong><small>'+sub+'</small>'+
-      '<span class="fl-hiring">'+marks.map(([key,n])=>'<span><b>'+n+'</b>'+key+'</span>').join('')+'</span>'
+    const changes=[recent>0?`近 7 日新投 ${recent} 个岗位`:'',progressing>0?`${progressing} 个进行中`:''].filter(Boolean)
+    if(nextEvent){
+      panel.innerHTML+='<strong>'+esc(localStamp(nextEvent.deadline))+'</strong><small>'+
+        esc(nextEvent.company+' · '+nextEvent.event+(nextEvent.estimated?'（推算）':''))+'</small>'
+    }else if(changes.length)panel.innerHTML+='<strong>'+esc(changes.shift())+'</strong>'
+    if(changes.length)panel.innerHTML+='<small>'+esc(changes.join(' · '))+'</small>'
     addContext('career')
   }
   function journal(){
@@ -408,8 +404,8 @@ const portal=(()=>{
       d.days?'近 7 天有 '+d.days+' 天记餐'+(d.sodiumDays!==d.days?'，其中 '+d.sodiumDays+' 天有钠记录':''):''
     const summary=window?'<span class="fl-diet">'+svg(actionIcons.meals)+esc(window)+'</span>':''
     if(!d.known){
-      const detail=d.count?d.count+' <em>餐已确认</em>':health.meals?'查看待核对餐次':'记一餐'
-      info.innerHTML=title+'<strong'+(!d.count&&!health.meals?' class="fl-empty-meal"':'')+'>'+detail+'</strong>'+(d.count?'<small>已确认餐次缺少钠的记录</small>':'')+summary
+      const detail=d.count?d.count+' <em>餐已确认</em>':health.meals?'查看待核对餐次':''
+      info.innerHTML=title+(detail?'<strong>'+detail+'</strong>':'')+(d.count?'<small>已确认餐次缺少钠的记录</small>':'')+summary
       addContext('meals')
       return
     }
@@ -473,6 +469,7 @@ const portal=(()=>{
     ])
     clearTimeout(timer)
     if(id!==request)return
+    brief()
     find('refresh').removeAttribute('aria-busy')
     sourceStatus(false,true)
   }

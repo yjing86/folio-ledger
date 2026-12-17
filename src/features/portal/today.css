@@ -152,12 +152,12 @@
 #fl-list>button>b{margin-left:auto;font-size:16px;font-weight:630}
 #fl-list>button>.fl-i,.fl-tile .fl-row>.fl-i{color:var(--muted);width:16px}
 #fl-list>button:hover,#fl-transfer:hover,#fl-refresh:hover{color:var(--accent)}
-.fl-clear{display:grid;justify-items:center;gap:6px;padding:30px 0}
-.fl-clear .fl-i{width:33px;height:33px;margin-bottom:7px;color:var(--green)}
+.fl-clear{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:14px;padding:8px 0}
 .fl-chip{color:var(--tone,var(--accent));width:32px;height:32px;flex:none;justify-content:center;background:color-mix(in srgb,currentColor 9%,transparent);border-radius:9px}
 .fl-meals,#fl-journal{--tone:var(--green)}
 .fl-fees{--tone:var(--violet)}
 .fl-pending,.fl-points,.fl-warranty{--tone:var(--amber)}
+.fl-label:has(h2[hidden]){justify-content:flex-end}
 .fl-label{margin:21px 0 12px;gap:8px;flex-wrap:wrap}
 #fl-refresh{color:var(--muted);gap:5px}
 #fl-refresh .fl-i{height:16px;width:16px}
@@ -213,11 +213,8 @@
 #fl-finance{--tone:var(--accent)}
 .fl-context{width:100%;font-size:14px;line-height:1.7;border-top:1px solid var(--line);padding-top:12px;margin-top:14px;overflow-wrap:anywhere}
 .fl-context small{color:var(--tone);display:block;margin-top:5px;font-size:12px}
-.fl-hiring{margin-top:auto;display:grid;grid-template-columns:repeat(3,1fr);width:100%;font-size:12px;color:var(--muted)}
 #fl-finance>small{display:flex;flex-wrap:wrap;gap:1px 12px}
 #fl-finance>small span{white-space:nowrap}
-.fl-hiring b{display:block;color:var(--ink);font-weight:630;font-size:18px}
-.fl-hiring>span+span{padding-left:18px;border-left:1px solid var(--line)}
 .fl-job{display:grid;min-width:0}
 .fl-job>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fl-job small{color:var(--accent);font-size:12px;line-height:1.4}
@@ -226,8 +223,8 @@
 #fl-list:has(+ #fl-expand:not([hidden]))>button{padding-block:6px;min-height:46px}
 .fl-grid .fl-tile{
   position:relative;display:flex;flex-direction:column;text-align:left;overflow:hidden;
-  min-height:185px;
-  padding:clamp(17px,1.55vw,22px) var(--pad);
+  min-height:0;
+  padding:clamp(14px,1.3vw,19px) var(--pad);
   transition:background-color .18s
 }
 #today .fl-grid .fl-tile:focus-visible{outline-offset:-4px}
@@ -285,7 +282,6 @@
   #fl-story>div{gap:8px}
   .fl-label{margin:17px 0 10px}
   .fl-meta{gap:13px;align-items:flex-start}
-  .fl-hiring>span+span{padding-left:7px}
 }
 @media(max-width:545px){
   .fl-grid{grid-template-columns:1fr}
@@ -293,8 +289,6 @@
   .fl-tile>small{margin-bottom:8px}
   .fl-tile strong{margin-top:10px}
   .fl-diet{padding-top:10px}
-  .fl-hiring{margin-top:5px}
-  .fl-hiring>span+span{padding-left:16px}
 }
 @media(max-width:380px){
   .fl-actions button{padding-inline:8px}
@@ -474,7 +468,6 @@
 #today .fl-guided>p:first-of-type,#fl-journal .fl-guidance{font-size:15px;line-height:1.65;margin:0;padding:0;border:0}
 #fl-journal:has(.fl-guidance) .fl-row{order:-2}
 #fl-journal .fl-guidance{order:-1;color:var(--muted)}
-#fl-journal:has(.fl-guidance)>.fl-empty-meal{display:none}
 #fl-journal:has(.fl-guidance)>.fl-diet,#today .fl-guided .fl-measure{
   width:100%;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)
 }

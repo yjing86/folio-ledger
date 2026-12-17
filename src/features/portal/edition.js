@@ -318,7 +318,7 @@
     ].join('')
     return `<h3>${date}${zone}</h3>`+(parts||'<p>当日没有重要新事项。</p>')
   }
-  function compose(e,lead,active,care){
+  function compose(e,lead,active,care,topics){
     const fragment=document.createDocumentFragment(),placed=new Set()
     const plan=e?.sections?.length?e.sections.slice():[]
     const add=(cards,title)=>{if(cards.length)plan.push({cards,title})}
@@ -345,7 +345,11 @@
         else if(kind==='wellbeing')card=care
         else if(Object.hasOwn(live,id))card=live[id]
         if(!card)continue
-        if(Object.hasOwn(live,id))addContext(id)
+        if(Object.hasOwn(live,id)){
+          addContext(id)
+          // Retain deliberate sections and advice even when a module is quiet.
+          if(!topics[id]&&!card.querySelector('.fl-context')&&!e?.sections?.some(s=>s.cards.includes(id)))continue
+        }
         placed.add(id)
         card.dataset.panel=id
         row.append(card)
@@ -364,12 +368,19 @@
     for(const [key,card] of Object.entries(live))if(!placed.has(key))reserve.append(card)
     grid.replaceChildren(fragment)
     find('group-title').textContent=first
+    find('group-title').hidden=!first
   }
   function brief(force=false){
     const edition=current(),now=Date.now()
     const carry=local&&!edition?overnightLead(editions,today(),now,(e,i)=>disposition(e,i).label==='待处理'):null
     const plan=local?carePlan(now):null
-    const key=JSON.stringify([edition,carry,displayZone,editions?.length,unreadable(),bodyView,
+    const topics={
+      meals:!!(health?.meals||health?.diet?.count||health?.diet?.previousHigh),
+      finance:!!(ledger.count||ledger.unpriced),
+      career:!!(jobs?.upcoming?.length||jobs?.recent||jobs?.progressing)
+    }
+    const mealContext=edition?.notes?.meals&&health?.diet?[health.diet.day,health.diet.occasions]:null
+    const key=JSON.stringify([edition,carry,topics,mealContext,displayZone,editions?.length,unreadable(),bodyView,
       plan&&plan!==edition?[plan.date,plan.updatedAt,plan.expires.wellbeing,plan.notes.wellbeing]:null])
     if(local&&!force&&key===editionKey&&now<deadline)return
     editionKey=key
@@ -414,7 +425,7 @@
     rail.hidden=!times.length
     rail.innerHTML=times.map(({at,label})=>`<li><time datetime="${esc(at)}">${esc(localStamp(at))}</time>${esc(label)}</li>`).join('')
     if(local){
-      compose(edition,i<0?'summary':'item:'+i,active,wellbeing(plan))
+      compose(edition,i<0?'summary':'item:'+i,active,wellbeing(plan),topics)
       syncReading()
     }
   }
