@@ -144,20 +144,20 @@ function updateProgress() {
   badge.dataset.points=alerts
   for (const section of sections) {
     const panel = document.getElementById(section.id)
-    const start=(section.start||6)+' 日起核对'
+    const start=panel.querySelector('.entry.upcoming')?(section.start||6)+' 日起核对':'本期无核对项'
     const boxes = [...panel.querySelectorAll('.entry:not(.upcoming) > label input')]
     const count = boxes.filter(box => box.checked).length
     const left = boxes.length - count
-    panel.dataset.complete = String(left === 0)
     const ring = panel.querySelector('.completion')
+    ring.hidden=!boxes.length
     ring.style.setProperty('--filled',100*count/(boxes.length||1)+'%')
     ring.textContent = boxes.length ? Math.round(100*count/boxes.length)+'%' : '—'
     for (const group of panel.querySelectorAll('.checkGroup')) {
       const pending = group.querySelectorAll('.entry:not(.upcoming) > label input:not(:checked)').length
       group.querySelector('h3 span').textContent = pending ? pending+' 待办' : group.querySelector('.entry:not(.upcoming)') ? '✓ 已完成' : start
     }
-    panel.querySelector('output').textContent = !boxes.length ? '尚未到期' : left ? left+' 项待办' : '已全部核对'
-    panel.querySelector('small').textContent = boxes.length ? count+' / '+boxes.length : start
+    panel.querySelector('output').textContent = !boxes.length ? start : left ? left+' 项待办' : '已全部核对'
+    panel.querySelector('small').textContent = left ? count+' / '+boxes.length : ''
     panel.querySelector('progress').max = boxes.length||1
     panel.querySelector('progress').value = count
     const tab=document.querySelector('[data-panel="'+section.id+'"]')
@@ -389,10 +389,6 @@ function renderChecks() {
       for (const task of items) addTask(group,task)
       panel.append(group)
     }
-    const complete = document.createElement('p')
-    complete.className = 'complete'
-    complete.textContent = '✓ 本期没有待办'
-    panel.append(complete)
     checklist.append(panel)
   }
   updateProgress()
