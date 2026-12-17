@@ -189,7 +189,7 @@ By default, the inbox is **iCloud Drive → 快捷指令 → 记账待导入**. 
 Save files at the inbox root or in `YYYY-MM-DD/` subdirectories. Files from a single share can use the naming pattern `YYYY-MM-DD_HHmmssSSS_123456_01.png` and a matching `.txt` name. The six-digit value identifies the batch and the final number identifies a file within it.
 
 1. Run `python3 scripts/transactions.py inbox` to list pending files and their SHA-256 hashes. The older `list` command is also supported.
-2. Review images and text together. Each transaction group needs at least one image. Keep unmatched notes for a later import. Run `python3 scripts/transactions.py add HASH1 HASH2` with the relevant hashes and pass a JSON array of transactions on standard input.
+2. Review images and text together. For a clear transaction reported in writing, use `python3 scripts/transactions.py add-text HASH` with a category and 已入账. Use the stated date or the local date of the note. Keep ambiguous hints pending. For groups containing images use `python3 scripts/transactions.py add HASH1 HASH2`. Both commands read the same JSON array on standard input.
 3. To add evidence to an existing import, look it up with `python3 scripts/transactions.py lookup YYYY-MM-DD USD 25.00` or `lookup BATCH_ID`. After identifying a single transaction, run `python3 scripts/transactions.py attach TRANSACTION_ID NEW_HASH`. Append `--note` to read a short, de-identified note of up to 80 characters from standard input. Attaching evidence creates no new cash flow.
 4. Run `python3 scripts/build.py` and refresh the page. Search for a batch or filter by source in **明细**. The page contains transaction details and evidence references, without the original images or raw text files.
 

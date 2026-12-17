@@ -1,4 +1,4 @@
-"""Exercise non-payment archives in an isolated inbox and an empty ledger."""
+"""Exercise text transactions and non-payment archives in an isolated inbox."""
 from datetime import datetime
 from hashlib import sha256
 from io import StringIO
@@ -38,6 +38,39 @@ class InboxNotesTest(unittest.TestCase):
         blob = body.encode()
         (self.inbox / name).write_bytes(blob)
         return sha256(blob).hexdigest()
+
+    def post_text(self, digest, *rows):
+        with patch.object(sys, 'stdin', StringIO(json.dumps(rows))):
+            scanner.main(['add-text', digest])
+
+    def test_reviewed_note_posts_once_and_accepts_a_later_photo(self):
+        key = self.source('purchase.txt', 'Lunch USD 3')
+        self.post_text(key, dict(self.row, 币种='USD'))
+        row, = ledger.scan_rows({})
+        self.assertEqual((row['来源'], row['币种'], row['金额']), ('文字', 'USD', '3.00'))
+        self.assertFalse(list(scanner.pending()))
+        self.assertNotIn('Lunch USD 3', (scanner.folder / (key + '.json')).read_text())
+        with self.assertRaises(ValueError):
+            self.post_text(key, self.row)
+        receipt = self.source('receipt.png', 'receipt')
+        scanner.attach(row['id'], [receipt])
+        linked, = ledger.scan_rows({})
+        self.assertEqual((linked['来源'], linked['id']), ('图文', row['id']))
+        self.assertEqual(len(list(scanner.entries())), 1)
+
+    def test_unconfirmed_invalid_and_duplicate_text_stays_pending(self):
+        key = self.source('meal.txt', 'Lunch')
+        image = self.source('photo.png', 'photo')
+        with self.assertRaises(ValueError):
+            self.post_text(image, self.row)
+        for fields in (dict(状态='待确认'), dict(金额=''), dict(币种=''), dict(分类='')):
+            with self.assertRaises(ValueError):
+                self.post_text(key, dict(self.row, **fields))
+        scanner.add(image, [self.row])
+        with self.assertRaises(ValueError):
+            self.post_text(key, dict(self.row, 金额='1'), self.row)
+        self.assertEqual([d for d, _ in scanner.pending()], [key])
+        self.assertEqual(len(list(scanner.entries())), 1)
 
     def test_text_only_archive_preserves_evidence_and_has_no_cash_flow(self):
         key = self.source('hint.txt', 'private contents')

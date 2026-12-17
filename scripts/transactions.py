@@ -288,7 +288,7 @@ def _transactions(rows):
     return result
 
 
-def _save(digests, rows, supplement=None, note='', *, memo=None, image=None):
+def _save(digests, rows, supplement=None, note='', *, memo=None, image=None, reviewed_text=False):
     _private_only()
     keys = list(dict.fromkeys(digests))
     if not keys or not all(isinstance(k, str) and DIGEST.fullmatch(k) for k in keys):
@@ -319,17 +319,25 @@ def _save(digests, rows, supplement=None, note='', *, memo=None, image=None):
             payload = dict(version=1, processedAt=datetime.now(ZONE).isoformat(timespec='seconds'),
                            sources=sources, **memo)
         elif supplement is None:
-            if not any(s['kind'] == 'image' for s in sources):
-                raise ValueError('文字仅作图片提示，保留至对应图片到达后一起处理')
+            if reviewed_text:
+                if any(s['kind'] != 'text' for s in sources):
+                    raise ValueError('含图片的交易请用 add 一起导入')
+            elif not any(s['kind'] == 'image' for s in sources):
+                raise ValueError('add 需要图片，已核实的独立文字收支请用 add-text')
             payload = dict(version=2, sources=sources, rows=_transactions(rows))
+            if reviewed_text:
+                if any(r['状态'] != '已入账' or not r['分类'].strip() for r in payload['rows']):
+                    raise ValueError('文字收支有缺项或可能重复，请先核对，原文仍在收件箱')
+                payload['reviewedText'] = True
         else:
             matches = lookup(supplement)
             if len(matches) != 1:
                 raise ValueError('补充说明需要定位唯一交易，请用 lookup 核对流水 ID')
             parent = matches[0]
             receipt = json.loads((folder / (parent['digest'] + '.json')).read_text(encoding='utf-8'))
-            if isinstance(receipt, dict) and not any(s['kind'] == 'image' for s in receipt['sources']):
-                raise ValueError('补充提示只能关联到有图片凭证的流水')
+            if (isinstance(receipt, dict) and receipt.get('reviewedText') is not True
+                    and not any(s['kind'] == 'image' for s in receipt['sources'])):
+                raise ValueError('补充提示需要关联已有图片或已核实文字的流水')
             original = supplement if DIGEST.fullmatch(supplement) else parent['digest']
             payload = dict(version=2, sources=sources, rows=[], supplementOf=original,
                            transactionId=parent['transactionId'])
@@ -351,7 +359,7 @@ def _save(digests, rows, supplement=None, note='', *, memo=None, image=None):
 
 
 def add(digest, rows):
-    """Require at least one image per batch. Text only supplements the images."""
+    """Import a batch of images with optional supporting notes."""
     _save([digest] if isinstance(digest, str) else digest, rows)
 
 
@@ -361,7 +369,7 @@ def attach(original, digests, note=''):
 
 
 def note(digests, item, *, image=None):
-    """Archive a reviewed non-payment. Text alone is allowed only outside the ledger."""
+    """Archive a reviewed non-payment separately from ledger entries."""
     _private_only()
     if not isinstance(item, dict) or set(item) != {'分类', '摘要'}:
         raise ValueError('财务事项只接受分类和摘要')
@@ -389,6 +397,8 @@ def main(args):
         print(json.dumps(list(inbox_items()), ensure_ascii=False, indent=2))
     elif args[:1] == ['add'] and len(args) > 1:
         add(args[1:], json.load(sys.stdin))
+    elif args[:1] == ['add-text'] and len(args) > 1:
+        _save(args[1:], json.load(sys.stdin), reviewed_text=True)
     elif args[:1] == ['note'] and len(args) > 1:
         _private_only()
         note(args[1:], json.load(sys.stdin))
@@ -411,14 +421,14 @@ def main(args):
                 print('汇率参考', current['source'], current['date'], '1 USD =', current['rates']['CNY'], 'CNY')
         subprocess.run([sys.executable, str(base / 'build.py')], check=True)
     else:
-        sys.exit('list | inbox | add SHA256 [...] < 交易数组.json | note SHA256 [...] < 财务事项.json | '
+        sys.exit('list | inbox | add SHA256 [...] < 交易数组.json | add-text SHA256 [...] < 交易数组.json | note SHA256 [...] < 财务事项.json | '
                  'note-image SHA256 PATH < 财务事项.json | attach 流水ID 补充SHA256 [...] [--note] | '
                  'lookup 流水ID或批次或来源摘要 | lookup YYYY-MM-DD CNY 金额 | status 流水ID | rates | sync | build')
 
 
 if __name__ == '__main__':
     from activity import note as journal
-    action = {'add':'add','note':'archive','note-image':'archive','attach':'adjust','rates':'rates'}.get(
+    action = {'add':'add','add-text':'add','note':'archive','note-image':'archive','attach':'adjust','rates':'rates'}.get(
         sys.argv[1] if len(sys.argv) > 1 else '')
     try:
         main(sys.argv[1:])
