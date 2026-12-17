@@ -75,7 +75,7 @@ const mailView=(()=>{
         <div id="ml-rows"></div>
         <div id="ml-feedback" hidden role="status"></div>
         <div id="ml-pages"><button class="ml-btn" id="ml-back">上一页</button><span></span><button class="ml-btn" id="ml-next">下一页</button></div>
-        <p id="ml-hint">仅整理摘要与待办。标记完成只更新 Orbit，不改变原邮箱。</p>
+        <p id="ml-hint" hidden></p>
       </section>
       <div id="ml-side">
         <section class="fl-panel"><div class="fl-row"><h2>近期日程</h2><button data-view="calendar">查看全部</button></div><div id="ml-agenda"></div></section>
@@ -239,7 +239,7 @@ const mailView=(()=>{
         ${item.english?`<p lang="en">${esc(item.english)}</p>`:''}
         <small>收到于 ${esc(stamp(item.receivedAt))} · ${esc(localLabel)}${item.estimated?' · 时间为推算，请核对原件':''}</small>
         <div>${!item.kind?calendarButton(item,'event')+calendarButton(item,'deadline'):''}${linkFor(item)}${target==='#career'&&item.careerId?`<button class="ml-btn" data-career="${esc(item.careerId)}">查看对应投递 →</button>`:target?`<a class="ml-btn" href="${target}">${targets[target]} →</a>`:''}
-          ${canEdit?`<button class="ml-btn" data-toggle="${index}">${item.done?'恢复待办':svg(icons.done)+(item.review?'确认已核对变更':'标记完成')}</button>`:''}
+          ${canEdit?`<button class="ml-btn" data-toggle="${index}" title="仅更新 Orbit，原邮箱不变">${item.done?'恢复待办':svg(icons.done)+(item.review?'确认已核对变更':'标记完成')}</button>`:''}
         </div>
       </div>
     </details>`
@@ -318,9 +318,8 @@ const mailView=(()=>{
       if(!item.kind)return body
       return title+`<div class="ml-slot">${body}${calendarButton(item,item.kind==='截止'?'deadline':'event')}</div>`
     }).join('')
-    el('hint').textContent=mode==='calendar'?
-      '导入后若有改期或取消，请到 Apple 日历更新原日程。Orbit 不会自动修改已保存的日程。':
-      '标记完成只更新 Orbit，不改变原邮箱。'
+    el('hint').hidden=!rows.length||mode!=='calendar'
+    el('hint').textContent=el('hint').hidden?'':'导入后如有改期或取消，请在 Apple 日历更新原日程。'
     if(!rows.length){
       const empty=!el('clear').hidden?'没有匹配的邮件':mode==='today'&&data.status!=='ready'?'今日摘要尚未齐全':'暂时没有相关记录'
       el('rows').innerHTML=`<div class="ml-empty">${svg(icons[mode])}${empty}
