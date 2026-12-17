@@ -1,7 +1,7 @@
   // Monthly totals exclude annual-only rows. Never draw empty months as zero.
   let trendMetric='expense'
   const trendLabels={expense:'支出',income:'收入',net:'结余'}
-  function rollingMonths(period){
+  function monthlyWindows(period){
     const keys=Array.from({length:12},(_,i)=>offsetMonth(period,i-11))
     const aggregate=new Map(keys.map(k=>[k,[]]))
     const cutoff=today()
@@ -10,13 +10,29 @@
       if(r.日期.length!==10||r.日期>cutoff||bucket(r)==='transfer')continue
       aggregate.get(r.日期.slice(0,7))?.push(r)
     }
-    return keys.map(key=>{
-      const items=aggregate.get(key)
-      const incomplete=gaps.has(key)
+    return keys.map(key=>({key,items:aggregate.get(key),incomplete:gaps.has(key)}))
+  }
+  function rollingMonths(period){
+    return monthlyWindows(period).map(({key,items,incomplete})=>{
       const valid=items.length>0&&!incomplete
       const totals=flow(items)
       return {key,valid,incomplete,...totals}
     })
+  }
+  // Use up to twelve consecutive completed months. Never fill a gap with zero
+  // or silently borrow a more distant month to make the window look complete.
+  function budgetMonths(year,month,combined,currency){
+    if(!/^\d{4}$/.test(year))return []
+    const end=month?year+'-'+month:(Number(year)+1)+'-01'
+    const last=offsetMonth(end<firstMonth()?end:firstMonth(),-1)
+    const periods=[]
+    for(const {key,items,incomplete} of monthlyWindows(last).reverse()){
+      if(incomplete||combined&&currency!=='CNY'&&key<'2026-01')break
+      const rows=items.filter(row=>['income','expense'].includes(bucket(row)))
+      if(!rows.length)break
+      periods.unshift({key,rows})
+    }
+    return periods
   }
   function yearTrend(history){
     const tabs='<div class="mr-tabs" role="group" aria-label="趋势指标">'+
