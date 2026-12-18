@@ -1,8 +1,9 @@
 // Optional, read-only diagnostics. Return fixed states, never task contents,
 // identities, paths, sheet links, or the contents of personal records.
 import {closeSync,constants,fstatSync,lstatSync,openSync,readFileSync,realpathSync} from 'node:fs'
-import {join} from 'node:path'
+import {join,resolve} from 'node:path'
 import {homedir} from 'node:os'
+import {fileURLToPath} from 'node:url'
 import {createHash} from 'node:crypto'
 
 function read(file,limit=256*1024) {
@@ -133,4 +134,12 @@ export function readiness(work,dir=join(process.env.CODEX_HOME||join(homedir(),'
     if(receipt)result.receipt=receipt
   }
   return result
+}
+
+// The morning review can check the same small projection with the portal
+// closed. Never dump the underlying task, receipt or cloud manifest.
+if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+  const result=process.env.FOLIO_DEMO==='1'?{schedule:null,snapshot:null}
+    :readiness(fileURLToPath(new URL('../../data/workspace',import.meta.url)))
+  console.log(JSON.stringify(result))
 }

@@ -1,12 +1,27 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {mkdtempSync,mkdirSync,realpathSync,rmSync,writeFileSync,symlinkSync} from 'node:fs'
+import {copyFileSync,mkdtempSync,mkdirSync,realpathSync,rmSync,writeFileSync,symlinkSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {createHash} from 'node:crypto'
+import {execFileSync} from 'node:child_process'
+import {fileURLToPath} from 'node:url'
 import {readiness} from '../scripts/readiness.mjs'
 
 const hash=s=>createHash('sha256').update(s).digest('hex')
+test('the offline preflight uses the script location and never emits source contents',t=>{
+  const dir=realpathSync(mkdtempSync(join(tmpdir(),'preflight-cli-')))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const scripts=join(dir,'app/scripts'),mobile=join(dir,'data/workspace/mobile')
+  for(const path of [scripts,mobile])mkdirSync(path,{recursive:true})
+  copyFileSync(fileURLToPath(new URL('../scripts/readiness.mjs',import.meta.url)),join(scripts,'readiness.mjs'))
+  writeFileSync(join(mobile,'stage.json'),JSON.stringify({asOf:'2022-01-01T00:00:00Z',alias:'private'}))
+  const read=demo=>JSON.parse(execFileSync(process.execPath,['app/scripts/readiness.mjs'],{
+    cwd:dir,env:{CODEX_HOME:dir,FOLIO_DEMO:demo},encoding:'utf8'
+  }))
+  assert.deepEqual(read('1'),{schedule:null,snapshot:null})
+  assert.deepEqual(read('0'),{schedule:null,snapshot:{state:'delayed',pendingAsOf:'2022-01-01T00:00:00.000Z'}})
+})
 function fixture(t){
   const dir=realpathSync(mkdtempSync(join(tmpdir(),'orbit-preflight-')))
   t.after(()=>rmSync(dir,{recursive:true,force:true}))
