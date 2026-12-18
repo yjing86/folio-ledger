@@ -28,7 +28,7 @@ const dayOnly = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) &&
 const timestamp = s => typeof s === 'string' && Number.isFinite(Date.parse(s))
   ? new Date(s).toISOString() : null
 
-function healthSummary(dir, sheetStatus, zone, mealWindow) {
+function healthSummary(dir, sheetStatus, zone, mealWindow, dailyCoverage) {
   const day = new Intl.DateTimeFormat('sv-SE',{timeZone:zone || process.env.FOLIO_BRIEF_ZONE || 'Asia/Shanghai'}).format(new Date())
   const read = file => {
     try { return JSON.parse(readFileSync(regular(join(dir,file)),'utf8')) }
@@ -43,6 +43,14 @@ function healthSummary(dir, sheetStatus, zone, mealWindow) {
   let cloud
   try { cloud = sheetStatus && entries ? sheetStatus(dir,db) : null }
   catch { cloud = undefined }
+  let daily
+  try {
+    const coverage=dailyCoverage?.(dir)
+    if(coverage!=null){
+      const updated=timestamp(coverage.updated)
+      daily=dayOnly(coverage.through)&&updated?{through:coverage.through,updated}:{error:true}
+    }
+  }catch{daily={error:true}}
   let diet=null
   if(zone && entries && mealWindow){
     try {
@@ -62,6 +70,7 @@ function healthSummary(dir, sheetStatus, zone, mealWindow) {
   }
   return {
     ...(zone?{diet}:{}),
+    ...(daily?{daily}:{}),
     records:checks?.length ?? null,
     medications:Array.isArray(data?.medication_events) ? data.medication_events.length : null,
     latest:visits.at(-1) ?? null, visits,
@@ -286,7 +295,8 @@ async function attachHealth(appDir, dataDir, demo) {
     server.once('close',cleanup)
     const sheetStatus = demo ? null : (await module('sheets')).sheetStatus
     const {mealWindow}=await module('meal-guidance').catch(()=>({}))
-    return {server,handle,page,summary:zone=>healthSummary(dataDir,sheetStatus,zone,mealWindow)}
+    const {dailyCoverage}=demo?{}:await module('store').catch(()=>({}))
+    return {server,handle,page,summary:zone=>healthSummary(dataDir,sheetStatus,zone,mealWindow,dailyCoverage)}
   } catch {
     cleanup()
     return null

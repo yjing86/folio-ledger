@@ -28,6 +28,18 @@ test('sync freshness follows local midnight when the ledger is on tomorrow’s d
   assert.equal(sourceDate(instant),'今天 17:00')
   for(const label of ['Apple 健康','饮食记录'])assert.equal(rows.find(r=>r.label===label).state,'ok')
 })
+test('phone coverage is judged by the local calendar day, not the transfer or legacy time',()=>{
+  const stamp='2031-01-02T00:00:00Z'
+  const apple=(through,day='2031-01-02')=>panel({today:()=>day,
+    health:{apple:stamp,daily:{through,updated:stamp}}}).rows.find(r=>r.label==='Apple 健康')
+  assert.equal(apple('2030-12-31').state,'wait')
+  assert.equal(apple('2031-01-01').state,'ok')
+  assert.equal(apple('2031-01-03').state,'wait')
+  assert.match(apple('2031-01-01').summary,/2031-01-01/)
+  assert.equal(apple('2032-02-29','2032-03-01').state,'ok')
+  assert.equal(apple('2031-03-09','2031-03-10').state,'ok')
+  assert.equal(panel({health:{apple:stamp,daily:{error:true}}}).rows.find(r=>r.label==='Apple 健康').state,'attention')
+})
 test('partial mail, unreadable briefs, ledger warnings and unbound meals are independent',()=>{
   const {rows}=panel({mail:{status:'partial',sources:{gmail:'ok',outlook:'error'}},
     unreadable:()=>true,ledger:{warning:'暂停写入'}})

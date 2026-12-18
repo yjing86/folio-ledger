@@ -40,7 +40,7 @@
       const newer=[
         ['财务记录',mirror?.updated],['求职',jobs?.updated],['邮件',mail?.checkedAt],
         ['每日简报',edition?.updatedAt||edition?.generatedAt],['餐食核对',health?.checked],
-        ['健康接收',health?.apple]
+        ['健康接收',health?.daily?.updated||health?.apple]
       ].filter(([,stamp])=>Date.parse(stamp)>Date.parse(snapshot.asOf)).map(([label])=>label)
       const states={
         stale:['attention','超过一天','请核对最近的同步结果'],
@@ -88,10 +88,23 @@
     if(!health)unavailable('健康档案','#health')
     else{
       if(health.records==null)unavailable('健康档案','#health')
-      const stamp=sourceDate(health.apple)
-      const recent=stamp&&localDate(health.apple)===today(displayZone)
-      add('Apple 健康','#health/apple',recent?'ok':'wait',recent?'今日有更新':stamp?'今日待更新':'未读到时间',
-        stamp?'本机快照 '+stamp+'，分组进度见详情':'查看手机传输与 Mac 接收进度')
+      const daily=health.daily
+      if(daily?.error){
+        add('Apple 健康','#health/apple','attention','日汇总待核','手机日汇总无法读取，请查看本机归档状态')
+      }else if(daily?.through){
+        const day=today(displayZone)
+        // Shift calendar dates rather than elapsed local hours across DST.
+        const yesterday=new Date(Date.parse(day+'T00:00:00Z')-86400000).toISOString().slice(0,10)
+        const recent=daily.through===yesterday||daily.through===day
+        const stamp=sourceDate(daily.updated)
+        add('Apple 健康','#health/apple',recent?'ok':'wait','截至 '+daily.through,
+          '手机日汇总'+(stamp?' · 本机更新于 '+stamp:'')+(recent?'':' · 核对日期与时区'))
+      }else{
+        const stamp=sourceDate(health.apple)
+        const recent=stamp&&localDate(health.apple)===today(displayZone)
+        add('Apple 健康','#health/apple',recent?'ok':'wait',recent?'本机已更新':stamp?'今日待更新':'未读到时间',
+          stamp?'本机快照 '+stamp+'，分组进度见详情':'查看手机传输与 Mac 接收进度')
+      }
       if(health.conflicts==null)unavailable('饮食记录','#health/meals')
       else if(health.conflicts)add('饮食记录','#health/meals','attention','有冲突','打开餐食记录核对同步差异')
       else if(!health.drive)add('饮食记录','#health/meals','info','仅本机','私人表格未连接')

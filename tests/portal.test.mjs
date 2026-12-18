@@ -131,6 +131,22 @@ test('the journal stays independent and only the permitted summary reaches Today
   assert.equal((await get('/')).statusCode,200)
 })
 
+test('phone coverage only projects the last day and the local timestamp',async t=>{
+  for(const [result,expected] of [
+    ['return {through:"2032-02-29",updated:"2032-03-01T07:30:00+08:00",notes:"private-field",days:[1]}',
+      {through:'2032-02-29',updated:'2032-02-29T23:30:00.000Z'}],
+    ['return {through:"2031-02-29",updated:"2031-03-01T08:00:00Z"}',{error:true}],
+    ['throw Error("private-field")',{error:true}]
+  ]){
+    const inputs=fixture(t)
+    inputs.put('connector/server/store.mjs','export function dailyCoverage(){'+result+'}')
+    const get=await host(t,inputs)
+    const summary=(await get('/portal/health-summary')).json()
+    assert.deepEqual(summary.daily,expected)
+    assert.equal(summary.records,18)
+    assert.doesNotMatch(JSON.stringify(summary),/private-field/)
+  }
+})
 test('meal totals use the requested local day and omit source objects and device samples',async t=>{
   const inputs=fixture(t)
   inputs.put('connector/server/meal-guidance.mjs',`export function mealWindow(db,date){
