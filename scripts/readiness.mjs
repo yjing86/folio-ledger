@@ -69,17 +69,44 @@ function morningReceipt(work,now){
   }catch{return {day,state:'review'}}
 }
 function mobile(work,now) {
-  const get=file=>JSON.parse(read(join(work,'mobile',file+'.json'),4*1024*1024))
+  const get=file=>{
+    const raw=read(join(work,'mobile',file+'.json'),4*1024*1024)
+    if(raw===null)return null
+    const value=JSON.parse(raw)
+    if(!value||typeof value!=='object'||Array.isArray(value))throw Error()
+    return value
+  }
+  const instant=value=>{
+    if(typeof value!=='string'||!/^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:\d\d)$/.test(value))throw Error()
+    const date=value.slice(0,10), stamp=Date.parse(value)
+    if(!Number.isFinite(stamp)||stamp>now+300000||new Date(date).toISOString().slice(0,10)!==date)throw Error()
+    return stamp
+  }
   const last=get('latest')
-  if(!last)return null
-  const stamp=Date.parse(last.asOf),completed=Date.parse(last.completed)
-  if(!Number.isFinite(stamp)||!Number.isFinite(completed)||completed<stamp||completed>now+300000||
-     !Number.isSafeInteger(last.count)||last.count<1||!Array.isArray(last.sources))throw Error()
-  const version=get('registry'),audit=get('audit-after')
-  const asOf=new Date(stamp).toISOString(),verifiedAt=new Date(completed).toISOString()
+  const stamp=last?instant(last.asOf):-Infinity
+  const previous={}
+  if(last){
+    const completed=instant(last.completed)
+    if(completed<stamp||!Number.isSafeInteger(last.count)||last.count<1||!Array.isArray(last.sources))throw Error()
+    previous.asOf=new Date(stamp).toISOString()
+    previous.verifiedAt=new Date(completed).toISOString()
+  }
+  // A first publication can fail before latest.json exists. Staging
+  // survives a crash and must not look like a permanently active sync.
   const stage=get('stage')
-  const staged=stage&&Object.keys(stage).length>0
-  if(staged)return {state:'pending',asOf,verifiedAt}
+  if(stage&&Object.keys(stage).length){
+    const cutoff=instant(stage.asOf)
+    if(cutoff<stamp)return {state:'review',...previous}
+    return {state:now-cutoff>=3600000?'delayed':'pending',...previous,pendingAsOf:new Date(cutoff).toISOString()}
+  }
+  const failed=get('source-failure')
+  if(failed&&Object.keys(failed).length&&instant(failed.asOf)>stamp){
+    if(!Array.isArray(failed.problems)||!failed.problems.length)throw Error()
+    return {state:'blocked',...previous}
+  }
+  if(!last)return null
+  const {asOf,verifiedAt}=previous
+  const version=get('registry'),audit=get('audit-after')
   if(!audit?.ok||audit.asOf!==last.asOf||audit.mismatch!==0||audit.formulas!==0||audit.compared!==last.count||
       version?.asOf!==last.asOf||!Number.isSafeInteger(last.verified)||last.verified<1||
       Object.keys(version.pages||{}).length!==last.verified)return {state:'review',asOf}

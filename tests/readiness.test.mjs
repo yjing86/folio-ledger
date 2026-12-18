@@ -101,6 +101,31 @@ test('time and integrity checks use only the last published generation and never
   assert.deepEqual(run(),{schedule:null,snapshot:{state:'review'}})
 })
 
+test('a first or interrupted publication remains visible without leaking staging data',t=>{
+  const {stamp,write,run}=fixture(t)
+  const start=Date.parse(stamp)
+  write('mobile/stage.json',{asOf:stamp,pages:{index:'private-index'}})
+  assert.deepEqual(run(start+3599999).snapshot,{state:'pending',pendingAsOf:new Date(start).toISOString()})
+  assert.equal(run(start+3600000).snapshot.state,'delayed')
+  assert.doesNotMatch(JSON.stringify(run()),/private-index/)
+  for(const invalid of [[],{asOf:4},{asOf:'2031-02-29T00:00:00Z'},{asOf:'2031-03-02T00:00:00Z'},{asOf:'invalid'}]){
+    write('mobile/stage.json',invalid)
+    assert.equal(run().snapshot.state,'review')
+  }
+  write('mobile/stage.json',{})
+  write('mobile/source-failure.json',{asOf:stamp,problems:['private-source']})
+  assert.deepEqual(run().snapshot,{state:'blocked'})
+  const newer='2031-03-01T00:40:10Z'
+  write('mobile/latest.json',{asOf:newer,completed:newer,verified:1,sources:[],count:12})
+  write('mobile/registry.json',{asOf:newer,pages:{a:{}}})
+  write('mobile/audit-after.json',{asOf:newer,ok:true,mismatch:0,formulas:0,compared:12})
+  assert.equal(run().snapshot.state,'verified')
+  write('mobile/source-failure.json',{asOf:'2031-03-01T00:40:30Z',problems:['private-source']})
+  assert.equal(run().snapshot.state,'blocked')
+  assert.equal(run().snapshot.asOf,new Date(newer).toISOString())
+  assert.doesNotMatch(JSON.stringify(run()),/private-source/)
+})
+
 test('equal counts cannot validate a different workbook or index',t=>{
   const {stamp,write,run}=fixture(t)
   const index=hash('index-A'), target=hash('sheet-A')

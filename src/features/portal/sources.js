@@ -44,7 +44,9 @@
       ].filter(([, ...times])=>times.some(stamp=>Date.parse(stamp)>Date.parse(snapshot.asOf))).map(([label])=>label)
       const states={
         stale:['attention','超过一天','请核对最近的同步结果'],
-        pending:['wait','新版本待核对','仍保留上次通过核对的内容'],
+        pending:['wait','新版本待核对','新一版尚未完成回读'],
+        delayed:['attention','同步待核','新一版已超过 1 小时未完成回读，请核对同步记录'],
+        blocked:['attention','来源异常','本轮有资料未读到，新一版尚未发布'],
         incomplete:['attention','部分缺失','请核对缺少的来源'],
         review:['attention','待核对','无法核实最新的回读结果']
       }
@@ -52,7 +54,9 @@
       const [level,caption,detail]=Object.hasOwn(states,snapshot.state)?states[snapshot.state]:
         newer.length?['wait','本机更新较晚',newer.join('、')+' · 待下次同步']:
           ['ok','已回读',checked?'回读于 '+checked:'']
-      add('手机查询',null,level,caption,[snapshot.asOf?'截至 '+sourceDate(snapshot.asOf):'',detail].filter(Boolean).join(' · '))
+      const prior=['pending','delayed','blocked'].includes(snapshot.state)
+      const cutoff=snapshot.asOf?(prior?'上版截至 ':'截至 ')+sourceDate(snapshot.asOf):''
+      add('手机查询',null,level,caption,[cutoff,detail].filter(Boolean).join(' · '))
     }
     if(mirror&&mirror.state!=='disabled'){
       const issue={available:'本机有未补入的记录',conflict:'有两份不同的记录，已暂停覆盖',failed:'未能核实本机副本，请重新读取'}[mirror.state]

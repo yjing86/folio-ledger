@@ -115,3 +115,16 @@ test('the mobile edition lists only newer sources, respecting offsets and audit 
   assert.doesNotMatch(query('verified').detail,/邮件、邮件/)
   assert.equal(query('verified').state,'wait')
 })
+test('a pending publication never claims that an unverified edition is available',()=>{
+  function row(state,asOf){
+    return panel({readiness:{snapshot:{state,asOf}}}).rows.find(r=>r.label==='手机查询')
+  }
+  assert.equal(row('pending').state,'wait')
+  assert.doesNotMatch(row('pending').detail,/上版|已回读/)
+  for(const state of ['delayed','blocked']){
+    const result=row(state,'2031-01-02T00:00:00Z')
+    assert.equal(result.state,'attention')
+    assert.match(result.detail,/上版截至/)
+    assert.doesNotMatch(result.detail,/已回读/)
+  }
+})
