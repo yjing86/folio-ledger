@@ -93,7 +93,11 @@ const portal=(()=>{
         <button id="fl-log" type="button" aria-pressed="false" aria-controls="fl-log-pane">操作日志</button>
       </div>
       <section id="fl-data-pane">
-      <p id="fl-observed" role="status"></p>
+      <div class="fl-row fl-observation">
+        <p id="fl-observed" role="status"></p>
+        <button type="button" id="fl-recheck" title="只检查本机记录，不触发外部同步">重新读取</button>
+      </div>
+      <button id="fl-copy" hidden>从本机补入记录</button>
       <details id="fl-handoff" hidden>
         <summary>如何接管晨间任务</summary>
         <p>在本项目的普通模式中发送以下内容。复制不会更改任何任务。</p>
@@ -102,8 +106,7 @@ const portal=(()=>{
         <small id="fl-handoff-status" role="status"></small>
       </details>
       <div id="fl-sources-list"></div>
-      <div class="fl-row fl-inspect-actions"><button id="fl-backup">浏览器备份与迁移</button><button id="fl-copy" hidden>从本机补入记录</button><button id="fl-recheck">重新读取</button></div>
-      <small>重新读取只检查本机已有记录。不会收取邮件、导入健康数据或生成简报。</small>
+      <div class="fl-row fl-inspect-actions"><button id="fl-backup">浏览器备份与迁移</button></div>
       </section>
       <section id="fl-log-pane" hidden>
         <div class="fl-log-tools">

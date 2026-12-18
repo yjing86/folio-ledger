@@ -26,13 +26,13 @@
       const {day,state}=syncState.receipt
       const labels={
         waiting:['wait','等候回执','任务可能仍在处理，稍后重新读取。'],
-        missing:['attention','未见回执','若原任务没有在运行，可在原对话发送「补跑今天的晨间任务」。'],
+        missing:['attention','未见回执','确认任务未在运行后，可发送「补跑今天的晨间任务」。'],
         partial:['attention','部分完成','请核对未完成的来源，补跑时只处理缺项。'],
-        recorded:['ok','已有回执','各来源的实际进度见下方。'],
+        recorded:['ok','已有回执',''],
         review:['attention','回执待核','未能核实当日回执，请先检查执行记录。']
       }
       const [level,caption,hint]=Object.hasOwn(labels,state)?labels[state]:labels.review
-      add('晨间任务',null,level,caption,day+' 北京时间 08:00 · '+hint)
+      add('晨间任务',null,level,caption,[day+' 北京时间 08:00',hint].filter(Boolean).join(' · '))
     }
     const snapshot=syncState?.snapshot
     if(snapshot){
@@ -138,9 +138,10 @@
     const list=find('sources-list'),active=list.contains(document.activeElement)?document.activeElement.dataset.source:null
     const handoff=find('handoff')
     handoff.hidden=readiness?.schedule!=='handoff'
-    const html=rows.map(({label,href,state,summary,detail})=>{
+    const priority={attention:0,wait:1,ok:2,info:2}
+    const html=rows.sort((a,b)=>priority[a.state]-priority[b.state]).map(({label,href,state,summary,detail})=>{
       const meta=`data-level="${state}" data-source="${esc(label)}"`
-      const content=`<span><b>${esc(label)}</b><small>${esc(detail)}</small></span><strong>${esc(summary)}</strong>`
+      const content=`<b>${esc(label)}</b><strong>${esc(summary)}</strong>${detail?'<small>'+esc(detail)+'</small>':''}`
       return href&&href!=='#today'?`<a href="${esc(href)}" ${meta}>${content}${next}</a>`:`<div ${meta}>${content}</div>`
     }).join('')
     if(html!==renderedSources){

@@ -29,8 +29,22 @@ async page=>{
     const receipt=$('#fl-sources-list [data-source="晨间任务"]')
     assert((await receipt.innerText()).includes('补跑今天'),'Missing catch-up hint')
     runState.receipt.state='recorded'
+    runState.snapshot={state:'delayed',asOf:'2031-03-01T00:00:00Z'}
     await $('#fl-recheck').click()
     await receipt.locator('strong',{hasText:'已有回执'}).waitFor()
+    assert(await $('#fl-sources-list [data-source]').first().getAttribute('data-source')==='手机查询',
+      'A stalled phone publication should precede healthy sources')
+    for(const width of [320,390,960]){
+      await tab.setViewportSize({width,height:690})
+      const aligned=await $('#fl-inspect').evaluate(el=>{
+        const badges=Array.from(el.querySelectorAll('[data-source] strong'),n=>n.getBoundingClientRect().right)
+        const refresh=el.querySelector('#fl-recheck').getBoundingClientRect()
+        return el.scrollWidth<=el.clientWidth+1 && refresh.bottom<el.getBoundingClientRect().bottom &&
+          Math.max(...badges)-Math.min(...badges)<=1
+      })
+      assert(aligned,'Inconsistent status column or hidden refresh control at '+width)
+    }
+    await tab.setViewportSize({width:390,height:844})
     await tab.keyboard.press('Escape')
     await tab.unroute('**/portal/readiness')
     await $('#fl-edit').click()
