@@ -47,6 +47,27 @@ function morning(work,dir) {
   if(daily.digest!==pair.legacy)return 'review'
   return mail.active?'separate':'handoff'
 }
+
+// The scheduled review keeps Beijing time even while the owner travels.
+// A receipt documents a run, never guarantees the phone applied its changes.
+const morningDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'})
+function morningReceipt(work,now){
+  const day=morningDay.format(now)
+  const elapsed=now-Date.parse(day+'T08:00:00+08:00')
+  if(elapsed<0)return
+  try{
+    const raw=read(join(work,'morning','receipts',day+'.md'),64*1024)
+    if(raw===null)return {day,state:elapsed<45*60000?'waiting':'missing'}
+    const [heading,...body]=raw.trim().split(/\r?\n/)
+    const [year,month,date]=day.split('-')
+    const localized=year+'年'+Number(month)+'月'+Number(date)+'日'
+    const iso=heading.match(/^# (\d{4}-\d\d-\d\d)(?!\d)/)?.[1]
+    const chinese=heading.replace(/\s/g,'').startsWith('#'+localized)
+    if(!body.length||iso!==day&&!chinese)return {day,state:'review'}
+    const outcome=body.findLast(line=>/^本轮(有缺项|已核对)$/.test(line.trim()))
+    return {day,state:outcome?.trim()==='本轮有缺项'?'partial':'recorded'}
+  }catch{return {day,state:'review'}}
+}
 function mobile(work,now) {
   const get=file=>JSON.parse(read(join(work,'mobile',file+'.json'),4*1024*1024))
   const last=get('latest')
@@ -79,5 +100,10 @@ export function readiness(work,dir=join(process.env.CODEX_HOME||join(homedir(),'
   let schedule=null,snapshot=null
   try{schedule=morning(work,dir)}catch{schedule='review'}
   try{snapshot=mobile(work,now)}catch{snapshot={state:'review'}}
-  return {schedule,snapshot}
+  const result={schedule,snapshot}
+  if(schedule==='ready'){
+    const receipt=morningReceipt(work,now)
+    if(receipt)result.receipt=receipt
+  }
+  return result
 }

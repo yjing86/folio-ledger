@@ -22,6 +22,17 @@
     if(syncState&&Object.hasOwn(warnings,syncState.schedule)){
       const [summary,detail]=warnings[syncState.schedule]
       add('晨间任务',null,'attention',summary,detail)
+    }else if(syncState?.schedule==='ready'&&syncState.receipt){
+      const {day,state}=syncState.receipt
+      const labels={
+        waiting:['wait','等候回执','任务可能仍在处理，稍后重新读取。'],
+        missing:['attention','未见回执','若原任务没有在运行，可在原对话发送「补跑今天的晨间任务」。'],
+        partial:['attention','部分完成','请核对未完成的来源，补跑时只处理缺项。'],
+        recorded:['ok','已有回执','各来源的实际进度见下方。'],
+        review:['attention','回执待核','未能核实当日回执，请先检查执行记录。']
+      }
+      const [level,caption,hint]=Object.hasOwn(labels,state)?labels[state]:labels.review
+      add('晨间任务',null,level,caption,day+' 北京时间 08:00 · '+hint)
     }
     const snapshot=syncState?.snapshot
     if(snapshot){
@@ -100,8 +111,9 @@
     const rows=busy&&!observed?[]:sources(),alerts=rows.filter(row=>row.state==='attention').length
     const waiting=rows.some(row=>row.state==='wait')
     button.dataset.level=busy&&!observed?'info':alerts?'attention':waiting?'wait':'ok'
-    button.querySelector('span').textContent=alerts&&(!busy||observed)?`${alerts} 项需核对`:'数据状态'
-    button.setAttribute('aria-label',alerts?'数据状态，'+alerts+' 项需核对':'数据状态')
+    const late=alerts&&readiness?.schedule==='ready'&&readiness.receipt?.state==='missing'
+    button.querySelector('span').textContent=late?'晨检待核':alerts?`${alerts} 项需核对`:'数据状态'
+    button.setAttribute('aria-label','数据状态'+(late?'，晨检待核':'')+(alerts?'，'+alerts+' 项需核对':''))
     if(!inspect.open)return
     find('observed').textContent=busy?'正在重新读取…':local?stamp+' · '+zoneName(displayZone)+'时间':'离线文件仅显示本机账本'
     find('recheck').disabled=busy

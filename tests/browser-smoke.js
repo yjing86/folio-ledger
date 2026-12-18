@@ -21,6 +21,18 @@ async page=>{
     await $('.fl-grid .fl-trend').waitFor()
     await $('#fl-journal .fl-context').waitFor()
     assert(await $('.fl-grid .fl-decision').count()===3,'Daily decisions are hidden')
+    const runState={schedule:'ready',receipt:{day:'2031-03-01',state:'missing'}}
+    await tab.route('**/portal/readiness',r=>r.fulfill({json:runState}))
+    await $('#fl-refresh').click()
+    await tab.waitForFunction(()=>document.querySelector('#fl-sources span')?.textContent==='晨检待核')
+    await $('#fl-sources').click()
+    const receipt=$('#fl-sources-list [data-source="晨间任务"]')
+    assert((await receipt.innerText()).includes('补跑今天'),'Missing catch-up hint')
+    runState.receipt.state='recorded'
+    await $('#fl-recheck').click()
+    await receipt.locator('strong',{hasText:'已有回执'}).waitFor()
+    await tab.keyboard.press('Escape')
+    await tab.unroute('**/portal/readiness')
     await $('#fl-edit').click()
     await tab.waitForFunction(()=>!document.querySelector('#fl-save').disabled)
     assert(!await $('#fl-note').isVisible(),'Notes must not appear in a demo workspace')

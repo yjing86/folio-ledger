@@ -68,6 +68,19 @@ test('a retry displays the original check time for an already successful Inbox',
   assert.match(rows.find(r=>r.label==='Outlook').detail,/00:38/)
 })
 
+test('today can flag a missing receipt despite a verified cloud snapshot and working inboxes',()=>{
+  for(const [state,level] of Object.entries({recorded:'ok',waiting:'wait',missing:'attention',partial:'attention',review:'attention'})){
+    const receipt={state,day:'2031-01-02'}
+    const {rows}=panel({readiness:{schedule:'ready',receipt,snapshot:{state:'verified'}},
+      mail:{status:'ready',sources:{gmail:'ok',outlook:'ok'}}})
+    const result=rows.find(x=>x.label==='晨间任务')
+    assert.equal(result.state,level)
+    assert.match(result.detail,/北京时间 08:00/)
+    assert.equal(result.detail.includes('补跑今天'),state==='missing')
+    assert.equal(rows.find(x=>x.label==='手机查询').state,'ok')
+  }
+})
+
 test('the mobile edition lists only newer sources, respecting offsets and audit failures',()=>{
   const stamp='2031-01-02T08:00:00+08:00'
   const config={jobs:{updated:'2031-01-02T00:01:00Z'},health:{checked:stamp},
