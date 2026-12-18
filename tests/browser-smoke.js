@@ -69,9 +69,22 @@ async page=>{
     assert(await $('.ob-result[open]').isVisible(),'Saving an outcome was interrupted')
     await tab.evaluate(()=>window.finishWrite())
     await $('.ob-result[open]').waitFor({state:'detached'})
+    assert(!await $(firstRead).count(),'Resolved suggestion still occupies Today')
     await tab.reload()
+    await $('#fl-archive').waitFor()
+    await $('.fl-grid .fl-decision').first().waitFor()
+    assert(!await $(firstRead).count(),'Resolved suggestion returned on reload')
+    await $('#fl-archive').click()
+    const oldResult=$('#fl-issues [data-result="0"]').first()
+    assert(await oldResult.innerText()==='已完成','Lost the saved outcome')
+    await oldResult.click()
+    await $('.ob-result[open] fieldset button').first().click()
+    await tab.waitForFunction(()=>document.querySelector('.ob-result[open] fieldset button')?.getAttribute('aria-pressed')==='true')
+    await tab.keyboard.press('Escape')
+    await $('.ob-result[open]').waitFor({state:'detached'})
+    await tab.keyboard.press('Escape')
     await $(firstRead+'[aria-pressed=true]').waitFor()
-    assert(await $('.fl-grid [data-result="0"]').innerText()==='已完成','Lost the saved outcome')
+    assert(await $('.fl-grid [data-result="0"]').innerText()!=='已完成','Reopening did not restore the action')
     assert(await $('#fl-journal').count()===1,'Duplicated live meal tile')
     await $('#ob-more').click()
     assert(await $('#ob-modules a:visible').count()===3,'Missing compact navigation item')
@@ -314,6 +327,21 @@ async page=>{
       assert(archiveText.includes(text),'History lost a dated detail')
     }
     await tab.keyboard.press('Escape')
+    // No summary. Promote the next active action and keep a route back
+    // to history even when the last visible action disappears.
+    delete custom.summary
+    custom.moments=[]
+    await tab.reload()
+    for(const n of [1,2]){
+      await $('#fl-story [data-result="'+n+'"]').click()
+      await $('.ob-result[open] fieldset button').nth(n===1?3:1).click()
+      await tab.waitForFunction(()=>!document.querySelector('.ob-result[open] fieldset')?.disabled)
+      await tab.keyboard.press('Escape')
+      await $('.ob-result[open]').waitFor({state:'detached'})
+    }
+    await $('#fl-past').waitFor()
+    assert(!await $('.fl-brief').isVisible(),'Finished suggestions left an empty hero')
+    assert(await $(step+':checked').count()===1,'Recomposing the page lost checklist state')
     await tab.unroute('**/portal/briefings')
     // Keep a dated action through midnight without re-keying its outcome.
     const previous=new Date(Date.parse(custom.date+'T00:00Z')-86400000).toISOString().slice(0,10)

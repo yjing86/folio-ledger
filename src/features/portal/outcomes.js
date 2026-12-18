@@ -43,7 +43,7 @@
         .filter(([,v])=>v).map(([k,v])=>'<dt>'+k+'</dt><dd>'+esc(v)+'</dd>').join('')+'</dl>'+
       (item.href?'<button type="button" data-go class="ob-link">'+esc(item.action)+' ↗</button><small>打开本机最新记录，可能与简报生成时不同。</small>':'')+
       '<fieldset><legend>处理结果</legend><div class="ob-group">'+dispositions.map(label=>'<button type="button" aria-pressed="'+(current.label===label)+'">'+label+'</button>').join('')+'</div></fieldset>'+
-      '<p class="ob-note" role="status"></p><small>只记录在当前浏览器，不会改变已读状态、账本、邮箱或健康记录。</small>'
+      '<p class="ob-note" role="status"></p><small>已完成或不适用的建议会收进「近七日」，可改回待处理。只保存在当前浏览器，原始记录不变。</small>'
     const status=modal.querySelector('[role=status]')
     const display=record=>{
       status.textContent=record.invalid?'暂时无法读取原记录，已暂停覆盖。':record.at?
@@ -94,7 +94,8 @@
     modal.showModal()
   }
   function syncResults(){
-    if(visible&&!current())brief()
+    // Outcome keys are local to the browser, independent of the edition cache.
+    if(visible)brief(true)
     for(const b of root.querySelectorAll('[data-result]')){
       const edition=editions?.find(e=>e.date===b.dataset.day)
       if(!edition?.items?.[b.dataset.result])continue

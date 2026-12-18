@@ -392,7 +392,14 @@
       deadline=Math.min(deadline,t)
       return true
     }
-    const active=id=>pending(edition?.expires?.[id])
+    // Preserve the original indices for read marks, history and undo.
+    // A deferred or unreadable outcome should remain accessible today.
+    const active=id=>{
+      if(!pending(edition?.expires?.[id]))return false
+      if(!id.startsWith('item:'))return true
+      const result=disposition(edition,Number(id.slice(5))).label
+      return result!=='已完成'&&result!=='不适用'
+    }
     const hasSummary=!!edition?.summary&&active('summary')
     const i=hasSummary?-1:(edition?.items.findIndex((_,n)=>active('item:'+n))??-1)
     const item=hasSummary?edition.summary:edition?.items[i]||carry?.item
