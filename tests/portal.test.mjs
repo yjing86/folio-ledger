@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {selected} from '../scripts/notes.mjs'
-import {createPortal,reuseProblem} from '../scripts/portal.mjs'
+import {createPortal,reuseProblem,drainOnStop} from '../scripts/portal.mjs'
 import {mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync,
   existsSync, statSync, readFileSync, readdirSync, linkSync} from 'node:fs'
 import {dirname,join} from 'node:path'
@@ -53,6 +53,36 @@ function fixture(t) {
   put('journal/apple-health.json',{syncedAt:'2026-01-12T08:00:00.000Z'})
   return {root,dataDir,appDir,put}
 }
+
+test('a shutdown drains active saves and releases only unused browser preconnections',()=>{
+  const server=new EventEmitter()
+  let closing=false
+  server.close=()=>{closing=true}
+  const stop=drainOnStop(server)
+  function connect(bytesRead){
+    const socket=Object.assign(new EventEmitter(),{bytesRead,destroy(){this.destroyed=true;this.emit('close')}})
+    server.emit('connection',socket)
+    return socket
+  }
+  const idle=connect(0),cancelled=connect(0),partial=connect(9),active=connect(0)
+  cancelled.emit('close')
+  server.emit('request',{socket:active,method:'PUT'})
+  stop()
+  assert.equal(closing,true)
+  assert.equal(idle.destroyed,true)
+  for(const socket of [active,partial,cancelled])assert.equal(socket.destroyed,undefined)
+})
+
+test('a request reaching a retired instance never dispatches an action or returns 500',async t=>{
+  const {server}=await createPortal(fixture(t))
+  t.after(()=>server.close())
+  const headers={}
+  const response={setHeader(k,v){headers[k]=v},end(){}}
+  await server.listeners('request')[0]({method:'PUT',url:'/portal/focus'},response)
+  assert.equal(response.statusCode,503)
+  assert.equal(headers.Connection,'close')
+  assert.equal(headers['Retry-After'],'1')
+})
 
 async function host(t,opts) {
   const {server} = await createPortal(opts)

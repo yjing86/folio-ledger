@@ -503,7 +503,14 @@ export async function createPortal({
       return send(JSON.stringify({error:message[code] || '本机服务暂不可用'}),undefined,code)
     }
     try {
-      if (!authorized(req,server.address().port)) return fail(403)
+      const address=server.address()
+      if (!address) {
+        // A late request must not reach the old workspace during a restart.
+        res.setHeader('Connection','close')
+        res.setHeader('Retry-After','1')
+        return fail(503)
+      }
+      if (!authorized(req,address.port)) return fail(403)
       const [path] = req.url.split('?')
       if(path==='/portal/activity'){
         if(req.method!=='GET')return fail(405)
@@ -627,6 +634,21 @@ export async function createPortal({
   return {server,status,version}
 }
 
+// Node drains HTTP requests on close(), but browsers can also keep
+// speculative TCP connections open without ever sending a first request.
+export function drainOnStop(server) {
+  const unused=new Set()
+  server.on('connection',socket=>{
+    unused.add(socket)
+    socket.once('close',()=>unused.delete(socket))
+  })
+  server.on('request',req=>unused.delete(req.socket))
+  return ()=>{
+    server.close()
+    for(const socket of unused)if(socket.bytesRead===0)socket.destroy()
+  }
+}
+
 async function start() {
   const {values} = parseArgs({options:{demo:{type:'boolean'},port:{type:'string'},open:{type:'boolean'}}})
   const demo = !!values.demo || process.env.FOLIO_DEMO === '1'
@@ -635,6 +657,7 @@ async function start() {
   try { regular(resolve(project,demo?'demo.html':'index.html')) }
   catch { throw Error('请先在项目目录运行 python3 scripts/build.py'+(demo?' --demo':'')) }
   const {server,status,version} = await createPortal({demo})
+  const stop=drainOnStop(server)
   if (!version().page) {
     server.close()
     throw Error(demo?rebuild.replace('build.py','build.py --demo'):rebuild)
@@ -666,7 +689,7 @@ async function start() {
   }
   if (!status.health) console.warn('健康模块未连接。财务和简报仍可使用。')
   launch('http://'+local+':'+server.address().port+'/')
-  for (const name of ['SIGINT','SIGTERM']) process.once(name,() => server.close())
+  for (const name of ['SIGINT','SIGTERM']) process.once(name,stop)
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
