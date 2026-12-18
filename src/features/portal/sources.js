@@ -38,10 +38,10 @@
     if(snapshot){
       const edition=current()
       const newer=[
-        ['财务记录',mirror?.updated],['求职',jobs?.updated],['邮件',mail?.checkedAt],
+        ['财务记录',mirror?.updated],['求职',jobs?.updated],['邮件',mail?.checkedAt,mail?.updatedAt],
         ['每日简报',edition?.updatedAt||edition?.generatedAt],['餐食核对',health?.checked],
         ['健康接收',health?.daily?.updated||health?.apple]
-      ].filter(([,stamp])=>Date.parse(stamp)>Date.parse(snapshot.asOf)).map(([label])=>label)
+      ].filter(([, ...times])=>times.some(stamp=>Date.parse(stamp)>Date.parse(snapshot.asOf))).map(([label])=>label)
       const states={
         stale:['attention','超过一天','请核对最近的同步结果'],
         pending:['wait','新版本待核对','仍保留上次通过核对的内容'],

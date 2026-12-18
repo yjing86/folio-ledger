@@ -2,6 +2,7 @@
 from datetime import datetime, timedelta
 from pathlib import Path
 import sys
+import os
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -29,6 +30,25 @@ class MailTests(unittest.TestCase):
 
     def result(self):
         return mail.wait(self.home,0,self.day,lambda:self.now)
+
+    def test_local_changes_are_independent_of_provider_times_and_rejected_edits(self):
+        self.assertIsNone(mail.file_view(self.home,self.now)['updatedAt'])
+        self.publish()
+        path=self.home/'digest.json'
+        os.utime(path,(1234567890,1234567890))
+        old=mail.file_view(self.home,self.now)
+        item=old['items'][0]
+        data=dict(id=item['id'],previous=False,done=True,revision=item['revision'])
+        with mail.edit(self.home) as db:
+            self.assertFalse(mail.toggle(db,dict(data,previous=True))['ok'])
+        self.assertEqual(mail.file_view(self.home,self.now),old)
+        with mail.edit(self.home) as db:
+            self.assertTrue(mail.toggle(db,data)['ok'])
+        view=mail.file_view(self.home,self.now)
+        self.assertNotEqual(old['updatedAt'],view['updatedAt'])
+        self.assertTrue(view['items'][0]['done'])
+        for key in ('checkedAt','sourceTimes'):
+            self.assertEqual(old[key],view[key])
 
     def test_owner_cancelled_appointment_stays_out_of_calendar_until_rescheduled(self):
         self.item['eventAt']=self.item.pop('deadline')

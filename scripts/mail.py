@@ -274,18 +274,32 @@ def empty():
     return {'items':{},'runs':[],'checkpoints':{}}
 
 
-def load(home):
+def _read_digest(home):
     if not home.exists():
-        return empty()
+        return empty(), None
     require(home.resolve() == home and home.is_dir())
     path = home/'digest.json'
     if not os.path.lexists(path):
-        return empty()
-    info = path.lstat()
-    require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and info.st_size <= LIMIT)
-    data = json.loads(path.read_text(encoding='utf-8'))
+        return empty(), None
+    # Read the modification time from the same open file as the rows. A
+    # concurrent checkbox edit can atomically replace the pathname.
+    require(stat.S_ISREG(path.lstat().st_mode))
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK),'rb') as f:
+        info = os.fstat(f.fileno())
+        require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and info.st_size <= LIMIT)
+        contents=f.read(LIMIT+1)
+        require(len(contents)==info.st_size)
+        data=json.loads(contents.decode('utf-8'))
     require(set(data) == set(empty()))
-    return data
+    return data, datetime.fromtimestamp(info.st_mtime,CN).isoformat(timespec='milliseconds')
+
+
+def load(home):
+    return _read_digest(home)[0]
+
+
+def encode_digest(db):
+    return json.dumps(db,ensure_ascii=False,separators=(',',':')).encode()
 
 
 @contextmanager
@@ -296,8 +310,11 @@ def edit(home):
     try:
         fcntl.flock(fd, fcntl.LOCK_EX)
         db = load(home)
+        before = encode_digest(db)
         yield db
-        contents = json.dumps(db, ensure_ascii=False, separators=(',',':')).encode()
+        contents = encode_digest(db)
+        if contents == before:
+            return
         require(len(contents) <= LIMIT)
         with NamedTemporaryFile(dir=home, delete=False) as out:
             temp = Path(out.name)
@@ -493,6 +510,11 @@ def view(db, now):
                              key=lambda i:i['receivedAt'],reverse=True), runs=db['runs'])
 
 
+def file_view(home, now):
+    db, updated = _read_digest(home)
+    return dict(view(db,now), updatedAt=updated)
+
+
 def wait(home, seconds, day, current=clock):
     require(0 <= seconds <= 1800)
     until = monotonic()+seconds
@@ -561,6 +583,8 @@ def main():
             state = {'ready':'ok','failed':'error','partial':'review'}[result['status']]
             note('mail','publish',state,count=result['count']+result['archived'])
         return result
+    if args.command=='view':
+        return file_view(HOME,now)
     db=load(HOME)
     if args.command=='prepare':
         return handoff(db,now)
@@ -570,8 +594,6 @@ def main():
         # Dry run against a detached copy. No file lock, new directory,
         # activity entry, mailbox operation or checkpoint on this path.
         return publish(db,json.load(sys.stdin),now)
-    if args.command=='view':
-        return view(db,now)
     return dict(day=now.date().isoformat(),startedAt=now.isoformat(),checkpoints=db['checkpoints'],
                 last=db['runs'][:1], tracked=[{k:item[k] for k in ('id','source','link','state','done')}
                 for item in db['items'].values() if item['state'] in TRACKED])

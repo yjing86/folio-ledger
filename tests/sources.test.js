@@ -109,4 +109,9 @@ test('the mobile edition lists only newer sources, respecting offsets and audit 
   config.current=()=>null
   config.jobs.updated='2031-01-01T16:00:00-08:00'
   assert.equal(query('verified').state,'ok')
+  config.mail={checkedAt:stamp,updatedAt:'2031-01-02T00:00:00.123Z'}
+  assert.match(query('verified').detail,/邮件 · 待下次同步/)
+  config.mail.checkedAt=config.mail.updatedAt
+  assert.doesNotMatch(query('verified').detail,/邮件、邮件/)
+  assert.equal(query('verified').state,'wait')
 })
