@@ -385,14 +385,22 @@ const portalTransfer=(()=>{
     if(preview(backup(entries),true).issues)throw Error('Invalid local snapshot')
     return Object.fromEntries(entries.map(e=>[e.key,e.raw]))
   }
-  function receive(values){
+  function validateCopy(values){
     const entries=Object.entries(values).map(([key,raw])=>({key,raw}))
     if(entries.some(e=>!shared(e.key))||preview(backup(entries),true).issues)throw Error('Invalid update')
+    return entries
+  }
+  function receive(values){
+    const entries=validateCopy(values)
     const plan=entries.map(({key,raw})=>({key,before:bookStore.getItem(key),next:raw}))
     if(!plan.length)return
     apply({plan,issues:0})
     ensure(plan.every(item=>bookStore.getItem(item.key)===item.next))
     window.dispatchEvent(new StorageEvent('storage',{key:null}))
   }
-  return {open,shared,capture,receive}
+  function label(key){
+    if(key.startsWith('finance-v1:'))return key.split(':').slice(1).join(' · ')
+    return group(key)
+  }
+  return {open,shared,capture,receive,validateCopy,label}
 })()

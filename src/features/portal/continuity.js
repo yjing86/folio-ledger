@@ -40,6 +40,117 @@ const continuityView=(()=>{
     },null,()=>{})
     return matched
   }
+  // Inspect the current server revision with an empty submission. Nothing
+  // from browser storage leaves the browser until the user accepts the plan.
+  async function exchange(change){
+    const result=await fetch(endpoint,{...options,method:'PUT',signal:AbortSignal.timeout(14000),
+      headers:{'Content-Type':'application/json'},body:JSON.stringify({...active,...change})})
+    if(!result.ok)throw Error()
+    return result.json()
+  }
+  function describe(key,value){
+    if(key.startsWith('finance-v1:'))return [value.done?'已勾选':'未勾选',value.date,value.note].filter(Boolean).join(' · ')
+    return JSON.stringify(value,null,2)
+  }
+  async function review(){
+    if(running||!['workspace','conflict'].includes(status.state))return
+    running=true
+    try{
+      const raw=bookStore.getItem(receipt),prior=parse(raw),entries=portalTransfer.capture()
+      const remote=await exchange({known:{},entries:{}})
+      if(remote.state!=='ok'||!remote.revision)throw Error()
+      const other=remote.pull
+      portalTransfer.validateCopy(other)
+      const conflicts=[],next={...entries},pull={}
+      let added=0,quotes=false
+      for(const key of new Set([...Object.keys(entries),...Object.keys(other)])){
+        const local=entries[key],saved=other[key]
+        if(local===saved)continue
+        if(local===undefined){pull[key]=saved;continue}
+        if(saved===undefined){added++;continue}
+        if(key==='finance-quotes-v1'){quotes=true;continue}
+        const base=prior?.known?.[key]
+        if(base&&base===remote.known[key]){added++;continue}
+        const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(local))
+        const ours=Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('')
+        if(base===ours){pull[key]=saved;continue}
+        conflicts.push({key,local:describe(key,parse(local)),saved:describe(key,parse(saved))})
+      }
+      const count=Object.keys(pull).length
+      const choices=await choose(conflicts,added,count,quotes)
+      if(!choices)return
+      for(const {key} of conflicts)if(choices.get(key)==='saved')pull[key]=other[key]
+      Object.assign(next,pull)
+      const unchanged=()=>raw===bookStore.getItem(receipt)&&JSON.stringify(entries)===JSON.stringify(portalTransfer.capture())
+      if(!unchanged())throw Error()
+      // Keep the original browser values private and out of the sync allowlist.
+      if(count||conflicts.length){
+        const saved=JSON.stringify({raw,entries,at:new Date().toISOString()})
+        const key='orbit-before-reconnect-v1'
+        bookStore.setItem(key,saved)
+        if(bookStore.getItem(key)!==saved)throw Error()
+      }
+      const data=await exchange({entries:next,known:remote.known,restore:true,restoreRevision:remote.revision})
+      if(data.state!=='ok')throw Error()
+      let complete=false
+      await bookStore.change(()=>{
+        if(!unchanged())return
+        applying=true
+        try{
+          portalTransfer.receive({...pull,...data.pull})
+          bookStore.setItem(receipt,JSON.stringify({workspace:active.workspace,revision:data.revision,known:data.known}))
+          waiting=false
+          complete=true
+          display({...status,state:'ready',revision:data.revision,updated:data.updated})
+        }finally{applying=false}
+      },null,()=>{})
+      if(!complete)throw Error()
+    }catch{
+      alert('记录已变化或无法安全合并。请保留浏览器数据，重新核对。')
+    }finally{
+      running=false
+      if(again){again=false;request(230,false)}
+    }
+  }
+  function choose(conflicts,added,count,quotes){
+    const modal=document.createElement('dialog')
+    modal.className='fl-copy-review'
+    function add(parent,tag,text){
+      const el=document.createElement(tag)
+      el.textContent=text
+      parent.append(el)
+      return el
+    }
+    add(modal,'h3','核对浏览器与本机记录')
+    modal.setAttribute('aria-label','核对浏览器与本机记录')
+    add(modal,'p','将同步到当前 Orbit 工作台。浏览器提供 '+added+' 项，本机补入 '+count+' 项。'+(quotes?'汇率按日保留较新报价。':'')+'相同记录只保留一份。')
+    const choices=new Map()
+    if(conflicts.length)add(modal,'p','以下记录两边不同，请逐项选择要保留的版本。')
+    const submit=document.createElement('button')
+    for(const [i,row] of conflicts.entries()){
+      const field=add(modal,'fieldset','')
+      add(field,'legend',portalTransfer.label(row.key))
+      for(const [side,name] of [['local','浏览器'],['saved','本机']]){
+        const label=add(field,'label',''),radio=add(label,'input','')
+        radio.type='radio'
+        radio.name='choice-'+i
+        radio.onchange=()=>{choices.set(row.key,side);submit.disabled=choices.size!==conflicts.length}
+        add(label,'b',name)
+        add(label,'pre',row[side])
+      }
+    }
+    const actions=add(modal,'footer','')
+    add(actions,'button','取消').onclick=()=>modal.close()
+    submit.textContent='合并并恢复同步'
+    submit.disabled=!!conflicts.length
+    submit.onclick=()=>modal.close('apply')
+    actions.append(submit)
+    document.body.append(modal)
+    return new Promise(resolve=>{
+      modal.onclose=()=>{modal.remove();resolve(modal.returnValue==='apply'?choices:null)}
+      modal.showModal()
+    })
+  }
   const options={cache:'no-store',redirect:'error'}
   async function sync(){
     if(!active)return
@@ -52,7 +163,8 @@ const continuityView=(()=>{
       const info=await response.json()
       if(info.state==='disabled'){display(info);return}
       const raw=bookStore.getItem(receipt),previous=parse(raw)
-      if(previous&&previous.workspace!==active.workspace){
+      const moved=previous&&previous.workspace!==active.workspace
+      if(moved){
         if(await matchCopy(info,raw))display(info)
         else display({...info,state:'workspace'})
         return
@@ -65,11 +177,8 @@ const continuityView=(()=>{
       }
       const started=edits
       const entries=portalTransfer.capture()
-      const body=JSON.stringify({...active,entries,known:previous?.known??null,restore,restoreRevision:restore?info.revision:undefined})
-      const result=await fetch(endpoint,{...options,method:'PUT',signal:AbortSignal.timeout(14000),
-        headers:{'Content-Type':'application/json'},body})
-      if(!result.ok)throw Error()
-      const data=await result.json()
+      const data=await exchange({entries,known:previous?.known??null,restore,
+        restoreRevision:restore?info.revision:undefined})
       if(data.state!=='ok'){
         if(!raw&&edits===started&&['empty','available'].includes(data.state)){
           checked={state:data.state,revision:info.revision}
@@ -119,5 +228,5 @@ const continuityView=(()=>{
     restoreRevision=status.revision
     return sync()
   }
-  return {start,status:()=>status,recheck:()=>request(0),restore}
+  return {start,review,status:()=>status,recheck:()=>request(0),restore}
 })()

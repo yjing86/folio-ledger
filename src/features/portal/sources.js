@@ -59,7 +59,7 @@
       add('手机查询',null,level,caption,[cutoff,detail].filter(Boolean).join(' · '))
     }
     if(mirror&&mirror.state!=='disabled'){
-      const issue={available:'本机有未补入的记录',workspace:'工作台标识已变，无法确认两份记录一致。请先导出浏览器备份，再核对工作台。',conflict:'浏览器和本机记录有差异，已暂停覆盖。请用下方「浏览器备份与迁移」保留当前记录。',failed:'未能核实本机副本，请重新读取'}[mirror.state]
+      const issue={available:'本机有未补入的记录',workspace:'工作台已更换。点「核对并合并」查看差异，确认后恢复同步。',conflict:'两边有不同的修改。点「核对并合并」逐项选择保留的版本。',failed:'未能核实本机副本，请重新读取'}[mirror.state]
       if(issue||mirror.updated)add('浏览器记录',issue?null:'#checks',issue?'attention':'ok',issue?'待核对':'本机已保存',
         issue||'最近变更 '+sourceDate(mirror.updated))
       if(mirror.published&&!snapshot&&syncState===undefined){
@@ -134,7 +134,9 @@
     if(!inspect.open)return
     find('observed').textContent=busy?'正在重新读取…':local?stamp+' · '+zoneName(displayZone)+'时间':'离线文件仅显示本机账本'
     find('recheck').disabled=busy
-    find('copy').hidden=continuityView.status().state!=='available'
+    const mode=continuityView.status().state
+    find('copy').hidden=!['available','workspace','conflict'].includes(mode)
+    find('copy').textContent=mode==='available'?'从本机补入记录':'核对并合并'
     const list=find('sources-list'),active=list.contains(document.activeElement)?document.activeElement.dataset.source:null
     const handoff=find('handoff')
     handoff.hidden=readiness?.schedule!=='handoff'
@@ -166,6 +168,6 @@
   find('dismiss').onclick=()=>inspect.close()
   inspect.onclick=e=>{if(e.target===inspect||e.target.closest('a'))inspect.close()}
   find('backup').onclick=()=>{inspect.close();portalTransfer.open()}
-  find('copy').onclick=()=>continuityView.restore()
+  find('copy').onclick=()=>continuityView.status().state==='available'?continuityView.restore():continuityView.review()
   find('recheck').onclick=()=>{continuityView.recheck();find('refresh').click()}
   window.addEventListener('orbit:copy',()=>{if(visible)sourceStatus(find('refresh').hasAttribute('aria-busy'))})

@@ -6,7 +6,7 @@ const {runInNewContext}=require('node:vm')
 const source=path=>readFileSync(join(__dirname,'..','src',path),'utf8')
 const code=source('features/portal/transfer.js')
   .replace(/\/\* @include (.*?) \*\//g,(_,file)=>source(file))
-  .replace('return {open,shared,capture,receive}','return {snapshot,preview,apply,parse,capture,shared,receive}')+'\nportalTransfer'
+  .replace('return {open,shared,capture,receive,validateCopy,label}','return {snapshot,preview,apply,parse,capture,shared,receive,validateCopy,label}')+'\nportalTransfer'
 const task='finance-v1:2031-01:还款:0001'
 const retired='finance-v1:2031-01:还款:0002'
 const fee='waiver:0003 / 0004'

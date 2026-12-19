@@ -496,3 +496,16 @@
 #fl-note [hidden],#fl-focus [hidden]{display:none}
 #fl-note button:disabled{opacity:.52}
 #fl-note-preview{overflow-wrap:anywhere}
+.fl-copy-review{width:min(92vw,520px);max-height:82dvh;padding:22px 22px 0;border:1px solid var(--line);border-radius:20px;background:var(--panel);color:var(--ink);box-shadow:var(--shadow);overscroll-behavior:contain}
+.fl-copy-review h3{margin:0;font-size:19px}
+.fl-copy-review p{font-size:14px;color:var(--muted);line-height:1.7;margin:12px 0}
+.fl-copy-review fieldset{min-width:0;border:0;margin:16px 0 0;padding:0}
+.fl-copy-review legend{font-size:14px;font-weight:600;overflow-wrap:anywhere}
+.fl-copy-review label{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:6px 10px;margin-top:8px;padding:12px;border:1px solid var(--line);border-radius:14px;cursor:pointer;font-size:14px}
+.fl-copy-review label:has(:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 6%,var(--panel))}
+.fl-copy-review input{accent-color:var(--accent)}
+.fl-copy-review pre{grid-column:2;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;max-height:160px;overflow:auto;font:inherit;color:var(--muted)}
+.fl-copy-review footer{display:flex;justify-content:flex-end;gap:8px;position:sticky;bottom:0;background:var(--panel);padding:16px 0}
+.fl-copy-review button{color:var(--accent);background:var(--soft);padding:10px 16px;border:0;border-radius:24px;font-size:14px;cursor:pointer}
+.fl-copy-review button:last-child{background:var(--accent);color:var(--panel)}
+.fl-copy-review button:disabled{opacity:.5;cursor:default}

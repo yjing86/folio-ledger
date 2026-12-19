@@ -74,20 +74,32 @@ function browser(saved){
   const code=readFileSync(new URL('../src/features/portal/continuity.js',import.meta.url),'utf8')
   const net={revision:'v1',state:'ok',sent:[],get:0,captures:0},events={}
   let timer,raw=saved,entries=initial
+  const backups=new Map(),nodes=[]
+  net.backups=backups
+  net.alerts=[]
   const target={addEventListener:(name,cb)=>{events[name]=cb},dispatchEvent(){}}
+  target.body={append(){}}
+  target.createElement=tag=>{
+    const node={tag,append(){},setAttribute(){},remove(){},close(value){this.returnValue=value;this.onclose()},
+      showModal(){net.dialog(nodes)}}
+    nodes.push(node)
+    return node
+  }
   const view=runInNewContext(code+'\n;continuityView',{
-    window:target,document:target,config:{demo:false},CustomEvent:class{},AbortSignal,crypto:globalThis.crypto,TextEncoder,
+    alert:x=>net.alerts.push(x),window:target,document:target,config:{demo:false},CustomEvent:class{},AbortSignal,crypto:globalThis.crypto,TextEncoder,
     clearTimeout:()=>{timer=null},setTimeout:cb=>timer=cb,setInterval:cb=>events.interval=cb,
     bookStore:{
-      available:true,watch:cb=>events.otherTab=cb,getItem:()=>raw,setItem:(_,v)=>{raw=v},change:cb=>cb()
+      available:true,watch:cb=>events.otherTab=cb,getItem:k=>k==='orbit-browser-copy-v1'?raw:backups.get(k),
+      setItem:(k,v)=>{if(k==='orbit-browser-copy-v1')raw=v;else backups.set(k,v)},change:cb=>cb()
     },
-    portalTransfer:{shared:k=>k===one,capture:()=>{net.captures++;return entries},receive:()=>{}},
+    portalTransfer:{shared:k=>k===one,capture:()=>{net.captures++;return entries},validateCopy(){},label:k=>k,receive:pull=>{entries={...entries,...pull};net.received=pull}},
     fetch:async(_url,init)=>{
       if(init.method!=='PUT'){
         net.get++
         return {ok:true,json:()=>({state:'ready',revision:net.revision})}
       }
       net.sent.push(JSON.parse(init.body))
+      if(net.exchange)return {ok:true,json:()=>net.exchange(net.sent.at(-1))}
       if(net.wait)await net.wait()
       return {ok:true,json:()=>({state:net.state,revision:net.revision,known:{},pull:{}})}
     }
@@ -163,4 +175,51 @@ test('a changed workspace can reconnect only to an identical saved copy without 
   await mismatch.run()
   assert.equal(mismatch.view.status().state,'workspace')
   assert.equal(mismatch.net.sent.length,0)
+})
+
+async function divergent(){
+  const ctx=browser(JSON.stringify({workspace:'old',known:{}}))
+  ctx.edit(yes)
+  await ctx.run()
+  const remote={[one]:no,[two]:no}
+  ctx.net.exchange=change=>({...reconcile(remote,change),revision:'reviewed'})
+  return ctx
+}
+test('canceling the review sends no browser values and keeps the mismatch visible',async()=>{
+  const {net,view}=await divergent()
+  net.dialog=nodes=>nodes.find(n=>n.textContent==='取消').onclick()
+  await view.review()
+  assert.equal(net.alerts.length,0)
+  assert.deepEqual(net.sent.map(s=>s.entries),[{}])
+  assert.equal(net.backups.size,0)
+  assert.equal(view.status().state,'workspace')
+})
+test('explicitly choosing an unchecked copy preserves the previous browser value in backup',async()=>{
+  const {net,view}=await divergent()
+  net.dialog=nodes=>{
+    const apply=nodes.find(n=>n.textContent==='合并并恢复同步')
+    assert.equal(apply.disabled,true)
+    nodes.filter(n=>n.type==='radio')[1].onchange()
+    assert.equal(apply.disabled,false)
+    apply.onclick()
+  }
+  await view.review()
+  assert.equal(net.alerts.length,0)
+  assert.equal(net.sent[1].restoreRevision,'reviewed')
+  assert.equal(net.received[one],no)
+  assert.equal(JSON.parse(net.backups.get('orbit-before-reconnect-v1')).entries[one],yes)
+  assert.equal(view.status().state,'ready')
+})
+test('an edit during review invalidates confirmation before sending any values',async()=>{
+  const {net,view,edit}=await divergent()
+  net.dialog=nodes=>{
+    nodes.find(n=>n.type==='radio').onchange()
+    edit(note)
+    nodes.find(n=>n.textContent==='合并并恢复同步').onclick()
+  }
+  await view.review()
+  assert.equal(net.alerts.length,1)
+  assert.equal(net.sent.length,1)
+  assert.equal(net.received,undefined)
+  assert.equal(view.status().state,'workspace')
 })
