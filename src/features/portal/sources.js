@@ -32,7 +32,7 @@
         review:['attention','回执待核','未能核实当日回执，请先检查执行记录。']
       }
       const [level,caption,hint]=Object.hasOwn(labels,state)?labels[state]:labels.review
-      add('晨间任务',null,level,caption,[day+' 北京时间 08:00',hint].filter(Boolean).join(' · '))
+      add('晨间任务',null,level,caption,[day+' 北京时间 07:00 启动，目标 08:00 前完成',hint].filter(Boolean).join(' · '))
     }
     const snapshot=syncState?.snapshot
     if(snapshot){

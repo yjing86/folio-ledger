@@ -54,11 +54,11 @@ function morning(work,dir) {
 const morningDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'})
 function morningReceipt(work,now){
   const day=morningDay.format(now)
-  const elapsed=now-Date.parse(day+'T08:00:00+08:00')
+  const elapsed=now-Date.parse(day+'T07:00:00+08:00')
   if(elapsed<0)return
   try{
     const raw=read(join(work,'morning','receipts',day+'.md'),64*1024)
-    if(raw===null)return {day,state:elapsed<45*60000?'waiting':'missing'}
+    if(raw===null)return {day,state:elapsed<60*60000?'waiting':'missing'}
     const [heading,...body]=raw.trim().split(/\r?\n/)
     const [year,month,date]=day.split('-')
     const localized=year+'年'+Number(month)+'月'+Number(date)+'日'

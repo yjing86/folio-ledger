@@ -57,7 +57,7 @@ test('separates a missing handoff, overlap and review from actual execution',t=>
   task('daily','ACTIVE','new plan')
   assert.equal(run().schedule,'overlap')
   task('mail','PAUSED')
-  assert.deepEqual(run(),{schedule:'ready',snapshot:null,receipt:{day:'2031-03-01',state:'waiting'}})
+  assert.deepEqual(run(),{schedule:'ready',snapshot:null,receipt:{day:'2031-03-01',state:'missing'}})
   task('daily','ACTIVE','new plan','changed')
   assert.equal(run().schedule,'review')
   task('daily','ACTIVE','confidential')
@@ -75,10 +75,10 @@ test('the Beijing morning window checks the dated receipt, not the task switch o
   const at=date=>run(Date.parse(date)).receipt
   const receipt='morning/receipts/2031-03-01.md'
   write('morning/receipts/2031-02-28.md','# 2031-02-28\nPrevious')
-  assert.equal(at('2031-02-28T23:59:59Z'),undefined)
-  assert.equal(at('2031-03-01T00:00Z').state,'waiting')
-  assert.equal(at('2031-03-01T00:44:59Z').state,'waiting')
-  assert.deepEqual(at('2031-02-28T16:45:00-08:00'),{day:'2031-03-01',state:'missing'})
+  assert.equal(at('2031-02-28T22:59:59Z'),undefined)
+  assert.equal(at('2031-02-28T23:00Z').state,'waiting')
+  assert.equal(at('2031-02-28T23:59:59Z').state,'waiting')
+  assert.deepEqual(at('2031-02-28T16:00:00-08:00'),{day:'2031-03-01',state:'missing'})
   write(receipt,'# 2031 年 3 月 1 日晨间补跑\nPrivate receipt')
   assert.equal(at('2031-03-01T01:00Z').state,'recorded')
   for(const value of ['','# 2031-03-01\n  ','# 2031-02-28\nOld content']){
