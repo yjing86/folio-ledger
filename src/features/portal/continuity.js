@@ -17,6 +17,29 @@ const continuityView=(()=>{
     timer=setTimeout(()=>sync(),wait)
   }
   const parse=raw=>raw&&JSON.parse(raw)
+  // A restored directory can have a new identity. Reconnect only when every
+  // shared key and serialized value matches the server, without sending data.
+  async function matchCopy(info,raw){
+    if(!/^[a-f0-9]{64}$/.test(info.revision)||!globalThis.crypto?.subtle)return false
+    const entries=portalTransfer.capture(),keys=Object.keys(entries).sort()
+    if(!keys.length)return false
+    const bytes=new TextEncoder()
+    async function hash(value){
+      const result=await crypto.subtle.digest('SHA-256',bytes.encode(value))
+      return Array.from(new Uint8Array(result),v=>v.toString(16).padStart(2,'0')).join('')
+    }
+    const packed=JSON.stringify(keys.map(key=>[key,entries[key]]))
+    if(await hash(packed)!==info.revision)return false
+    const known=Object.fromEntries(await Promise.all(keys.map(async k=>[k,await hash(entries[k])])))
+    let matched=false
+    await bookStore.change(()=>{
+      if(raw!==bookStore.getItem(receipt)||JSON.stringify(entries)!==JSON.stringify(portalTransfer.capture()))return
+      bookStore.setItem(receipt,JSON.stringify({workspace:active.workspace,revision:info.revision,known}))
+      waiting=false
+      matched=true
+    },null,()=>{})
+    return matched
+  }
   const options={cache:'no-store',redirect:'error'}
   async function sync(){
     if(!active)return
@@ -29,7 +52,11 @@ const continuityView=(()=>{
       const info=await response.json()
       if(info.state==='disabled'){display(info);return}
       const raw=bookStore.getItem(receipt),previous=parse(raw)
-      if(previous&&previous.workspace!==active.workspace){display({...info,state:'conflict'});return}
+      if(previous&&previous.workspace!==active.workspace){
+        if(await matchCopy(info,raw))display(info)
+        else display({...info,state:'workspace'})
+        return
+      }
       const restore=!!restoreRevision&&restoreRevision===info.revision
       restoreRevision=null
       if(!waiting&&!restore){

@@ -70,13 +70,13 @@ test('opt-in snapshots survive process restarts, keep the previous revision and 
   assert.equal(JSON.parse(readFileSync(other)).browserSync,1)
 })
 
-function browser(){
+function browser(saved){
   const code=readFileSync(new URL('../src/features/portal/continuity.js',import.meta.url),'utf8')
   const net={revision:'v1',state:'ok',sent:[],get:0,captures:0},events={}
-  let timer,raw,entries=initial
+  let timer,raw=saved,entries=initial
   const target={addEventListener:(name,cb)=>{events[name]=cb},dispatchEvent(){}}
   const view=runInNewContext(code+'\n;continuityView',{
-    window:target,document:target,config:{demo:false},CustomEvent:class{},AbortSignal,
+    window:target,document:target,config:{demo:false},CustomEvent:class{},AbortSignal,crypto:globalThis.crypto,TextEncoder,
     clearTimeout:()=>{timer=null},setTimeout:cb=>timer=cb,setInterval:cb=>events.interval=cb,
     bookStore:{
       available:true,watch:cb=>events.otherTab=cb,getItem:()=>raw,setItem:(_,v)=>{raw=v},change:cb=>cb()
@@ -143,4 +143,24 @@ test('a local edit arriving during a pending exchange survives a concurrent focu
   await run()
   assert.equal(net.sent.length,2)
   assert.equal(net.sent[1].entries[one],note)
+})
+
+test('a changed workspace can reconnect only to an identical saved copy without uploading edits',async()=>{
+  const {createHash}=await import('node:crypto')
+  const revision=createHash('sha256').update(JSON.stringify(Object.entries(initial))).digest('hex')
+  const old=JSON.stringify({workspace:'prior',revision,known:first.known})
+  const ok=browser(old)
+  ok.net.revision=revision
+  await ok.run()
+  assert.equal(ok.view.status().state,'ready')
+  assert.equal(ok.net.sent.length,0)
+  ok.edit(yes)
+  await ok.run()
+  assert.deepEqual(ok.net.sent[0].known,first.known)
+  const mismatch=browser(old)
+  mismatch.net.revision=revision
+  mismatch.edit(yes)
+  await mismatch.run()
+  assert.equal(mismatch.view.status().state,'workspace')
+  assert.equal(mismatch.net.sent.length,0)
 })

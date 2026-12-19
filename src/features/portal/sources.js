@@ -59,8 +59,8 @@
       add('手机查询',null,level,caption,[cutoff,detail].filter(Boolean).join(' · '))
     }
     if(mirror&&mirror.state!=='disabled'){
-      const issue={available:'本机有未补入的记录',conflict:'有两份不同的记录，已暂停覆盖',failed:'未能核实本机副本，请重新读取'}[mirror.state]
-      if(issue||mirror.updated)add('浏览器记录','#checks',issue?'attention':'ok',issue?'待核对':'本机已保存',
+      const issue={available:'本机有未补入的记录',workspace:'工作台标识已变，无法确认两份记录一致。请先导出浏览器备份，再核对工作台。',conflict:'浏览器和本机记录有差异，已暂停覆盖。请用下方「浏览器备份与迁移」保留当前记录。',failed:'未能核实本机副本，请重新读取'}[mirror.state]
+      if(issue||mirror.updated)add('浏览器记录',issue?null:'#checks',issue?'attention':'ok',issue?'待核对':'本机已保存',
         issue||'最近变更 '+sourceDate(mirror.updated))
       if(mirror.published&&!snapshot&&syncState===undefined){
         const pending=Date.parse(mirror.updated)>Date.parse(mirror.asOf)
