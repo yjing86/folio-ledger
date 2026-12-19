@@ -28,6 +28,13 @@ class MailTests(unittest.TestCase):
         with mail.edit(self.home) as db:
             return mail.publish(db,payload,self.now)
 
+    def test_morning_cutoff(self):
+        start=self.now.replace(hour=7,minute=0)
+        with self.assertRaises(ValueError):
+            self.publish(startedAt=(start-timedelta(seconds=1)).isoformat(),items=[])
+        self.publish(startedAt=start.isoformat(),items=[])
+        self.assertEqual(self.result()['status'],'ready')
+
     def result(self):
         return mail.wait(self.home,0,self.day,lambda:self.now)
 

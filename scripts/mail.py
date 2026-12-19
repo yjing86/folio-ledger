@@ -403,7 +403,7 @@ def publish(db, payload, now):
     started = timestamp(payload['startedAt'])
     require(started[:10] == day and datetime.fromisoformat(started) <= now)
     if not initial:
-        require(datetime.fromisoformat(started).hour >= 8)
+        require(datetime.fromisoformat(started).hour >= 7)
         if db['runs'] and not db['runs'][0]['initial']:
             require(started >= db['runs'][0].get('startedAt',''))
     require(isinstance(payload['items'],list) and len(payload['items'])<=500)
