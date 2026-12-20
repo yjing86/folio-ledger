@@ -62,11 +62,15 @@ function taskState(task, month) {
     month=shiftBillMonth(month,-1)
   // Acknowledging the introductory waiver cannot dismiss the renewal request.
   const introductory=rule?.waiver && (month===now.slice(0,7)?now:month+'-31')<rule.waiver
-  if (type === '年费') month = introductory ? task[10] : rule?.waiver?.slice(0,7) || feePeriod(month,task[8])
+  const asOf=month===now.slice(0,7)?now:month+'-31'
+  if(rule?.annual){
+    const year=Number(asOf.slice(0,4))-(asOf.slice(4)<rule.annual.slice(4)?1:0)
+    month=year+rule.annual.slice(4,7)
+  }else if (type === '年费') month = introductory ? task[10] : rule?.waiver?.slice(0,7) || feePeriod(month,task[8])
   const key = ['finance-v1',month,type,id].join(':')
   let exempt = free,invalid=false
   try {
-    if (type === '年费' && !rule?.waiver) {
+    if (type === '年费' && !rule?.waiver && !rule?.annual) {
       const changes = JSON.parse(bookStore.getItem('waiver:'+id) || '{}')
       if(!changes||typeof changes!=='object'||Array.isArray(changes)||
         Object.entries(changes).some(([day,val])=>!/^\d{4}-(?:0[1-9]|1[0-2])$/.test(day)||typeof val!=='boolean'))throw Error()
@@ -77,6 +81,7 @@ function taskState(task, month) {
   const deferred = type === '年费' && hk && !rule?.waiver && !free && month < config.hkStart
   let reason = introductory ? '当前免年费' : deferred ? config.hkStart+' 起检查' : ''
   if(rule?.previousPaid && rule.previousDue?.slice(0,7)===shiftBillMonth(month,1))reason='上期已还清'
+  if(rule?.annual && asOf<rule.annual)reason=rule.annual+' 首次复核'
   if (exempt) reason = type === '月费' ? '按设置免月费' : '免年费'
   if (type === '返现选类') reason = task[11]?.[month] || ''
   const state = {key,reason,exempt,invalid,done:Boolean(reason),note:'',date:''}
@@ -110,6 +115,7 @@ function activeAccount(task,month){
 }
 function reminderDue(task, date) {
   const rule=task[12]
+  if(rule?.annual)return date>=rule.annual
   if(rule?.waiver)return date>=rule.waiver
   if(rule?.statement)return date>rule.statement
   return activeAccount(task,date.slice(0,7))&&(task[0] === '年费' || task[0] === '返现选类' || +date.slice(-2) >= 6)
@@ -118,7 +124,7 @@ function reminderSummary() {
   const counts={payments:0,fees:0},review={total:0,complete:0},choices=[]
   for (const task of tasks) {
     const date=today(task[8])
-    if (!reminderDue(task,date) && !(task[12]?.waiver && activeAccount(task,date.slice(0,7)))) continue
+    if (!reminderDue(task,date) && !((task[12]?.waiver||task[12]?.annual) && activeAccount(task,date.slice(0,7)))) continue
     const state=taskState(task,date.slice(0,7))
     if (task[0]==='返现选类') {
       if (!state.done) choices.push(task[2])
@@ -189,7 +195,7 @@ function addTask(group,task) {
   const choice=task[0]==='返现选类'
   const rule=task[12]
   const future=(choice||!!rule) && month>localDay.slice(0,7) || !!rule?.statement && !reminderDue(task,month===localDay.slice(0,7)?localDay:month+'-31')
-  entry.classList.toggle('upcoming',future || !rule?.waiver && month === localDay.slice(0,7) && !reminderDue(task,localDay))
+  entry.classList.toggle('upcoming',future || !rule?.waiver && !rule?.annual && month === localDay.slice(0,7) && !reminderDue(task,localDay))
   const failure = row.querySelector('.saveFailure')
   const retry = row.querySelector('.retryNote')
   const checkbox = row.querySelector('input')
@@ -313,7 +319,7 @@ function addTask(group,task) {
     }
   },checkbox,message=>{checkbox.checked=state.done;showFailure(message)})
   const waiver = row.querySelector('.waiver')
-  if (task[0] === '年费' && !rule?.waiver) {
+  if (task[0] === '年费' && !rule?.waiver && !rule?.annual) {
     const toggle = waiver.querySelector('input')
     toggle.checked = state.exempt
     toggle.onchange = () => bookStore.change(()=>{

@@ -453,3 +453,13 @@ test('February closing reminders use the next calendar day',()=>{
     assert.ok(f.rows[0]('p').textContent.includes(expected+' 提醒'))
   }
 })
+
+test('annual review replaces both semiannual dates and resets on the anniversary',()=>{
+  const fee=[...annual,null,null,null,{annual:'2031-06-03'}]
+  const count=(day,data)=>fixture([fee],day,data).counts().fees
+  assert.equal(count('2031-06-02'),0)
+  assert.equal(count('2031-06-03'),1)
+  const saved=new Map([['finance-v1:2031-06:年费:annual',JSON.stringify({done:true,date:'2031-06-03'})]])
+  for(const day of ['2031-09-06','2032-03-06','2032-06-02'])assert.equal(count(day,saved),0)
+  assert.equal(count('2032-06-03',saved),1)
+})

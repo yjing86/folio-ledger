@@ -215,7 +215,9 @@ def build_checks(groups, us_zone):
                     b = row['billing']
                     task[3] = billing_label(b)
                     task.extend([None] * (12-len(task)) + [b])
-                if task_type == '年费' and item.get('waiverDate'):
+                if task_type == '年费' and item.get('annualReview'):
+                    task.extend([None] * (12-len(task)) + [dict(annual=item['annualReview'])])
+                elif task_type == '年费' and item.get('waiverDate'):
                     task.extend([None] * (12-len(task)) + [dict(waiver=item['waiverDate'])])
                 tasks.append(task)
 
