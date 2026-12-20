@@ -463,3 +463,13 @@ test('annual review replaces both semiannual dates and resets on the anniversary
   for(const day of ['2031-09-06','2032-03-06','2032-06-02'])assert.equal(count(day,saved),0)
   assert.equal(count('2032-06-03',saved),1)
 })
+
+test('relative payment deadlines follow actual month lengths and exempt only the zero bill',()=>{
+  const card=[...repayment,null,null,null,{statement:'2030-11-27',fixed:true,noPayment:'2030-11-27',dueDays:20}]
+  assert.equal(fixture([card],'2030-12-27').counts().payments,0)
+  for(const [date,due] of [['2030-12-28','2031-01-16'],['2031-02-28','2031-03-19'],['2032-02-28','2032-03-18']]){
+    const f=fixture([card],date)
+    assert.equal(f.counts().payments,1)
+    assert.ok(f.rows[0]('p').textContent.includes(due+' 到期'))
+  }
+})

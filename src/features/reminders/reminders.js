@@ -80,6 +80,7 @@ function taskState(task, month) {
   } catch { invalid=true;warning.hidden = false }
   const deferred = type === '年费' && hk && !rule?.waiver && !free && month < config.hkStart
   let reason = introductory ? '当前免年费' : deferred ? config.hkStart+' 起检查' : ''
+  if(rule?.noPayment?.slice(0,7)===month)reason='本期无需还款'
   if(rule?.previousPaid && rule.previousDue?.slice(0,7)===shiftBillMonth(month,1))reason='上期已还清'
   if(rule?.annual && asOf<rule.annual)reason=rule.annual+' 首次复核'
   if (exempt) reason = type === '月费' ? '按设置免月费' : '免年费'
@@ -220,10 +221,12 @@ function addTask(group,task) {
     if(rule.statement){
       const cycle=state.key.split(':')[1], day=cycle+rule.statement.slice(7)
       const reminder=new Date(Date.parse(day+'T00:00:00Z')+86400000).toISOString().slice(0,10)
-      const sameMonth=rule.statement.slice(0,7)===rule.due.slice(0,7)
-      const due=(sameMonth?cycle:shiftBillMonth(cycle,1))+rule.due.slice(7)
+      const sameMonth=rule.statement.slice(0,7)===rule.due?.slice(0,7)
+      const due=rule.dueDays
+        ? new Date(Date.parse(day+'T00:00:00Z')+rule.dueDays*86400000).toISOString().slice(0,10)
+        : (sameMonth?cycle:shiftBillMonth(cycle,1))+rule.due.slice(7)
       const confirmed=rule.fixed || day===rule.nextClosing || day===rule.statement && !rule.inferredStatement && !rule.estimated
-      row.querySelector('p').textContent=(confirmed?'':'预计 ')+day+' 出账 · '+reminder+' 提醒 · '+
+      row.querySelector('p').textContent=rule.noPayment===day?day+' 出账 · 本期无需还款':(confirmed?'':'预计 ')+day+' 出账 · '+reminder+' 提醒 · '+
         (due!==rule.previousDue&&(rule.estimatedDue||rule.estimated||!rule.fixed&&day!==rule.statement)?'预计 ':'')+due+' 到期'+(rule.estimated?'（港币日期待核实）':'')
     }
   }

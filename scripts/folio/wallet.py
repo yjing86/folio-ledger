@@ -42,6 +42,9 @@ def account(item):
 
 
 def billing_label(b):
+    if b.get('dueDays'):
+        day = int(b['statement'][-2:])
+        return f"每月 {day} 日出账，{day+1} 日提醒 · 出账后第 {int(b['dueDays'])} 天还款"
     if b['statement'][:7] == b['due'][:7]:
         day = int(b['statement'][-2:])
         return f"每月 {day} 日出账，{day+1} 日提醒 · 当月 {int(b['due'][-2:])} 日还款"
