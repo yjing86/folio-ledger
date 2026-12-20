@@ -422,3 +422,14 @@ test('introductory fee check is editable and never closes the renewal request',(
   assert.equal(fixture([fee],'2028-07-31',f.data).rows[0]('input').checked,true)
   assert.equal(fixture([fee],'2028-08-01',f.data).counts().fees,1)
 })
+
+test('a due date before the next closing stays on the preceding bill',()=>{
+  const card=[...repayment,null,null,null,{statement:'2030-12-04',due:'2031-01-01',nextClosing:'2031-01-04',inferredStatement:true}]
+  const f=fixture([card],'2031-01-01')
+  assert.match(f.rows[0]('p').textContent,/预计 2030-12-04 出账.*2031-01-01 到期/)
+  const data=new Map([['finance-v1:2030-12:还款:payment',JSON.stringify({done:true,date:'2030-12-06'})]])
+  assert.equal(fixture([card],'2031-01-04',data).counts().payments,0)
+  const next=fixture([card],'2031-01-05',data)
+  assert.equal(next.counts().payments,1)
+  assert.match(next.rows[0]('p').textContent,/^2031-01-04 出账 · 2031-01-05 提醒 · 预计 2031-02-01 到期/)
+})

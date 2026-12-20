@@ -157,6 +157,8 @@ def panel(item, kind, art_path, styles):
         title = item['name']
         label = f"{item['network']}　•• {item['last4']}"
         content = debit_detail(item) if kind == '美国借记卡' else credit(item)
+    if item.get('billing'):
+        content += f"<section>{escape(billing_label(item['billing']))}</section>"
     if 'design' in item:
         title += ' · ' + item['design'].split(' · ')[-1]
     return f"""<article data-kind="{escape(kind)}">

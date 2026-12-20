@@ -213,7 +213,8 @@ function addTask(group,task) {
     if(rule.statement){
       const cycle=state.key.split(':')[1], day=cycle+rule.statement.slice(7)
       const due=shiftBillMonth(cycle,1)+rule.due.slice(7)
-      row.querySelector('p').textContent=day+' 出账 · '+cycle+'-'+String(+day.slice(-2)+1).padStart(2,'0')+' 提醒 · '+
+      const confirmed=day===rule.nextClosing || day===rule.statement && !rule.inferredStatement && !rule.estimated
+      row.querySelector('p').textContent=(confirmed?'':'预计 ')+day+' 出账 · '+cycle+'-'+String(+day.slice(-2)+1).padStart(2,'0')+' 提醒 · '+
         (rule.estimated||day!==rule.statement?'预计 ':'')+due+' 到期'+(rule.estimated?'（港币日期待核实）':'')
     }
   }
