@@ -87,7 +87,7 @@ test('today can flag a missing receipt despite a verified cloud snapshot and wor
       mail:{status:'ready',sources:{gmail:'ok',outlook:'ok'}}})
     const result=rows.find(x=>x.label==='晨间任务')
     assert.equal(result.state,level)
-    assert.match(result.detail,/北京时间 08:00/)
+    assert.match(result.detail,/北京时间 07:00 启动，目标 08:00 前完成/)
     assert.equal(result.detail.includes('补跑今天'),state==='missing')
     assert.equal(rows.find(x=>x.label==='手机查询').state,'ok')
   }
