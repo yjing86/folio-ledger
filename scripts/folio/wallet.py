@@ -214,6 +214,12 @@ def build_checks(groups, us_zone):
                     if not opened:
                         raise ValueError('每月返现选类需要开户月份 openedMonth')
                     task.append(reward_selections(row))
+                if task_type == '月费' and 'monthlyReviewDay' in row:
+                    day = row['monthlyReviewDay']
+                    if type(day) is not int or not 1 <= day <= 28:
+                        raise ValueError('monthlyReviewDay 需为 1 至 28 的整数')
+                    task[3] = f'每月 {day} 日核对 · {hint}'
+                    task.extend([None] * (12-len(task)) + [dict(monthlyDay=day)])
                 if task_type == '还款' and row.get('billing'):
                     b = row['billing']
                     task[3] = billing_label(b)

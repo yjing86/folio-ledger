@@ -473,3 +473,17 @@ test('relative payment deadlines follow actual month lengths and exempt only the
     assert.ok(f.rows[0]('p').textContent.includes(due+' 到期'))
   }
 })
+
+test('monthly fee override changes the due day without changing saved keys',()=>{
+  const card=[...monthly,null,null,null,{monthlyDay:20}]
+  const f=fixture([card],'2031-01-19')
+  f.days.us='2031-01-19'
+  assert.equal(f.counts().fees,0)
+  f.days.us='2031-01-20'
+  assert.equal(f.counts().fees,1)
+  f.data.set('finance-v1:2031-01:月费:monthly',JSON.stringify({done:true,date:'2031-01-15',note:'saved'}))
+  assert.equal(f.counts().fees,0)
+  assert.equal(f.taskState(card,'2031-01').note,'saved')
+  f.days.us='2031-02-20'
+  assert.equal(f.counts().fees,1)
+})

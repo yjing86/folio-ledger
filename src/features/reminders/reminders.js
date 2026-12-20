@@ -119,7 +119,7 @@ function reminderDue(task, date) {
   if(rule?.annual)return date>=rule.annual
   if(rule?.waiver)return date>=rule.waiver
   if(rule?.statement)return date>rule.statement
-  return activeAccount(task,date.slice(0,7))&&(task[0] === '年费' || task[0] === '返现选类' || +date.slice(-2) >= 6)
+  return activeAccount(task,date.slice(0,7))&&(task[0] === '年费' || task[0] === '返现选类' || +date.slice(-2) >= (rule?.monthlyDay || 6))
 }
 function reminderSummary() {
   const counts={payments:0,fees:0},review={total:0,complete:0},choices=[]
@@ -390,7 +390,7 @@ function renderChecks() {
   checklist.replaceChildren()
   const showChoices=categoryTasks.some(task=>activeAccount(task,taskMonth(task)))
   document.querySelector('#checkScope').textContent=(showChoices?'每月 1 日选权益，':'')+
-    (showChoices?'6 日':'每月 6 日')+'核对常规月费与还款，3 月和 9 月 6 日核对年费。单独设置的账户按卡片日期提醒。'
+    (tasks.some(t=>t[12])?'账户费用与还款按各账户日期核对。':'每月 6 日核对月费与还款，3 月和 9 月 6 日核对年费。')
   if(!showChoices&&activePanel==='categoryChecks')activePanel='fees'
   for (const section of sections) {
     const panel = document.createElement('div')
@@ -418,10 +418,10 @@ function renderChecks() {
         range.textContent = '本期自 '+cycle+'-06 起 · 下次更新 '+nextFeeDate
         group.append(range)
       }
-      if(!title.endsWith('年费')&&section.start!==1&&items.some(t=>!t[12])){
+      if(!title.endsWith('年费')&&section.start!==1&&items.some(t=>!t[12]&&!t[5])){
         const range=document.createElement('p')
         range.className='range'
-        range.textContent=(items.some(t=>t[12])?items.filter(t=>!t[12]).map(t=>t[2]).join('、')+' · ':'')+month+'-06 · '+zoneName(zone)+'时间'
+        range.textContent=(items.some(t=>t[12])?items.filter(t=>!t[12]&&!t[5]).map(t=>t[2]).join('、')+' · ':'')+month+'-06 · '+zoneName(zone)+'时间'
         group.append(range)
       }
       for (const task of items) addTask(group,task)
