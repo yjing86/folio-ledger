@@ -60,7 +60,9 @@ function taskState(task, month) {
   const rule=task[12],now=today(task[8])
   if(rule?.statement && month===now.slice(0,7) && now.slice(-2)<=rule.statement.slice(-2))
     month=shiftBillMonth(month,-1)
-  if (type === '年费') month = rule?.waiver?.slice(0,7) || feePeriod(month,task[8])
+  // Acknowledging the introductory waiver cannot dismiss the renewal request.
+  const introductory=rule?.waiver && (month===now.slice(0,7)?now:month+'-31')<rule.waiver
+  if (type === '年费') month = introductory ? task[10] : rule?.waiver?.slice(0,7) || feePeriod(month,task[8])
   const key = ['finance-v1',month,type,id].join(':')
   let exempt = free,invalid=false
   try {
@@ -73,7 +75,7 @@ function taskState(task, month) {
     }
   } catch { invalid=true;warning.hidden = false }
   const deferred = type === '年费' && hk && !rule?.waiver && !free && month < config.hkStart
-  let reason = deferred ? config.hkStart+' 起检查' : ''
+  let reason = introductory ? '当前免年费' : deferred ? config.hkStart+' 起检查' : ''
   if (exempt) reason = type === '月费' ? '按设置免月费' : '免年费'
   if (type === '返现选类') reason = task[11]?.[month] || ''
   const state = {key,reason,exempt,invalid,done:Boolean(reason),note:'',date:''}
@@ -115,7 +117,7 @@ function reminderSummary() {
   const counts={payments:0,fees:0},review={total:0,complete:0},choices=[]
   for (const task of tasks) {
     const date=today(task[8])
-    if (!reminderDue(task,date)) continue
+    if (!reminderDue(task,date) && !(task[12]?.waiver && activeAccount(task,date.slice(0,7)))) continue
     const state=taskState(task,date.slice(0,7))
     if (task[0]==='返现选类') {
       if (!state.done) choices.push(task[2])
@@ -185,8 +187,8 @@ function addTask(group,task) {
   const localDay = today(task[8])
   const choice=task[0]==='返现选类'
   const rule=task[12]
-  const future=(choice||!!rule) && month>localDay.slice(0,7) || !!rule && !reminderDue(task,month===localDay.slice(0,7)?localDay:month+'-31')
-  entry.classList.toggle('upcoming',future || month === localDay.slice(0,7) && !reminderDue(task,localDay))
+  const future=(choice||!!rule) && month>localDay.slice(0,7) || !!rule?.statement && !reminderDue(task,month===localDay.slice(0,7)?localDay:month+'-31')
+  entry.classList.toggle('upcoming',future || !rule?.waiver && month === localDay.slice(0,7) && !reminderDue(task,localDay))
   const failure = row.querySelector('.saveFailure')
   const retry = row.querySelector('.retryNote')
   const checkbox = row.querySelector('input')
@@ -395,7 +397,7 @@ function renderChecks() {
       heading.append(section.start===1?'返现类别':title,document.createElement('span'))
       group.append(heading)
       const zone=items[0][8],month=taskMonth(items[0])
-      if (title.endsWith('年费') && items.some(t=>!t[12])) {
+      if (title.endsWith('年费') && items.every(t=>!t[12])) {
         const cycle=feePeriod(month,zone),year=Number(cycle.slice(0,4))
         const nextFeeDate=cycle.endsWith('-03')?year+'-09-06':(year+1)+'-03-06'
         const range = document.createElement('p')

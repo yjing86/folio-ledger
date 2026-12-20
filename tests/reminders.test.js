@@ -407,3 +407,18 @@ test('a single waiver request bypasses the semiannual schedule',()=>{
   const data=new Map([['finance-v1:2028-08:年费:annual',JSON.stringify({done:true,date:'2028-08-01'})]])
   assert.equal(fixture([fee],'2028-09-06',data).counts().fees,0)
 })
+
+test('introductory fee check is editable and never closes the renewal request',()=>{
+  const fee=[...annual,null,'2025-01',null,{waiver:'2028-08-01'}]
+  const f=fixture([fee],'2026-12-20')
+  const box=f.rows[0]('input')
+  assert.equal(box.disabled,false)
+  assert.equal(box.checked,true)
+  box.checked=false
+  box.onchange()
+  assert.equal(fixture([fee],'2026-12-20',f.data).counts().fees,1)
+  box.checked=true
+  box.onchange()
+  assert.equal(fixture([fee],'2028-07-31',f.data).rows[0]('input').checked,true)
+  assert.equal(fixture([fee],'2028-08-01',f.data).counts().fees,1)
+})
