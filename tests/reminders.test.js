@@ -386,3 +386,24 @@ test('coalescing queued note edits never reverts a check from another window',()
   assert.equal(result.done,true)
   assert.equal(result.date,'2026-03-18')
 })
+
+test('statement reminders span New Year and ignore a check before issue',()=>{
+  const bill=[...repayment,null,'2025-01',null,{statement:'2026-12-18',due:'2027-01-13'}]
+  const key='finance-v1:2026-12:还款:payment'
+  const data=new Map([[key,JSON.stringify({done:true,date:'2026-12-06'})]])
+  const count=day=>fixture([bill],day,data).counts().payments
+  assert.equal(count('2026-12-18'),0)
+  assert.equal(count('2026-12-19'),1)
+  assert.equal(count('2027-01-13'),1)
+  data.set(key,JSON.stringify({done:true,date:'2026-12-20'}))
+  assert.equal(count('2027-01-06'),0)
+  assert.equal(count('2027-01-18'),0)
+  assert.equal(count('2027-01-19'),1)
+})
+test('a single waiver request bypasses the semiannual schedule',()=>{
+  const fee=[...annual,null,'2025-01',null,{waiver:'2028-08-01'}]
+  assert.equal(fixture([fee],'2028-07-31').counts().fees,0)
+  assert.equal(fixture([fee],'2028-08-01').counts().fees,1)
+  const data=new Map([['finance-v1:2028-08:年费:annual',JSON.stringify({done:true,date:'2028-08-01'})]])
+  assert.equal(fixture([fee],'2028-09-06',data).counts().fees,0)
+})

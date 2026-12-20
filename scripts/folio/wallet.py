@@ -41,6 +41,11 @@ def account(item):
     <p>{price}</p><ul>{rules}</ul><p>{escape(item['note'])}</p>{source(item)}</section>"""
 
 
+def billing_label(b):
+    return (f"每月 {int(b['statement'][-2:])} 日出账，次日提醒 · "
+            f"预计次月 {int(b['due'][-2:])} 日还款" + ('（港币日期待核实）' if b.get('estimated') else ''))
+
+
 def debit_accounts(item):
     """A prepaid balance or standalone debit card has no companion savings account."""
     if 'checking' in item or 'savings' in item:
@@ -138,6 +143,7 @@ def panel(item, kind, art_path, styles):
         label = '　'.join(f"{a['currency']} •• {a['last4']}" for a in item['accounts'])
         content = credit(item) + ''.join(
             f'<section>{escape(a["currency"])} •• {escape(a["last4"])}<img class="subcard" src="{art_path}{art_file(a["art"])}" alt="{escape(a["currency"])}卡面"></section>'
+            + (f"<section>{escape(billing_label(a['billing']))}</section>" if a.get("billing") else "")
             for a in item['accounts'])
     elif kind == '信用账户':
         title = item['name']
@@ -200,6 +206,12 @@ def build_checks(groups, us_zone):
                     if not opened:
                         raise ValueError('每月返现选类需要开户月份 openedMonth')
                     task.append(reward_selections(row))
+                if task_type == '还款' and row.get('billing'):
+                    b = row['billing']
+                    task[3] = billing_label(b)
+                    task.extend([None] * (12-len(task)) + [b])
+                if task_type == '年费' and item.get('waiverDate'):
+                    task.extend([None] * (12-len(task)) + [dict(waiver=item['waiverDate'])])
                 tasks.append(task)
 
             if kind == '美国借记卡':

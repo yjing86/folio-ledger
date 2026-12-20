@@ -3,7 +3,7 @@ const checklist = document.querySelector('#checklist')
 const warning = document.querySelector('#saveError')
 const sections = [
   {id:'categoryChecks', title:'每月权益', cadence:'每月 1 日重新选择', groups:['每月权益'], start:1},
-  {id:'fees', title:'账户费用', cadence:'月费按月 · 年费按半年', groups:['美国账户月费','内地信用卡年费','香港年费']},
+  {id:'fees', title:'账户费用', cadence:'月费按月 · 年费按卡片规则', groups:['美国账户月费','内地信用卡年费','香港年费']},
   {id:'payments', title:'还款', cadence:'每月核对 · 双币账单分别确认', groups:['内地信用卡','香港信用卡','美国信用卡','信用账户']}
 ]
 const pendingFilter=document.querySelector('#pending')
@@ -57,11 +57,14 @@ function feePeriod(month,zone='Asia/Shanghai') {
 }
 function taskState(task, month) {
   const [type,id,title,hint,hk,free] = task
-  if (type === '年费') month = feePeriod(month,task[8])
+  const rule=task[12],now=today(task[8])
+  if(rule?.statement && month===now.slice(0,7) && now.slice(-2)<=rule.statement.slice(-2))
+    month=shiftBillMonth(month,-1)
+  if (type === '年费') month = rule?.waiver?.slice(0,7) || feePeriod(month,task[8])
   const key = ['finance-v1',month,type,id].join(':')
   let exempt = free,invalid=false
   try {
-    if (type === '年费') {
+    if (type === '年费' && !rule?.waiver) {
       const changes = JSON.parse(bookStore.getItem('waiver:'+id) || '{}')
       if(!changes||typeof changes!=='object'||Array.isArray(changes)||
         Object.entries(changes).some(([day,val])=>!/^\d{4}-(?:0[1-9]|1[0-2])$/.test(day)||typeof val!=='boolean'))throw Error()
@@ -69,7 +72,7 @@ function taskState(task, month) {
       if (effective) exempt = changes[effective]
     }
   } catch { invalid=true;warning.hidden = false }
-  const deferred = type === '年费' && hk && !free && month < config.hkStart
+  const deferred = type === '年费' && hk && !rule?.waiver && !free && month < config.hkStart
   let reason = deferred ? config.hkStart+' 起检查' : ''
   if (exempt) reason = type === '月费' ? '按设置免月费' : '免年费'
   if (type === '返现选类') reason = task[11]?.[month] || ''
@@ -87,16 +90,25 @@ function taskState(task, month) {
       if (!record.date && record.manual !== true && type === '月费' && free) record.done = true
       if (type === '年费' && !record.date && record.manual === false) record.done = Boolean(reason)
       if (type === '返现选类' && !record.manual && !record.date) record.done = Boolean(reason)
+      if(rule?.statement && record.done && record.date<=month+rule.statement.slice(7))
+        return {...state,note:record.note||''}
       return {...state,done:record.done,manual:record.manual,note:record.note||'',date:record.date||''}
     }
   } catch { state.invalid=true;warning.hidden = false }
   return state
 }
-// Only payments and monthly fees wait for day six. Category choices reset on day one.
+function shiftBillMonth(month,n){
+  const date=new Date(month+'-01T00:00:00Z')
+  date.setUTCMonth(date.getUTCMonth()+n)
+  return date.toISOString().slice(0,7)
+}
 function activeAccount(task,month){
   return !task[10]||task[10]<=month
 }
 function reminderDue(task, date) {
+  const rule=task[12]
+  if(rule?.waiver)return date>=rule.waiver
+  if(rule?.statement)return date>rule.statement
   return activeAccount(task,date.slice(0,7))&&(task[0] === '年费' || task[0] === '返现选类' || +date.slice(-2) >= 6)
 }
 function reminderSummary() {
@@ -144,7 +156,7 @@ function updateProgress() {
   badge.dataset.points=alerts
   for (const section of sections) {
     const panel = document.getElementById(section.id)
-    const start=panel.querySelector('.entry.upcoming')?(section.start||6)+' 日起核对':'本期无核对项'
+    const start=panel.querySelector('.entry.upcoming')?'未到提醒日':'本期无核对项'
     const boxes = [...panel.querySelectorAll('.entry:not(.upcoming) > label input')]
     const count = boxes.filter(box => box.checked).length
     const left = boxes.length - count
@@ -172,7 +184,8 @@ function addTask(group,task) {
   const entry = row.querySelector('.entry')
   const localDay = today(task[8])
   const choice=task[0]==='返现选类'
-  const future=choice && month>localDay.slice(0,7)
+  const rule=task[12]
+  const future=(choice||!!rule) && month>localDay.slice(0,7) || !!rule && !reminderDue(task,month===localDay.slice(0,7)?localDay:month+'-31')
   entry.classList.toggle('upcoming',future || month === localDay.slice(0,7) && !reminderDue(task,localDay))
   const failure = row.querySelector('.saveFailure')
   const retry = row.querySelector('.retryNote')
@@ -192,6 +205,16 @@ function addTask(group,task) {
     mini.append(image)
   }
   if (task[0] !== '还款' || task[6] === '信用账户') row.querySelector('p').textContent = task[3]
+  if(rule){
+    checkbox.disabled=future
+    if(future)row.querySelector('details').hidden=true
+    if(rule.statement){
+      const cycle=state.key.split(':')[1], day=cycle+rule.statement.slice(7)
+      const due=shiftBillMonth(cycle,1)+rule.due.slice(7)
+      row.querySelector('p').textContent=day+' 出账 · '+cycle+'-'+String(+day.slice(-2)+1).padStart(2,'0')+' 提醒 · '+
+        (rule.estimated||day!==rule.statement?'预计 ':'')+due+' 到期'+(rule.estimated?'（港币日期待核实）':'')
+    }
+  }
   if (choice) {
     row.querySelector('p').textContent=month+'-01 · '+zoneName(task[8])+'时间 · 每月重新选择'
     note.placeholder='记录已选类别（可选）'
@@ -284,7 +307,7 @@ function addTask(group,task) {
     }
   },checkbox,message=>{checkbox.checked=state.done;showFailure(message)})
   const waiver = row.querySelector('.waiver')
-  if (task[0] === '年费') {
+  if (task[0] === '年费' && !rule?.waiver) {
     const toggle = waiver.querySelector('input')
     toggle.checked = state.exempt
     toggle.onchange = () => bookStore.change(()=>{
@@ -352,7 +375,7 @@ function renderChecks() {
   checklist.replaceChildren()
   const showChoices=categoryTasks.some(task=>activeAccount(task,taskMonth(task)))
   document.querySelector('#checkScope').textContent=(showChoices?'每月 1 日选权益，':'')+
-    (showChoices?'6 日':'每月 6 日')+'核对月费与还款，3 月和 9 月 6 日核对年费'
+    (showChoices?'6 日':'每月 6 日')+'核对常规月费与还款，3 月和 9 月 6 日核对年费。单独设置的账户按卡片日期提醒。'
   if(!showChoices&&activePanel==='categoryChecks')activePanel='fees'
   for (const section of sections) {
     const panel = document.createElement('div')
@@ -372,7 +395,7 @@ function renderChecks() {
       heading.append(section.start===1?'返现类别':title,document.createElement('span'))
       group.append(heading)
       const zone=items[0][8],month=taskMonth(items[0])
-      if (title.endsWith('年费')) {
+      if (title.endsWith('年费') && items.some(t=>!t[12])) {
         const cycle=feePeriod(month,zone),year=Number(cycle.slice(0,4))
         const nextFeeDate=cycle.endsWith('-03')?year+'-09-06':(year+1)+'-03-06'
         const range = document.createElement('p')
@@ -380,7 +403,7 @@ function renderChecks() {
         range.textContent = '本期自 '+cycle+'-06 起 · 下次更新 '+nextFeeDate
         group.append(range)
       }
-      if(!title.endsWith('年费')&&section.start!==1){
+      if(!title.endsWith('年费')&&section.start!==1&&items.some(t=>!t[12])){
         const range=document.createElement('p')
         range.className='range'
         range.textContent=month+'-06 · '+zoneName(zone)+'时间'
