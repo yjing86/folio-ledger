@@ -212,10 +212,11 @@ function addTask(group,task) {
     if(future)row.querySelector('details').hidden=true
     if(rule.statement){
       const cycle=state.key.split(':')[1], day=cycle+rule.statement.slice(7)
-      const due=shiftBillMonth(cycle,1)+rule.due.slice(7)
-      const confirmed=day===rule.nextClosing || day===rule.statement && !rule.inferredStatement && !rule.estimated
+      const sameMonth=rule.statement.slice(0,7)===rule.due.slice(0,7)
+      const due=(sameMonth?cycle:shiftBillMonth(cycle,1))+rule.due.slice(7)
+      const confirmed=rule.fixed || day===rule.nextClosing || day===rule.statement && !rule.inferredStatement && !rule.estimated
       row.querySelector('p').textContent=(confirmed?'':'预计 ')+day+' 出账 · '+cycle+'-'+String(+day.slice(-2)+1).padStart(2,'0')+' 提醒 · '+
-        (rule.estimated||day!==rule.statement?'预计 ':'')+due+' 到期'+(rule.estimated?'（港币日期待核实）':'')
+        (rule.estimated||!rule.fixed&&day!==rule.statement?'预计 ':'')+due+' 到期'+(rule.estimated?'（港币日期待核实）':'')
     }
   }
   if (choice) {
@@ -409,7 +410,7 @@ function renderChecks() {
       if(!title.endsWith('年费')&&section.start!==1&&items.some(t=>!t[12])){
         const range=document.createElement('p')
         range.className='range'
-        range.textContent=month+'-06 · '+zoneName(zone)+'时间'
+        range.textContent=(items.some(t=>t[12])?items.filter(t=>!t[12]).map(t=>t[2]).join('、')+' · ':'')+month+'-06 · '+zoneName(zone)+'时间'
         group.append(range)
       }
       for (const task of items) addTask(group,task)

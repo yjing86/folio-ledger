@@ -42,6 +42,9 @@ def account(item):
 
 
 def billing_label(b):
+    if b['statement'][:7] == b['due'][:7]:
+        day = int(b['statement'][-2:])
+        return f"每月 {day} 日出账，{day+1} 日提醒 · 当月 {int(b['due'][-2:])} 日还款"
     return (f"每月 {int(b['statement'][-2:])} 日出账，次日提醒 · "
             f"预计次月 {int(b['due'][-2:])} 日还款" + ('（港币日期待核实）' if b.get('estimated') else ''))
 
@@ -147,8 +150,8 @@ def panel(item, kind, art_path, styles):
             for a in item['accounts'])
     elif kind == '信用账户':
         title = item['name']
-        label = '每月 6 日检查还款'
-        content = f"<section>{escape(item['note'])}</section>"
+        label = billing_label(item['billing']) if item.get('billing') else '每月 6 日检查还款'
+        content = '' if item.get("billing") else f"<section>{escape(item['note'])}</section>"
     elif 'checking' in item:
         title = item['checking']['name']
         label = f"支票 •• {item['checking']['last4']}　储蓄 •• {item['savings']['last4']}"

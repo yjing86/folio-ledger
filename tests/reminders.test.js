@@ -433,3 +433,12 @@ test('a due date before the next closing stays on the preceding bill',()=>{
   assert.equal(next.counts().payments,1)
   assert.match(next.rows[0]('p').textContent,/^2031-01-04 出账 · 2031-01-05 提醒 · 预计 2031-02-01 到期/)
 })
+
+test('fixed same-month bills reset on the second and fall due on the tenth',()=>{
+  const card=[...repayment,null,null,null,{statement:'2030-12-01',due:'2030-12-10',fixed:true}]
+  const data=new Map([['finance-v1:2030-12:还款:payment',JSON.stringify({done:true,date:'2030-12-06'})]])
+  assert.equal(fixture([card],'2031-01-01',data).counts().payments,0)
+  const next=fixture([card],'2031-01-02',data)
+  assert.equal(next.counts().payments,1)
+  assert.match(next.rows[0]('p').textContent,/^2031-01-01 出账 · 2031-01-02 提醒 · 2031-01-10 到期/)
+})
