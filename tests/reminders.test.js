@@ -442,3 +442,14 @@ test('fixed same-month bills reset on the second and fall due on the tenth',()=>
   assert.equal(next.counts().payments,1)
   assert.match(next.rows[0]('p').textContent,/^2031-01-01 出账 · 2031-01-02 提醒 · 2031-01-10 到期/)
 })
+
+test('February closing reminders use the next calendar day',()=>{
+  const card=[...repayment,null,null,null,{statement:'2030-12-28',due:'2031-01-16',estimatedDue:true}]
+  assert.equal(fixture([card],'2030-12-28').counts().payments,0)
+  assert.match(fixture([card],'2030-12-29').rows[0]('p').textContent,/2030-12-29 提醒 · 预计 2031-01-16 到期/)
+  for(const [date,expected] of [['2031-03-01','2031-03-01'],['2032-02-29','2032-02-29']]){
+    const f=fixture([card],date)
+    assert.equal(f.counts().payments,1)
+    assert.ok(f.rows[0]('p').textContent.includes(expected+' 提醒'))
+  }
+})
